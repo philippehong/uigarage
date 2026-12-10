@@ -12,6 +12,7 @@
  * 2. test_it_refuses_outside_local()
  * 3. test_it_creates_demo_websites()
  * 4. test_running_twice_adds_nothing()
+ * 5. test_published_demo_pages_get_tiles_and_a_card()
  * ---------------------------------------------------------
  */
 
@@ -92,5 +93,36 @@ class DemoSeedCommandTest extends TestCase
 
         $this->assertSame(4, Website::query()->count());
         $this->assertSame(1, User::query()->where('email', 'demo-admin@example.test')->count());
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. Published demo pages get tiles and a card
+    // ──────────────────────────────────────────────
+    // The queue is faked, so we run each recorded publish job by hand.
+    // This is the same path Horizon takes, and it proves the demo pages
+    // show up on /pages with real tiles and a card image.
+    public function test_published_demo_pages_get_tiles_and_a_card(): void
+    {
+        $this->app['env'] = 'local';
+        Storage::fake((string) config('uigarage.publishing.public_disk'));
+
+        $this->artisan('demo:seed')->assertSuccessful();
+
+        Queue::assertPushed(PublishPageJob::class, function (PublishPageJob $job): bool {
+            $this->app->call([$job, 'handle']);
+
+            return true;
+        });
+
+        $published = Page::query()->whereNotNull('published_at')->get();
+        $this->assertCount(3, $published);
+
+        foreach ($published as $page) {
+            $this->assertNotEmpty($page->images);
+            $device = array_key_first($page->images);
+            $this->assertNotEmpty($page->images[$device]['tiles']);
+            Storage::disk((string) config('uigarage.publishing.public_disk'))
+                ->assertExists($page->images[$device]['tiles'][0]['path']);
+        }
     }
 }

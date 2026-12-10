@@ -10,8 +10,8 @@
  * ---------------------------------------------------------
  * 1. Attributes - fillable, casts
  * 2. Relations  - website, page type, captures, sections, reviewer
- * 3. Helpers    - capture(), isFirstPageOfWebsite()
- * 4. Scopes     - published(), inReview()
+ * 3. Helpers    - capture(), isFirstPageOfWebsite(), visibleSections(), imagesFor()
+ * 4. Scopes     - published(), inReview(), publiclyVisible()
  * ---------------------------------------------------------
  *
  * @see App\Services\Station\StationResultWriter - fills it from the station
@@ -29,6 +29,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -57,6 +58,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $reviewed_at
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $published_at
+ * @property array<string, array{width: int, height: int, tiles: list<array{path: string, top: int, height: int}>, card?: string}>|null $images
  * @property-read Website $website
  */
 #[Fillable(['website_id', 'url', 'path', 'slug', 'title', 'page_type_id', 'description'])]
@@ -65,7 +67,7 @@ class Page extends Model
     // ──────────────────────────────────────────────
     // 1. Attributes
     // ──────────────────────────────────────────────
-    // Status, review and publish columns are not fillable: they only change
+    // Status, review, publish and image columns are not fillable: they only change
     // through the station writer, the review service and the publish job.
     /** @use HasFactory<PageFactory> */
     use HasFactory;
@@ -84,6 +86,7 @@ class Page extends Model
             'reviewed_at' => 'datetime',
             'submitted_at' => 'datetime',
             'published_at' => 'datetime',
+            'images' => 'array',
         ];
     }
 
@@ -140,6 +143,22 @@ class Page extends Model
             ->exists();
     }
 
+    // The sections a visitor may see on this page, top to bottom. Uses the
+    // loaded relation when present so a presenter does not query again.
+    /** @return Collection<int, Section> */
+    public function visibleSections(): Collection
+    {
+        return $this->sections
+            ->filter(fn (Section $section) => $section->published_at !== null && ! $section->is_hidden)
+            ->values();
+    }
+
+    /** @return array{width: int, height: int, tiles: list<array{path: string, top: int, height: int}>, card?: string}|null */
+    public function imagesFor(Device $device): ?array
+    {
+        return $this->images[$device->value] ?? null;
+    }
+
     // ──────────────────────────────────────────────
     // 4. Scopes
     // ──────────────────────────────────────────────
@@ -147,6 +166,16 @@ class Page extends Model
     public function scopePublished(Builder $query): void
     {
         $query->where('status', PageStatus::Published)->whereNotNull('published_at');
+    }
+
+    // What a visitor may see: a published page of a published website.
+    // Columns are qualified because browse queries join websites.
+    /** @param Builder<Page> $query */
+    public function scopePubliclyVisible(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('status'), PageStatus::Published)
+            ->whereNotNull($query->qualifyColumn('published_at'))
+            ->whereHas('website', fn (Builder $website) => $website->whereNotNull('websites.published_at'));
     }
 
     /** @param Builder<Page> $query */
