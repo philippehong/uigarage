@@ -151,6 +151,8 @@ class Section extends Model
     /** @param Builder<Section> $query */
     public function scopePubliclyVisible(Builder $query): void
     {
-        $query->whereNotNull('published_at')->where('is_hidden', false);
+        // Qualified, because hub queries join pages and websites, which have
+        // their own published_at column.
+        $query->whereNotNull($query->qualifyColumn('published_at'))->where($query->qualifyColumn('is_hidden'), false);
     }
 }

@@ -171,8 +171,16 @@
     --color-focus-ring: var(--ug-focus-ring);
     --color-scrim: var(--ug-scrim);
 
-    /* Colour filter swatches. These are data colours for the colour filter
-       only, never for UI chrome. */
+    --shadow-rest: var(--ug-shadow-rest);
+    --shadow-hover: var(--ug-shadow-hover);
+    --shadow-pop: var(--ug-shadow-pop);
+}
+
+/* Colour filter swatches. These are data colours for the colour filter
+   only, never for UI chrome. `static` keeps every variable in the CSS even
+   when no class uses it, because the filter reads them inline from data
+   (var(--color-sw-blue)) and Tailwind cannot see that usage. */
+@theme static {
     --color-sw-yellow: oklch(88% 0.17 95);
     --color-sw-orange: oklch(74% 0.17 55);
     --color-sw-red: oklch(62% 0.2 25);
@@ -185,10 +193,6 @@
     --color-sw-black: oklch(20% 0.01 95);
     --color-sw-grey: oklch(66% 0.01 95);
     --color-sw-white: oklch(98% 0.005 95);
-
-    --shadow-rest: var(--ug-shadow-rest);
-    --shadow-hover: var(--ug-shadow-hover);
-    --shadow-pop: var(--ug-shadow-pop);
 }
 
 @theme {
