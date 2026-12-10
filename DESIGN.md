@@ -80,7 +80,7 @@ The Laravel starter kit's shadcn components use names like `bg-background`, `tex
 
 ### Colour filter swatches
 
-`sw-yellow` .. `sw-grey` (11 hues) exist only for the colour filter and colour tags on a section. Never use them for UI chrome.
+`sw-yellow` .. `sw-grey` plus `sw-white` (12 hues, matching the PRD colour buckets) exist only for the colour filter and colour tags on a section. Never use them for UI chrome.
 
 ### Shadows
 

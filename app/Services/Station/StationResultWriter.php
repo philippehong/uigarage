@@ -1,0 +1,212 @@
+<?php
+
+/**
+ * StationResultWriter
+ *
+ * Saves one validated page result from the station: page fields, then the
+ * page's sections with their tags, all in one transaction. A repeated post
+ * replaces the sections, so a retry after a network cut never duplicates.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. write()            - the transaction: page fields, sections, counts
+ * 2. writeSection()     - one section row plus its pivots
+ * 3. syncKeywords()     - approved keywords attach, unknown ones stay pending
+ * 4. syncColors()       - background, accent and tone buckets
+ * 5. lookups()          - slug to id maps, loaded once per result
+ * ---------------------------------------------------------
+ *
+ * @see App\Http\Requests\Station\PageResultRequest - validates first
+ * @see App\Support\ConfidenceRules                 - low confidence flags
+ */
+
+namespace App\Services\Station;
+
+use App\Enums\ColorRole;
+use App\Enums\KeywordStatus;
+use App\Enums\PageStatus;
+use App\Models\ColorBucket;
+use App\Models\Keyword;
+use App\Models\Page;
+use App\Models\PageType;
+use App\Models\Section;
+use App\Models\SectionType;
+use App\Models\Style;
+use App\Support\ConfidenceRules;
+use App\Support\SlugAllocator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class StationResultWriter
+{
+    /** @var Collection<string, SectionType> */
+    private Collection $types;
+
+    /** @var Collection<string, int> */
+    private Collection $styleIds;
+
+    /** @var Collection<string, int> */
+    private Collection $colorIds;
+
+    /** @var Collection<string, int> */
+    private Collection $keywordIds;
+
+    // ──────────────────────────────────────────────
+    // 1. write()
+    // ──────────────────────────────────────────────
+    /**
+     * @param  array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}}  $result  from PageResultRequest::result()
+     * @return array{sections: int, low_confidence: int}
+     */
+    public function write(Page $page, array $result): array
+    {
+        $this->lookups($result['sections']);
+
+        return DB::transaction(function () use ($page, $result) {
+            // Sections are sorted by position so slugs ("features",
+            // "features-2") follow the order people read the page in.
+            $sections = collect($result['sections'])->sortBy('position')->values();
+            $slugs = SlugAllocator::sequence(
+                array_values($sections->map(fn (array $section) => (string) $section['section_type'])->all()),
+            );
+
+            // Replace, never append: a retried post ends in the same state.
+            $page->sections()->delete();
+
+            $lowConfidence = 0;
+            foreach ($sections as $index => $section) {
+                $lowConfidence += $this->writeSection($page, $section, $slugs[$index]);
+            }
+
+            $page->title = $result['title'] ?? $page->title;
+            $page->page_type_id = $result['page_type'] !== null
+                ? PageType::where('slug', $result['page_type'])->value('id')
+                : $page->page_type_id;
+            $page->is_truncated = $result['is_truncated'];
+            $page->tagger_driver = $result['tagger']['driver'];
+            $page->tagger_model = $result['tagger']['model'];
+            $page->prompt_version = $result['tagger']['prompt_version'];
+            $page->low_confidence_count = $lowConfidence;
+            $page->status = PageStatus::InReview;
+            $page->submitted_at = now();
+            $page->failed_step = null;
+            $page->failure_reason = null;
+            $page->failure_message = null;
+            $page->save();
+
+            return ['sections' => $sections->count(), 'low_confidence' => $lowConfidence];
+        });
+    }
+
+    // ──────────────────────────────────────────────
+    // 2. writeSection()
+    // ──────────────────────────────────────────────
+    // Returns how many low-confidence fields the section has, so the page
+    // can cache the total for the review queue.
+    /** @param array<string, mixed> $data */
+    private function writeSection(Page $page, array $data, string $slug): int
+    {
+        /** @var SectionType $type */
+        $type = $this->types->get($data['section_type']);
+        $keywords = array_values(collect((array) ($data['keywords'] ?? []))->map(fn ($keyword) => Str::lower(trim((string) $keyword)))->filter()->unique()->all());
+        $pending = array_values(array_filter($keywords, fn (string $keyword) => ! $this->keywordIds->has($keyword)));
+
+        $lowConfidence = ConfidenceRules::lowConfidenceFields(
+            array_values((array) ($data['uncertain_fields'] ?? [])),
+            $type->slug,
+            $type->group->slug,
+            $data['landmark'] ?? null,
+            $pending,
+        );
+
+        $section = Section::create([
+            'page_id' => $page->id,
+            'position' => (int) $data['position'],
+            'slug' => $slug,
+            'section_type_id' => $type->id,
+            'title' => $data['title'] ?? null,
+            'description' => $data['description'] ?? null,
+            'layout_notes' => $data['layout_notes'] ?? null,
+            'boxes' => $data['boxes'],
+            'palette' => $data['palette'] ?? null,
+            'structured_data' => $data['structured_data'] ?? null,
+            'landmark' => $data['landmark'] ?? null,
+            'uncertain_fields' => $data['uncertain_fields'] ?? null,
+            'low_confidence_fields' => $lowConfidence,
+            'pending_keywords' => $pending === [] ? null : $pending,
+        ]);
+
+        $section->styles()->sync(
+            collect((array) ($data['styles'] ?? []))->map(fn ($slug) => $this->styleIds->get($slug))->filter()->unique()->all(),
+        );
+        $this->syncKeywords($section, $keywords);
+        $this->syncColors($section, (array) ($data['colors'] ?? []));
+
+        return count($lowConfidence);
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. syncKeywords()
+    // ──────────────────────────────────────────────
+    // Only approved keywords attach. New ones wait on the section as
+    // pending_keywords for an editor, so the public list stays clean.
+    /** @param list<string> $keywords */
+    private function syncKeywords(Section $section, array $keywords): void
+    {
+        $section->keywords()->sync(
+            collect($keywords)->map(fn (string $keyword) => $this->keywordIds->get($keyword))->filter()->all(),
+        );
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. syncColors()
+    // ──────────────────────────────────────────────
+    /** @param array<string, mixed> $colors */
+    private function syncColors(Section $section, array $colors): void
+    {
+        $rows = [];
+
+        foreach (['background' => ColorRole::Background, 'accent' => ColorRole::Accent] as $key => $role) {
+            $id = isset($colors[$key]) ? $this->colorIds->get($colors[$key]) : null;
+            if ($id !== null) {
+                $rows[] = ['color_bucket_id' => $id, 'section_id' => $section->id, 'role' => $role->value];
+            }
+        }
+
+        foreach ((array) ($colors['tones'] ?? []) as $tone) {
+            $id = $this->colorIds->get($tone);
+            if ($id !== null) {
+                $rows[] = ['color_bucket_id' => $id, 'section_id' => $section->id, 'role' => ColorRole::Tone->value];
+            }
+        }
+
+        // The same bucket twice in one role (two equal tones) would break
+        // the pivot's primary key, so duplicates are dropped first.
+        $unique = collect($rows)->unique(fn (array $row) => $row['color_bucket_id'].'-'.$row['role'])->values()->all();
+
+        DB::table('color_bucket_section')->insert($unique);
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. lookups()
+    // ──────────────────────────────────────────────
+    /** @param list<array<string, mixed>> $sections */
+    private function lookups(array $sections): void
+    {
+        $sectionCollection = collect($sections);
+
+        $this->types = SectionType::query()
+            ->with('group')
+            ->whereIn('slug', $sectionCollection->pluck('section_type')->unique())
+            ->get()
+            ->keyBy('slug');
+
+        $this->styleIds = Style::query()->pluck('id', 'slug');
+        $this->colorIds = ColorBucket::query()->pluck('id', 'slug');
+        $this->keywordIds = Keyword::query()
+            ->where('status', KeywordStatus::Approved)
+            ->whereIn('name', $sectionCollection->pluck('keywords')->flatten()->map(fn ($keyword) => Str::lower(trim((string) $keyword)))->unique())
+            ->pluck('id', 'name');
+    }
+}

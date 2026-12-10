@@ -47,6 +47,28 @@ return [
             'report' => false,
         ],
 
+        // UI Garage: full-page master PNGs and DOM JSON. Always private.
+        // Local in development, Hetzner object storage in production
+        // (set MASTERS_DISK_DRIVER=s3 and the MASTERS_* keys).
+        'masters' => env('MASTERS_DISK_DRIVER', 'local') === 's3' ? [
+            'driver' => 's3',
+            'key' => env('MASTERS_ACCESS_KEY_ID'),
+            'secret' => env('MASTERS_SECRET_ACCESS_KEY'),
+            'region' => env('MASTERS_DEFAULT_REGION', 'auto'),
+            'bucket' => env('MASTERS_BUCKET'),
+            'endpoint' => env('MASTERS_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ] : [
+            'driver' => 'local',
+            'root' => storage_path('app/masters'),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

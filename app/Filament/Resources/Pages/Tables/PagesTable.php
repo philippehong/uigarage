@@ -1,0 +1,66 @@
+<?php
+
+/**
+ * PagesTable
+ *
+ * The review queue table. It opens on pages in review, oldest first, so
+ * nothing waits forever, and shows how many fields the AI was unsure of.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. configure() - columns, status filter (default in review), Review action
+ * ---------------------------------------------------------
+ *
+ * @see App\Filament\Resources\Pages\Pages\ReviewPage
+ */
+
+namespace App\Filament\Resources\Pages\Tables;
+
+use App\Enums\PageStatus;
+use App\Filament\Resources\Pages\PageResource;
+use App\Models\Page;
+use Filament\Actions\Action;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+
+class PagesTable
+{
+    // ──────────────────────────────────────────────
+    // 1. configure()
+    // ──────────────────────────────────────────────
+    // No bulk actions: every page is approved one by one (spec FR-020).
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->defaultSort('submitted_at', 'asc')
+            ->columns([
+                TextColumn::make('website.name')->label('Website')->searchable(),
+                TextColumn::make('path')->searchable(),
+                TextColumn::make('pageType.name')->label('Type'),
+                TextColumn::make('status')
+                    ->badge()
+                    ->formatStateUsing(fn (PageStatus $state) => $state->label())
+                    ->color(fn (PageStatus $state) => $state->color()),
+                TextColumn::make('sections_count')->counts('sections')->label('Sections'),
+                TextColumn::make('low_confidence_count')
+                    ->label('Unsure')
+                    ->tooltip('Fields the AI was not sure about')
+                    ->badge()
+                    ->color(fn (int $state) => $state > 0 ? 'warning' : 'gray')
+                    ->sortable(),
+                TextColumn::make('submitted_at')->label('Captured')->since()->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->options(collect(PageStatus::cases())->mapWithKeys(fn (PageStatus $status) => [$status->value => $status->label()])->all())
+                    ->default(PageStatus::InReview->value),
+            ])
+            ->recordUrl(fn (Page $record) => PageResource::getUrl('review', ['record' => $record]))
+            ->recordActions([
+                Action::make('review')
+                    ->label(fn (Page $record) => $record->status === PageStatus::InReview ? 'Review' : 'Open')
+                    ->url(fn (Page $record) => PageResource::getUrl('review', ['record' => $record])),
+            ]);
+    }
+}

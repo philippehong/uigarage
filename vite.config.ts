@@ -18,6 +18,12 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    // Vitest (run with `npm run test:unit`). jsdom gives components a DOM.
+    test: {
+        environment: 'jsdom',
+        include: ['resources/js/**/*.test.{ts,tsx}'],
+        setupFiles: ['resources/js/test/setup.ts'],
+    },
     server: {
         watch: {
             ignored: [

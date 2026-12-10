@@ -31,8 +31,13 @@ jobs:
         with:
           node-version: '22'
 
+      # .env.example points at the Sail "mysql" host, which only exists in
+      # Docker. CI has no MySQL, so setup migrates a SQLite file instead.
+      # The tests themselves use in-memory SQLite from phpunit.xml.
       - name: Setup Application
         run: composer setup
+        env:
+          DB_CONNECTION: sqlite
 
       - name: Run CI Checks
         run: composer ci:check
