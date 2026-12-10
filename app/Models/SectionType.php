@@ -16,6 +16,7 @@
 
 namespace App\Models;
 
+use Database\Factories\SectionTypeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +37,7 @@ class SectionType extends Model
     // ──────────────────────────────────────────────
     // Editors may rename a value, but its slug is a public URL, so the
     // seeder and the admin never change a slug once it exists.
+    /** @use HasFactory<SectionTypeFactory> */
     use HasFactory;
 
     // ──────────────────────────────────────────────

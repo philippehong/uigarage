@@ -25,13 +25,14 @@ use App\Enums\CaptureStep;
 use App\Enums\Device;
 use App\Enums\FailureReason;
 use App\Enums\PageStatus;
+use Carbon\CarbonImmutable;
+use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -53,9 +54,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $tagger_model
  * @property string|null $prompt_version
  * @property int|null $reviewed_by
- * @property Carbon|null $reviewed_at
- * @property Carbon|null $submitted_at
- * @property Carbon|null $published_at
+ * @property CarbonImmutable|null $reviewed_at
+ * @property CarbonImmutable|null $submitted_at
+ * @property CarbonImmutable|null $published_at
  * @property-read Website $website
  */
 #[Fillable(['website_id', 'url', 'path', 'slug', 'title', 'page_type_id', 'description'])]
@@ -66,6 +67,7 @@ class Page extends Model
     // ──────────────────────────────────────────────
     // Status, review and publish columns are not fillable: they only change
     // through the station writer, the review service and the publish job.
+    /** @use HasFactory<PageFactory> */
     use HasFactory;
 
     protected $attributes = [

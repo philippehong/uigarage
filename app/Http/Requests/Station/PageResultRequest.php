@@ -12,6 +12,7 @@
  * 1. rules()        - shape and bounds of the JSON body
  * 2. after()        - checks that need the database: list values, masters, boxes
  * 3. checkBoxes()   - one section's boxes against the page's captures
+ * 4. result()       - the validated body in the typed shape the writer reads
  * ---------------------------------------------------------
  *
  * @see specs/001-first-real-slice/contracts/station-api.md "POST /pages/{page}/result"
@@ -180,5 +181,33 @@ class PageResultRequest extends FormRequest
                 $validator->errors()->add("sections.{$index}.boxes.{$device}", "The {$device} box is outside the master.");
             }
         }
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. result()
+    // ──────────────────────────────────────────────
+    // Builds the writer's input field by field from validated data, so the
+    // writer works with a known shape and never sees unvalidated keys.
+    /**
+     * @return array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}}
+     */
+    public function result(): array
+    {
+        $sections = [];
+        foreach ((array) $this->validated('sections', []) as $section) {
+            $sections[] = (array) $section;
+        }
+
+        return [
+            'sections' => $sections,
+            'title' => $this->filled('title') ? (string) $this->validated('title') : null,
+            'page_type' => $this->filled('page_type') ? (string) $this->validated('page_type') : null,
+            'is_truncated' => $this->boolean('is_truncated'),
+            'tagger' => [
+                'driver' => $this->filled('tagger.driver') ? (string) $this->validated('tagger.driver') : null,
+                'model' => $this->filled('tagger.model') ? (string) $this->validated('tagger.model') : null,
+                'prompt_version' => $this->filled('tagger.prompt_version') ? (string) $this->validated('tagger.prompt_version') : null,
+            ],
+        ];
     }
 }

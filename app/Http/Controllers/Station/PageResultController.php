@@ -31,7 +31,7 @@ class PageResultController extends StationController
     {
         $this->ensurePageOpen($page, AuthenticateStation::station($request));
 
-        $counts = $writer->write($page, $request->validated());
+        $counts = $writer->write($page, $request->result());
 
         return response()->json([
             'page_id' => $page->id,

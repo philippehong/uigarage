@@ -19,19 +19,20 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
+use Database\Factories\StationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
  * @property int $id
  * @property string $name
  * @property string $token_hash
- * @property Carbon|null $last_seen_at
- * @property Carbon|null $revoked_at
+ * @property CarbonImmutable|null $last_seen_at
+ * @property CarbonImmutable|null $revoked_at
  */
 #[Fillable(['name', 'token_hash'])]
 #[Hidden(['token_hash'])]
@@ -40,6 +41,7 @@ class Station extends Model
     // ──────────────────────────────────────────────
     // 1. Attributes
     // ──────────────────────────────────────────────
+    /** @use HasFactory<StationFactory> */
     use HasFactory;
 
     protected function casts(): array

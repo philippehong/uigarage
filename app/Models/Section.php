@@ -22,13 +22,14 @@
 namespace App\Models;
 
 use App\Enums\Device;
+use Carbon\CarbonImmutable;
+use Database\Factories\SectionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -49,7 +50,7 @@ use Illuminate\Support\Carbon;
  * @property list<string>|null $pending_keywords
  * @property array<string, array<string, string>>|null $images
  * @property bool $is_hidden
- * @property Carbon|null $published_at
+ * @property CarbonImmutable|null $published_at
  * @property-read Page $page
  * @property-read SectionType $sectionType
  */
@@ -65,6 +66,7 @@ class Section extends Model
     // ──────────────────────────────────────────────
     // `images` and `published_at` are left out of fillable: only the
     // publish job writes them.
+    /** @use HasFactory<SectionFactory> */
     use HasFactory;
 
     protected function casts(): array

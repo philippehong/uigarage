@@ -22,6 +22,8 @@ namespace App\Models;
 use App\Enums\WebsiteStatus;
 use App\Support\DomainNormaliser;
 use App\Support\SlugAllocator;
+use Carbon\CarbonImmutable;
+use Database\Factories\WebsiteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,7 +31,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -42,8 +43,8 @@ use Illuminate\Support\Str;
  * @property string|null $description
  * @property WebsiteStatus $status
  * @property int|null $claimed_by_station_id
- * @property Carbon|null $claimed_at
- * @property Carbon|null $published_at
+ * @property CarbonImmutable|null $claimed_at
+ * @property CarbonImmutable|null $published_at
  */
 #[Fillable(['name', 'slug', 'domain', 'industry_id', 'secondary_industry_id', 'description'])]
 class Website extends Model
@@ -53,6 +54,7 @@ class Website extends Model
     // ──────────────────────────────────────────────
     // Status and claim columns are not fillable: only the pipeline code
     // moves a website through its states.
+    /** @use HasFactory<WebsiteFactory> */
     use HasFactory;
 
     protected $attributes = [

@@ -19,12 +19,13 @@
 namespace App\Models;
 
 use App\Enums\Device;
+use Carbon\CarbonImmutable;
+use Database\Factories\CaptureFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -37,7 +38,7 @@ use Illuminate\Support\Carbon;
  * @property int $density
  * @property int $file_size
  * @property string|null $browser_version
- * @property Carbon $captured_at
+ * @property CarbonImmutable $captured_at
  */
 #[Fillable(['page_id', 'device', 'master_path', 'width', 'height', 'css_width', 'density', 'file_size', 'browser_version', 'captured_at'])]
 #[Hidden(['master_path'])]
@@ -48,6 +49,7 @@ class Capture extends Model
     // ──────────────────────────────────────────────
     // master_path is hidden so it can never leak through toArray() or JSON,
     // even by accident in a public response.
+    /** @use HasFactory<CaptureFactory> */
     use HasFactory;
 
     protected function casts(): array

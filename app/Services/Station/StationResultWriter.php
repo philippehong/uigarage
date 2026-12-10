@@ -56,7 +56,7 @@ class StationResultWriter
     // 1. write()
     // ──────────────────────────────────────────────
     /**
-     * @param  array<string, mixed>  $result  validated body of POST /pages/{page}/result
+     * @param  array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}}  $result  from PageResultRequest::result()
      * @return array{sections: int, low_confidence: int}
      */
     public function write(Page $page, array $result): array
@@ -68,7 +68,7 @@ class StationResultWriter
             // "features-2") follow the order people read the page in.
             $sections = collect($result['sections'])->sortBy('position')->values();
             $slugs = SlugAllocator::sequence(
-                $sections->map(fn (array $section) => (string) $section['section_type'])->all(),
+                array_values($sections->map(fn (array $section) => (string) $section['section_type'])->all()),
             );
 
             // Replace, never append: a retried post ends in the same state.
@@ -79,15 +79,14 @@ class StationResultWriter
                 $lowConfidence += $this->writeSection($page, $section, $slugs[$index]);
             }
 
-            $tagger = $result['tagger'] ?? [];
             $page->title = $result['title'] ?? $page->title;
-            $page->page_type_id = isset($result['page_type'])
+            $page->page_type_id = $result['page_type'] !== null
                 ? PageType::where('slug', $result['page_type'])->value('id')
                 : $page->page_type_id;
-            $page->is_truncated = (bool) ($result['is_truncated'] ?? false);
-            $page->tagger_driver = $tagger['driver'] ?? null;
-            $page->tagger_model = $tagger['model'] ?? null;
-            $page->prompt_version = $tagger['prompt_version'] ?? null;
+            $page->is_truncated = $result['is_truncated'];
+            $page->tagger_driver = $result['tagger']['driver'];
+            $page->tagger_model = $result['tagger']['model'];
+            $page->prompt_version = $result['tagger']['prompt_version'];
             $page->low_confidence_count = $lowConfidence;
             $page->status = PageStatus::InReview;
             $page->submitted_at = now();
@@ -110,8 +109,8 @@ class StationResultWriter
     {
         /** @var SectionType $type */
         $type = $this->types->get($data['section_type']);
-        $keywords = collect($data['keywords'] ?? [])->map(fn ($keyword) => Str::lower(trim((string) $keyword)))->filter()->unique()->values();
-        $pending = $keywords->reject(fn (string $keyword) => $this->keywordIds->has($keyword))->values()->all();
+        $keywords = array_values(collect((array) ($data['keywords'] ?? []))->map(fn ($keyword) => Str::lower(trim((string) $keyword)))->filter()->unique()->all());
+        $pending = array_values(array_filter($keywords, fn (string $keyword) => ! $this->keywordIds->has($keyword)));
 
         $lowConfidence = ConfidenceRules::lowConfidenceFields(
             array_values((array) ($data['uncertain_fields'] ?? [])),
@@ -139,7 +138,7 @@ class StationResultWriter
         ]);
 
         $section->styles()->sync(
-            collect($data['styles'] ?? [])->map(fn ($slug) => $this->styleIds->get($slug))->filter()->unique()->all(),
+            collect((array) ($data['styles'] ?? []))->map(fn ($slug) => $this->styleIds->get($slug))->filter()->unique()->all(),
         );
         $this->syncKeywords($section, $keywords);
         $this->syncColors($section, (array) ($data['colors'] ?? []));
@@ -152,11 +151,11 @@ class StationResultWriter
     // ──────────────────────────────────────────────
     // Only approved keywords attach. New ones wait on the section as
     // pending_keywords for an editor, so the public list stays clean.
-    /** @param Collection<int, string> $keywords */
-    private function syncKeywords(Section $section, Collection $keywords): void
+    /** @param list<string> $keywords */
+    private function syncKeywords(Section $section, array $keywords): void
     {
         $section->keywords()->sync(
-            $keywords->map(fn (string $keyword) => $this->keywordIds->get($keyword))->filter()->all(),
+            collect($keywords)->map(fn (string $keyword) => $this->keywordIds->get($keyword))->filter()->all(),
         );
     }
 

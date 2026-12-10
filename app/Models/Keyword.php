@@ -17,6 +17,7 @@
 namespace App\Models;
 
 use App\Enums\KeywordStatus;
+use Database\Factories\KeywordFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +37,7 @@ class Keyword extends Model
     // ──────────────────────────────────────────────
     // Editors may rename a value, but its slug is a public URL, so the
     // seeder and the admin never change a slug once it exists.
+    /** @use HasFactory<KeywordFactory> */
     use HasFactory;
 
     protected function casts(): array
