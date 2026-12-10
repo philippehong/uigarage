@@ -31,4 +31,23 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### "Column published_at is ambiguous" when a scope is used with a join
+- **Problem:** `SQLSTATE[23000]: Integrity constraint violation: 1052 Column 'published_at' in where clause is ambiguous` (SQLite: `ambiguous column name: published_at`) on the Hub query.
+- **Root Cause:** `Section::scopePubliclyVisible()` used bare column names. The Hub filter counts join `pages`, which also has a `published_at` column.
+- **Fix:** Qualify columns inside scopes with `$query->qualifyColumn('published_at')` (and the same for `is_hidden`) so the scope works with or without joins.
+- **Files Affected:** `app/Models/Section.php`, `app/Services/PublicSite/SectionHubFilters.php`
+- **Date:** 2026-12-10
+
+### Feature tests fail with "Vite manifest not found"
+- **Problem:** `Illuminate\Foundation\ViteManifestNotFoundException: Vite manifest not found at: public/build/manifest.json` in feature tests that render a page.
+- **Root Cause:** The Blade root view calls `@vite`, which needs a built manifest. A fresh clone or cloud session has no `public/build`.
+- **Fix:** Call `$this->withoutVite()` in tests that only check props or HTML. For a full local run, build first with `npm run build:ssr`. CI gets a manifest from `composer setup` (`npm run build`).
+- **Files Affected:** `tests/Feature/PublicSite/SectionHubTest.php`, `tests/Feature/PublicSite/SectionPageTest.php`
+- **Date:** 2026-12-10
+
+### Factory `afterMaking` overwrote a value set in the test
+- **Problem:** A test created a page with `submitted_at` set, but the saved row had a different `submitted_at`.
+- **Root Cause:** The `PageFactory` status state sets `submitted_at` in `afterMaking`, which runs after the attributes passed to `create()`.
+- **Fix:** Set the value after creation with `$page->forceFill(['submitted_at' => ...])->save()`.
+- **Files Affected:** `database/factories/PageFactory.php`, `tests/Feature/Admin/ReviewScreenTest.php`
+- **Date:** 2026-12-10

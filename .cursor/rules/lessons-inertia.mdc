@@ -31,4 +31,9 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### Vitest render crashes on Inertia `<Head>`
+- **Problem:** Rendering a page component in Vitest threw because `<Head>` needs the Inertia app context, which a unit test does not create.
+- **Root Cause:** `@inertiajs/react` `Head` reads the head manager from the page context set up by `createInertiaApp`.
+- **Fix:** Mock the component that wraps `Head` in the test: `vi.mock('@/components/public/seo', () => ({ default: () => null }))`.
+- **Files Affected:** `resources/js/pages/sections/sections.test.tsx`, `resources/js/components/public/seo.tsx`
+- **Date:** 2026-12-10

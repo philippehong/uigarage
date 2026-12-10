@@ -69,4 +69,4 @@ Tests are mandatory (constitution I). `[P]` = can run in parallel (different fil
 ## Phase 8: Polish
 
 - [x] T070 Run `npm run check` and `php artisan test`, fix findings
-- [ ] T071 Update `specs/README.md` (done) and log any non-obvious fix in `.ai/rules/lessons-*.md` (waiting for Philippe's OK, per the log-every-fix rule)
+- [x] T071 Update `specs/README.md` and log non-obvious fixes in `.ai/rules/lessons-*.md` (11 entries, Philippe approved 2026-12-10)
