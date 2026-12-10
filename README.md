@@ -26,6 +26,24 @@ npm run dev
 - Mail: http://localhost:8025
 - Screenshot storage (MinIO): http://localhost:8900, create a bucket named `uigarage`
 
+### Try it with demo data
+
+No Mac mini needed. This adds 4 fake websites: 3 published, 1 waiting in the review queue.
+
+```bash
+./vendor/bin/sail artisan db:seed        # category lists (section types, industries...)
+./vendor/bin/sail artisan storage:link   # serves the public section images
+./vendor/bin/sail artisan demo:seed      # demo websites and a demo admin
+```
+
+Log in at http://localhost/login with `demo-admin@example.test` / `password`. Then:
+
+- http://localhost/admin: approve Initech in the review queue (Horizon must be running, Sail starts it)
+- http://localhost/sections: the public Hub, with filters
+- Click any card for its section page
+
+`demo:seed` only runs when `APP_ENV=local` and skips websites that already exist.
+
 Promote yourself to admin after signing up:
 
 ```bash
