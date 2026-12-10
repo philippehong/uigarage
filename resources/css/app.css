@@ -24,8 +24,8 @@
 /* ──────────────────────────────────────────────
    1. Imports and sources
    ────────────────────────────────────────────── */
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
 @source "../views";
 @source "../js";
@@ -46,23 +46,23 @@
 /* The fallback is sized to General Sans so text keeps its width while the
    real font loads. That stops lines from jumping (layout shift). */
 @font-face {
-    font-family: "General Sans Fallback";
-    src: local("Arial"), local("Liberation Sans"), local("Helvetica");
+    font-family: 'General Sans Fallback';
+    src: local('Arial'), local('Liberation Sans'), local('Helvetica');
     size-adjust: 103.5%;
     ascent-override: 97.6%;
     descent-override: 23.2%;
     line-gap-override: 9.7%;
 }
 @font-face {
-    font-family: "General Sans";
-    src: url("/fonts/GeneralSans-Variable.woff2") format("woff2");
+    font-family: 'General Sans';
+    src: url('/fonts/GeneralSans-Variable.woff2') format('woff2');
     font-weight: 200 700;
     font-style: normal;
     font-display: swap;
 }
 @font-face {
-    font-family: "General Sans";
-    src: url("/fonts/GeneralSans-VariableItalic.woff2") format("woff2");
+    font-family: 'General Sans';
+    src: url('/fonts/GeneralSans-VariableItalic.woff2') format('woff2');
     font-weight: 200 700;
     font-style: italic;
     font-display: swap;
@@ -194,8 +194,11 @@
     /* Fonts: one family for everything. Headlines use weight 700 and tight
        tracking; body text 400; labels and buttons 600. */
     --font-*: initial;
-    --font-sans: "General Sans", "General Sans Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-display: "General Sans", "General Sans Fallback", system-ui, sans-serif;
+    --font-sans:
+        'General Sans', 'General Sans Fallback', system-ui, -apple-system,
+        'Segoe UI', sans-serif;
+    --font-display:
+        'General Sans', 'General Sans Fallback', system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     /* Spacing: Tailwind 4 multiplies this base, so p-1 = 4px, p-4 = 16px,
