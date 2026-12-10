@@ -11,20 +11,24 @@ Horizon (queues), Sail (local), Forge + Hetzner (hosting).
 
 ## First run
 
+Needs Docker Desktop only. No PHP or Composer on the Mac.
+
 ```bash
 cp .env.example .env
-composer install
-php artisan key:generate
-./vendor/bin/sail up -d
+docker run --rm -v "$(pwd)":/var/www/html -w /var/www/html laravelsail/php84-composer:latest composer install --ignore-platform-reqs
+./vendor/bin/sail up -d                  # starts the app, MySQL, Redis, Horizon, scheduler, Vite...
+./vendor/bin/sail npm install
+./vendor/bin/sail restart vite           # Vite waits for node_modules, so start it again once
+./vendor/bin/sail artisan key:generate
 ./vendor/bin/sail artisan migrate
-npm install
-npm run dev
 ```
 
-- Site: http://localhost
-- Admin: http://localhost/admin (Editor or Admin role, verified email)
-- Mail: http://localhost:8025
-- Screenshot storage (MinIO): http://localhost:8900, create a bucket named `uigarage`
+Ports are moved off the defaults (see `.env.example`), so this runs next to another Sail project such as Cromojo.
+
+- Site: http://localhost:8090
+- Admin: http://localhost:8090/admin (Editor or Admin role, verified email)
+- Mail: http://localhost:8091
+- Screenshot storage (MinIO): http://localhost:8990, create a bucket named `uigarage`
 
 ### Try it with demo data
 
@@ -36,10 +40,10 @@ No Mac mini needed. This adds 4 fake websites: 3 published, 1 waiting in the rev
 ./vendor/bin/sail artisan demo:seed      # demo websites and a demo admin
 ```
 
-Log in at http://localhost/login with `demo-admin@example.test` / `password`. Then:
+Log in at http://localhost:8090/login with `demo-admin@example.test` / `password`. Then:
 
-- http://localhost/admin: approve Initech in the review queue (Horizon must be running, Sail starts it)
-- http://localhost/sections: the public Hub, with filters
+- http://localhost:8090/admin: approve Initech in the review queue (Horizon must be running, Sail starts it)
+- http://localhost:8090/sections: the public Hub, with filters
 - Click any card for its section page
 
 `demo:seed` only runs when `APP_ENV=local` and skips websites that already exist.

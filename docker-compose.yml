@@ -7,8 +7,8 @@
 #   horizon      - queue worker (capture jobs, tagging, image processing)
 #   scheduler    - runs `schedule:run` every minute
 #   vite         - front-end dev server with hot reload
-#   mailpit      - catches every email locally (http://localhost:8025)
-#   minio        - S3-compatible storage for screenshots (http://localhost:8900)
+#   mailpit      - catches every email locally (http://localhost:8091 with the .env.example ports)
+#   minio        - S3-compatible storage for screenshots (http://localhost:8990 with the .env.example ports)
 #
 # Never run `docker compose down -v` without approval: it deletes the database
 # and the screenshot bucket. See .ai/rules/destructive-db-commands.md.
@@ -110,7 +110,7 @@ services:
         image: sail-8.4/app
         platform: '${SAIL_PLATFORM:-linux/arm64}'
         ports:
-            - '${VITE_PORT:-5173}:5173'
+            - '${VITE_PORT:-5173}:${VITE_PORT:-5173}'
         environment:
             WWWUSER: '${WWWUSER}'
             LARAVEL_SAIL: 1
