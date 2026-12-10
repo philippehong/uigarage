@@ -8,10 +8,13 @@
 #   scheduler    - runs `schedule:run` every minute
 #   vite         - front-end dev server with hot reload
 #   mailpit      - catches every email locally (http://localhost:8091 with the .env.example ports)
-#   minio        - S3-compatible storage for screenshots (http://localhost:8990 with the .env.example ports)
+#
+# No local S3 for now: masters and public images live on local disks
+# (config/filesystems.php). The minio/minio image was pulled from Docker
+# Hub in 2026, so add object storage back when production storage is picked.
 #
 # Never run `docker compose down -v` without approval: it deletes the database
-# and the screenshot bucket. See .ai/rules/destructive-db-commands.md.
+# and its data. See .ai/rules/destructive-db-commands.md.
 services:
     laravel.test:
         build:
@@ -39,7 +42,6 @@ services:
             - mysql
             - redis
             - mailpit
-            - minio
     mysql:
         image: 'mysql:8.4'
         ports:
@@ -129,23 +131,6 @@ services:
             - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
         networks:
             - sail
-    minio:
-        image: 'minio/minio:latest'
-        ports:
-            - '${FORWARD_MINIO_PORT:-9000}:9000'
-            - '${FORWARD_MINIO_CONSOLE_PORT:-8900}:8900'
-        environment:
-            MINIO_ROOT_USER: sail
-            MINIO_ROOT_PASSWORD: password
-        volumes:
-            - 'sail-minio:/data'
-        networks:
-            - sail
-        command: 'minio server /data --console-address ":8900"'
-        healthcheck:
-            test: ['CMD', 'mc', 'ready', 'local']
-            retries: 3
-            timeout: 5s
 networks:
     sail:
         driver: bridge
@@ -153,6 +138,4 @@ volumes:
     sail-mysql:
         driver: local
     sail-redis:
-        driver: local
-    sail-minio:
         driver: local

@@ -28,7 +28,7 @@ Ports are moved off the defaults (see `.env.example`), so this runs next to anot
 - Site: http://localhost:8090
 - Admin: http://localhost:8090/admin (Editor or Admin role, verified email)
 - Mail: http://localhost:8091
-- Screenshot storage (MinIO): http://localhost:8990, create a bucket named `uigarage`
+- Screenshots: local disks (`storage/app/masters` private, `storage/app/public` public). No S3 needed locally.
 
 ### Try it with demo data
 
