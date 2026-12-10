@@ -48,7 +48,13 @@ function watermarkSvg(width, height, text, pattern) {
     const boxWidth = Math.round(safe.length * size * 0.62 + padX * 2);
     const boxHeight = Math.round(size + padY * 2);
     const x = width - boxWidth - size;
-    const y = height - boxHeight - size;
+    // Gallery cards show thumbnails (no pattern) in a 16:9 window from the
+    // top, so their mark sits at the bottom of that window, not of the
+    // whole image, or a tall section would hide it below the crop.
+    const visibleHeight = pattern
+        ? height
+        : Math.min(height, Math.round((width * 9) / 16));
+    const y = Math.max(0, visibleHeight - boxHeight - size);
 
     const tiles = pattern
         ? `<defs><pattern id="p" width="${size * 18}" height="${size * 9}" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
@@ -73,14 +79,29 @@ function watermarkSvg(width, height, text, pattern) {
 // multiplied by the density, then clamped so a box touching the edge
 // never asks for pixels outside the image.
 async function cropOne(master, meta, density, box, output, watermark) {
-    const left = Math.min(Math.max(0, Math.round(box.x * density)), meta.width - 1);
-    const top = Math.min(Math.max(0, Math.round(box.y * density)), meta.height - 1);
-    const width = Math.max(1, Math.min(Math.round(box.width * density), meta.width - left));
-    const height = Math.max(1, Math.min(Math.round(box.height * density), meta.height - top));
+    const left = Math.min(
+        Math.max(0, Math.round(box.x * density)),
+        meta.width - 1,
+    );
+    const top = Math.min(
+        Math.max(0, Math.round(box.y * density)),
+        meta.height - 1,
+    );
+    const width = Math.max(
+        1,
+        Math.min(Math.round(box.width * density), meta.width - left),
+    );
+    const height = Math.max(
+        1,
+        Math.min(Math.round(box.height * density), meta.height - top),
+    );
 
     // Never upscale: a narrow crop keeps its own width.
     const targetWidth = Math.min(output.width, width);
-    const targetHeight = Math.max(1, Math.round((height * targetWidth) / width));
+    const targetHeight = Math.max(
+        1,
+        Math.round((height * targetWidth) / width),
+    );
 
     const resized = await sharp(master, { limitInputPixels: false })
         .extract({ left, top, width, height })
@@ -88,7 +109,16 @@ async function cropOne(master, meta, density, box, output, watermark) {
         .toBuffer();
 
     await sharp(resized)
-        .composite([{ input: watermarkSvg(targetWidth, targetHeight, watermark, output.pattern) }])
+        .composite([
+            {
+                input: watermarkSvg(
+                    targetWidth,
+                    targetHeight,
+                    watermark,
+                    output.pattern,
+                ),
+            },
+        ])
         .webp({ quality: 85 })
         .toFile(output.path);
 
@@ -100,7 +130,9 @@ async function cropOne(master, meta, density, box, output, watermark) {
 // ──────────────────────────────────────────────
 async function main() {
     const input = await readInput();
-    const meta = await sharp(input.master, { limitInputPixels: false }).metadata();
+    const meta = await sharp(input.master, {
+        limitInputPixels: false,
+    }).metadata();
     const results = [];
 
     for (const crop of input.crops) {
@@ -113,7 +145,12 @@ async function main() {
                 output,
                 input.watermark ?? 'UI Garage',
             );
-            results.push({ key: crop.key, name: output.name, path: output.path, ...size });
+            results.push({
+                key: crop.key,
+                name: output.name,
+                path: output.path,
+                ...size,
+            });
         }
     }
 
@@ -121,6 +158,8 @@ async function main() {
 }
 
 main().catch((error) => {
-    process.stdout.write(JSON.stringify({ error: String(error?.message ?? error) }));
+    process.stdout.write(
+        JSON.stringify({ error: String(error?.message ?? error) }),
+    );
     process.exit(1);
 });

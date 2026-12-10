@@ -17,7 +17,7 @@
     // ──────────────────────────────────────────────
     // Boxes are in CSS pixels. Percent positions make them line up at any
     // preview width, whatever the image density.
-    $page?->loadMissing(['captures', 'sections']);
+    $page?->loadMissing(['captures', 'sections.sectionType']);
     $captures = $page?->captures->sortBy(fn ($capture) => array_search($capture->device, \App\Enums\Device::cases()))->values() ?? collect();
 @endphp
 
@@ -25,13 +25,13 @@
     <p style="font-size: 0.875rem; opacity: 0.7">No master image yet.</p>
 @else
     <div x-data="{ device: @js($captures->first()->device->value) }" style="display: grid; gap: 0.75rem">
-        {{-- 2. Tabs --}}
-        <div style="display: flex; gap: 0.5rem">
+        {{-- 2. Tabs (only when there is more than one device) --}}
+        <div style="display: {{ $captures->count() > 1 ? 'flex' : 'none' }}; gap: 0.5rem">
             @foreach ($captures as $capture)
                 <button
                     type="button"
                     x-on:click="device = @js($capture->device->value)"
-                    x-bind:style="device === @js($capture->device->value) ? 'background: var(--primary-500); color: #fff' : 'background: rgba(127, 127, 127, 0.15)'"
+                    x-bind:style="device === @js($capture->device->value) ? { background: 'var(--primary-500)', color: '#16150f' } : { background: 'rgba(127, 127, 127, 0.15)', color: 'inherit' }"
                     style="border-radius: 9999px; padding: 0.25rem 0.75rem; font-size: 0.875rem; font-weight: 500"
                 >
                     {{ ucfirst($capture->device->value) }}
@@ -57,8 +57,8 @@
                         <div
                             style="position: absolute; border: 2px {{ $section->is_hidden ? 'dashed rgb(156, 163, 175)' : 'solid var(--primary-500)' }}; left: {{ $box['x'] / $cssWidth * 100 }}%; top: {{ $box['y'] / $cssHeight * 100 }}%; width: {{ $box['width'] / $cssWidth * 100 }}%; height: {{ $box['height'] / $cssHeight * 100 }}%;"
                         >
-                            <span style="position: absolute; left: 0.25rem; top: 0.25rem; border-radius: 9999px; background: var(--primary-500); color: #fff; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600">
-                                {{ $section->position + 1 }}. {{ $section->title ?: 'Untitled' }}
+                            <span style="position: absolute; left: 0.25rem; top: 0.25rem; border-radius: 9999px; background: var(--primary-500); color: #16150f; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600">
+                                {{ $section->position + 1 }}. {{ $section->title ?: ($section->sectionType?->name ?? 'Untitled') }}
                             </span>
                         </div>
                     @endforeach

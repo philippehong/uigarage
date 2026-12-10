@@ -27,6 +27,7 @@ use App\Enums\PageStatus;
 use App\Filament\Support\TaxonomyOptions;
 use App\Models\Page;
 use App\Models\Section as SectionModel;
+use App\Models\SectionType;
 use Closure;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -132,7 +133,9 @@ class PageReviewForm
             ->deletable(false)
             ->reorderable(false)
             ->collapsible()
-            ->itemLabel(fn (array $state) => trim(($state['title'] ?? '') ?: 'Untitled section').(($state['is_hidden'] ?? false) ? ' (hidden)' : ''))
+            // Untitled sections are labelled by their type, so the list reads
+            // "Hero", "Pricing table" instead of a row of "Untitled".
+            ->itemLabel(fn (array $state) => (trim((string) ($state['title'] ?? '')) ?: (SectionType::query()->whereKey($state['section_type_id'] ?? 0)->value('name') ?? 'Untitled section')).(($state['is_hidden'] ?? false) ? ' (hidden)' : ''))
             ->columns(2)
             ->schema([
                 Hidden::make('id'),

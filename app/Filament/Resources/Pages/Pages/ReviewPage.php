@@ -50,7 +50,10 @@ class ReviewPage extends EditRecord
 
     public function getTitle(): string|Htmlable
     {
-        return 'Review '.$this->record->website->name.' '.$this->record->path;
+        // "Review Acme home page" reads better than "Review Acme /".
+        $page = $this->record->path === '/' ? 'home page' : $this->record->path;
+
+        return "Review {$this->record->website->name} {$page}";
     }
 
     // ──────────────────────────────────────────────
