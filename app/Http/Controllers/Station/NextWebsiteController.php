@@ -1,0 +1,54 @@
+<?php
+
+/**
+ * NextWebsiteController
+ *
+ * POST /api/station/next - gives the calling station its next website.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. __invoke() - 204 when there is no work, else the website and its pages
+ * ---------------------------------------------------------
+ *
+ * @see App\Services\Station\StationClaimer - the claim logic
+ */
+
+namespace App\Http\Controllers\Station;
+
+use App\Enums\PageStatus;
+use App\Http\Controllers\Controller;
+use App\Http\Middleware\AuthenticateStation;
+use App\Models\Page;
+use App\Services\Station\StationClaimer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+
+class NextWebsiteController extends Controller
+{
+    // ──────────────────────────────────────────────
+    // 1. __invoke()
+    // ──────────────────────────────────────────────
+    // Only pages that still need a capture are sent, so a reclaimed website
+    // does not redo pages that already reached review.
+    public function __invoke(Request $request, StationClaimer $claimer): JsonResponse|Response
+    {
+        $website = $claimer->claimNext(AuthenticateStation::station($request));
+
+        if ($website === null) {
+            return response()->noContent();
+        }
+
+        $pages = $website->pages()
+            ->whereIn('status', [PageStatus::Queued, PageStatus::Capturing, PageStatus::Failed])
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Page $page) => ['id' => $page->id, 'url' => $page->url, 'path' => $page->path])
+            ->values();
+
+        return response()->json([
+            'website' => ['id' => $website->id, 'domain' => $website->domain, 'name' => $website->name],
+            'pages' => $pages,
+        ]);
+    }
+}

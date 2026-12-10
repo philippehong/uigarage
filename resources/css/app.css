@@ -184,6 +184,7 @@
     --color-sw-brown: oklch(50% 0.08 55);
     --color-sw-black: oklch(20% 0.01 95);
     --color-sw-grey: oklch(66% 0.01 95);
+    --color-sw-white: oklch(98% 0.005 95);
 
     --shadow-rest: var(--ug-shadow-rest);
     --shadow-hover: var(--ug-shadow-hover);

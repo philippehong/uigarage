@@ -1,0 +1,55 @@
+<?php
+
+/**
+ * WebsiteFinishController
+ *
+ * POST /api/station/websites/{website}/finish - the station is done with a
+ * website. It moves to review if any page made it, otherwise to failed.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. __invoke() - close unfinished pages, set the website status
+ * ---------------------------------------------------------
+ */
+
+namespace App\Http\Controllers\Station;
+
+use App\Enums\CaptureStep;
+use App\Enums\FailureReason;
+use App\Enums\PageStatus;
+use App\Enums\WebsiteStatus;
+use App\Http\Middleware\AuthenticateStation;
+use App\Models\Website;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class WebsiteFinishController extends StationController
+{
+    // ──────────────────────────────────────────────
+    // 1. __invoke()
+    // ──────────────────────────────────────────────
+    // Pages the station never reported on are marked failed (timeout), so
+    // nothing is left looking "in progress" forever.
+    public function __invoke(Request $request, Website $website): JsonResponse
+    {
+        $this->ensureClaimedBy($website, AuthenticateStation::station($request));
+
+        $website->pages()
+            ->whereIn('status', [PageStatus::Queued, PageStatus::Capturing])
+            ->update([
+                'status' => PageStatus::Failed,
+                'failed_step' => CaptureStep::Capture,
+                'failure_reason' => FailureReason::Timeout,
+                'failure_message' => 'The station finished without a result for this page.',
+            ]);
+
+        $anyReviewable = $website->pages()
+            ->whereIn('status', [PageStatus::InReview, PageStatus::Approved, PageStatus::Published])
+            ->exists();
+
+        $website->status = $anyReviewable ? WebsiteStatus::InReview : WebsiteStatus::Failed;
+        $website->save();
+
+        return response()->json(['website_id' => $website->id, 'status' => $website->status->value]);
+    }
+}

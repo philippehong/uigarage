@@ -1,0 +1,73 @@
+<?php
+
+/**
+ * UI Garage settings
+ *
+ * Settings for the capture station, the station API and publishing.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. role       - which half of the app this machine runs
+ * 2. station    - station client settings (Mac mini) and API claim rules
+ * 3. publishing - disks, image sizes and the image script
+ * 4. public     - public page settings (page size, noindex threshold)
+ * ---------------------------------------------------------
+ *
+ * @see specs/001-first-real-slice/contracts/station-api.md
+ */
+
+return [
+
+    // ──────────────────────────────────────────────
+    // 1. Role
+    // ──────────────────────────────────────────────
+    // "server" runs the API, review and publishing. "station" runs only the
+    // capture worker on the Mac mini. "both" is for local development.
+    'role' => env('UIGARAGE_ROLE', 'both'),
+
+    // ──────────────────────────────────────────────
+    // 2. Station
+    // ──────────────────────────────────────────────
+    // server_url and token are only read on the station. The claim timeout
+    // decides when a website stuck in "capturing" is handed out again,
+    // because the station that took it probably crashed.
+    'station' => [
+        'server_url' => env('STATION_SERVER_URL'),
+        'token' => env('STATION_TOKEN'),
+        'capture_command' => env('STATION_CAPTURE_COMMAND', 'node station/capture.mjs'),
+        'capture_timeout' => (int) env('STATION_CAPTURE_TIMEOUT', 3600),
+        'work_dir' => storage_path('app/station'),
+        'max_pages' => (int) env('STATION_MAX_PAGES', 8),
+        'claim_timeout_minutes' => (int) env('STATION_CLAIM_TIMEOUT_MINUTES', 120),
+        'max_master_kilobytes' => 204800,
+    ],
+
+    // ──────────────────────────────────────────────
+    // 3. Publishing
+    // ──────────────────────────────────────────────
+    // Public crops are cut from the private master at publish time. The
+    // watermark text is temporary until the logo SVG is redrawn.
+    'publishing' => [
+        'masters_disk' => 'masters',
+        'public_disk' => env('PUBLIC_IMAGES_DISK', 'public'),
+        'script' => resource_path('node/publish-images.mjs'),
+        'node_binary' => env('NODE_BINARY', 'node'),
+        'timeout' => 600,
+        'watermark' => 'UI Garage',
+        'sizes' => [
+            'thumb' => ['width' => 480, 'pattern' => false],
+            'large' => ['width' => 1440, 'pattern' => true],
+        ],
+    ],
+
+    // ──────────────────────────────────────────────
+    // 4. Public pages
+    // ──────────────────────────────────────────────
+    // A hub with fewer results than index_threshold is noindex, so search
+    // engines never see thousands of thin pages (PRD section 9).
+    'public' => [
+        'per_page' => 24,
+        'index_threshold' => 12,
+    ],
+
+];
