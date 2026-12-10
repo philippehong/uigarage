@@ -659,6 +659,13 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** none (environment only)
 - **Date:** 2026-12-10
 
+### `sail up` fails: pull access denied for minio/minio
+- **Problem:** `./vendor/bin/sail up -d` stopped with `minio Error pull access denied for minio/minio, repository does not exist or may require 'docker login'`. Nothing started.
+- **Root Cause:** MinIO stopped publishing its free image. `minio/minio` no longer exists on Docker Hub, and `quay.io/minio/minio` answers 401. `laravel.test` depended on the `minio` service, so the whole stack failed.
+- **Fix:** Removed MinIO from `docker-compose.yml` and set `FILESYSTEM_DISK=local`. Nothing used S3 yet: masters and public images use local disks. Add object storage back when production storage is chosen. Community forks (`pgsty/minio`) exist but were not adopted.
+- **Files Affected:** `docker-compose.yml`, `.env.example`, `README.md`
+- **Date:** 2026-12-10
+
 ---
 
 <!-- Source: .ai/rules/lessons-laravel.md -->
