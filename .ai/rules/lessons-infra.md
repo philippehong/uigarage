@@ -47,3 +47,18 @@ After fixing, add a new entry using the format below.
 - **Fix:** Removed MinIO from `docker-compose.yml` and set `FILESYSTEM_DISK=local`. Nothing used S3 yet: masters and public images use local disks. Add object storage back when production storage is chosen. Community forks (`pgsty/minio`) exist but were not adopted.
 - **Files Affected:** `docker-compose.yml`, `.env.example`, `README.md`
 - **Date:** 2026-12-10
+
+### Approved pages never publish: jobs wait on the `publish` queue
+- **Problem:** After approving pages (Approve button or `demo:seed`), `/sections` showed 0 sections. Three `PublishPageJob`s sat in Redis on the `publish` queue.
+- **Root Cause:** `PublishPageJob` calls `onQueue('publish')`, but the Horizon supervisor in `config/horizon.php` only listened to `['default']`. Tests use the sync queue, so they never noticed.
+- **Fix:** Supervisor queues are now `['default', 'publish']`. `HorizonQueuesTest` scans `app/` for `onQueue('...')` and fails if a named queue has no supervisor. To drain stuck jobs once: `sail artisan queue:work redis --queue=publish --stop-when-empty`.
+- **Files Affected:** `config/horizon.php`, `app/Jobs/PublishPageJob.php`, `tests/Feature/HorizonQueuesTest.php`
+- **Date:** 2026-12-10
+
+### First setup: every page 500s with "Vite manifest not found" after key:generate
+- **Problem:** Right after `sail artisan key:generate`, every page returned 500 `Vite manifest not found`, and the vite container log showed `Port 5190 is already in use`.
+- **Root Cause:** Writing `APP_KEY` changes `.env`. Vite watches `.env`, restarts itself inside the container, finds its own port still held, exits, and deletes `public/hot`. Laravel then looks for a production manifest that does not exist.
+- **Fix:** Run `key:generate` before `sail restart vite` (README order changed). If it happens anyway, `sail restart vite` again.
+- **Files Affected:** `README.md`
+- **Date:** 2026-12-10
+

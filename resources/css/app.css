@@ -53,20 +53,10 @@
     descent-override: 23.2%;
     line-gap-override: 9.7%;
 }
-@font-face {
-    font-family: 'General Sans';
-    src: url('/fonts/GeneralSans-Variable.woff2') format('woff2');
-    font-weight: 200 700;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: 'General Sans';
-    src: url('/fonts/GeneralSans-VariableItalic.woff2') format('woff2');
-    font-weight: 200 700;
-    font-style: italic;
-    font-display: swap;
-}
+/* The General Sans faces themselves live in public/fonts/general-sans.css,
+   linked from app.blade.php. A url('/fonts/...') here would point at the
+   Vite dev server in development, which does not serve public/, so the
+   font would 404 locally. */
 
 /* ──────────────────────────────────────────────
    4. Raw tokens, light

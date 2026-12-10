@@ -666,6 +666,20 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** `docker-compose.yml`, `.env.example`, `README.md`
 - **Date:** 2026-12-10
 
+### Approved pages never publish: jobs wait on the `publish` queue
+- **Problem:** After approving pages (Approve button or `demo:seed`), `/sections` showed 0 sections. Three `PublishPageJob`s sat in Redis on the `publish` queue.
+- **Root Cause:** `PublishPageJob` calls `onQueue('publish')`, but the Horizon supervisor in `config/horizon.php` only listened to `['default']`. Tests use the sync queue, so they never noticed.
+- **Fix:** Supervisor queues are now `['default', 'publish']`. `HorizonQueuesTest` scans `app/` for `onQueue('...')` and fails if a named queue has no supervisor. To drain stuck jobs once: `sail artisan queue:work redis --queue=publish --stop-when-empty`.
+- **Files Affected:** `config/horizon.php`, `app/Jobs/PublishPageJob.php`, `tests/Feature/HorizonQueuesTest.php`
+- **Date:** 2026-12-10
+
+### First setup: every page 500s with "Vite manifest not found" after key:generate
+- **Problem:** Right after `sail artisan key:generate`, every page returned 500 `Vite manifest not found`, and the vite container log showed `Port 5190 is already in use`.
+- **Root Cause:** Writing `APP_KEY` changes `.env`. Vite watches `.env`, restarts itself inside the container, finds its own port still held, exits, and deletes `public/hot`. Laravel then looks for a production manifest that does not exist.
+- **Fix:** Run `key:generate` before `sail restart vite` (README order changed). If it happens anyway, `sail restart vite` again.
+- **Files Affected:** `README.md`
+- **Date:** 2026-12-10
+
 ---
 
 <!-- Source: .ai/rules/lessons-laravel.md -->
@@ -813,6 +827,13 @@ After fixing, add a new entry using the format below.
 - **Root Cause:** Tailwind 4 only outputs a `@theme` variable when a utility class uses it. The swatch colours are referenced by name at runtime from data, never as a class, so Tailwind dropped them.
 - **Fix:** Put the swatch variables in an `@theme static { ... }` block, which always emits every variable.
 - **Files Affected:** `resources/css/app.css`, `resources/js/lib/hub-url.ts`
+- **Date:** 2026-12-10
+
+### Brand font 404s in development: `url('/fonts/...')` points at Vite
+- **Problem:** Locally the site showed the fallback font. The browser requested `http://localhost:5190/fonts/GeneralSans-Variable.woff2` and got 404.
+- **Root Cause:** In dev, `app.css` is served by the Vite server, so an absolute `url('/fonts/...')` inside it resolves against Vite's origin. laravel-vite-plugin turns off Vite's `publicDir`, so Vite does not serve `public/fonts`. Production builds were fine.
+- **Fix:** The General Sans `@font-face` rules live only in `public/fonts/general-sans.css` (already used by Filament), linked from `app.blade.php` with `asset()`. `app.css` keeps only the size-matched fallback face. A test checks the link.
+- **Files Affected:** `resources/css/app.css`, `resources/views/app.blade.php`, `public/fonts/general-sans.css`, `tests/Feature/PublicSite/SectionHubTest.php`
 - **Date:** 2026-12-10
 
 ---
