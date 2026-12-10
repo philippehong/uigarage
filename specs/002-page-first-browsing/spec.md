@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Page-first browsing and Copy to AI. Make websites and pages the main entry of UI Garage instead of isolated section crops. Home and a browse list show pages, filterable by industry, style, page type and color using the existing top filter bar pattern. The page view shows the full-page screenshot with each section outlined and labeled; a list of sections jumps to each one. Each section has a Copy to AI button that copies the section image plus its JSON so it can be pasted into an AI tool; fallback downloads when clipboard images are not supported. Section search is removed from navigation. Each section keeps its own public URL for SEO, but that URL opens the page view scrolled to and highlighting the section. Watermark rules from spec 001 still apply. Out of scope: capture pipeline changes, MCP, billing."
+**Input**: User description: "Page-first browsing and Copy to AI. Make websites and pages the main entry of UI Garage instead of isolated section crops. Home and a browse list show pages, filterable by industry, style, page type and color using the existing top filter bar pattern. The page view shows the full-page screenshot with each section outlined and labeled; a list of sections jumps to each one. Each section has a Copy to AI button that copies the section image plus its JSON so it can be pasted into an AI tool; fallback downloads when clipboard images are not supported. Section search and section pages are removed; only websites and pages have URLs. Watermark rules from spec 001 still apply. Out of scope: capture pipeline changes, MCP, billing."
 
 ## Context
 
@@ -61,37 +61,23 @@ Next to each section (in the list and on hover over its outline) there is a "Cop
 1. **Given** a section, **When** a visitor clicks Copy to AI, **Then** the clipboard holds the section image and its JSON, and a toast says "Copied image and details".
 2. **Given** a browser that blocks image copy, **When** they click Copy to AI, **Then** the image and a `.json` file download, and a toast explains why.
 3. **Given** a visitor or free account, **When** they copy, **Then** the image is the watermarked one. The JSON never contains private storage paths.
-4. **Given** the JSON, **When** pasted, **Then** it includes website, page URL, section type, title, description, layout notes, palette, styles, keywords, the section's public URL, and the structured data captured for it (when present).
+4. **Given** the JSON, **When** pasted, **Then** it includes website, page URL, section type, title, description, layout notes, palette, styles, keywords, the page URL with the section anchor, and the structured data captured for it (when present).
 
 ---
 
-### User Story 4 - Old section links still work (Priority: P2)
+### User Story 4 - Section pages and section search are removed (Priority: P2)
 
-Every section keeps its public URL (`/sites/{website}/{page}/{section}`), so search engines and shared links keep working. That URL now shows the page view, scrolled to and highlighting the section, with its own title and description for search.
+Only websites and pages have public URLs. The section hub (`/sections`, `/sections/{type}`) and the standalone section page (`/sites/{website}/{page}/{section}`) are removed. A section can still be linked to with an anchor on its page (`/sites/{website}/{page}#{section}`), which opens the page view scrolled to and highlighting it. The site has not launched, so no redirects are needed.
 
-**Why this priority**: Keeps the SEO URLs the PRD counts on, without the confusing standalone view.
+**Why this priority**: Philippe's decision (2026-12-10): one clear way in, no cropped sections without context.
 
-**Independent Test**: Opening a section URL shows the page view with that section highlighted, and the HTML has a section-specific title and canonical.
-
-**Acceptance Scenarios**:
-
-1. **Given** a section URL, **When** opened, **Then** the page view loads focused on that section, with title "{Section title or type} from {Website}" and a canonical pointing to the section URL.
-2. **Given** a section URL for a hidden or unpublished section, **When** opened, **Then** it returns 404.
-
----
-
-### User Story 5 - Section hub leaves navigation (Priority: P3)
-
-The section hub (`/sections`, `/sections/{type}`) is no longer linked from the header, home or footer. Its URLs redirect permanently to the page browse list (keeping the type as a filter where possible), so no old link dies.
-
-**Why this priority**: Cleanup that follows from stories 1 and 4.
-
-**Independent Test**: No public navigation links to `/sections`, and `/sections/pricing-table` answers a permanent redirect to the browse list.
+**Independent Test**: `/sections`, `/sections/pricing-table` and `/sites/acme/home/hero` all return 404; `/sites/acme/home#hero` opens the page focused on the hero; no navigation links to a section URL.
 
 **Acceptance Scenarios**:
 
-1. **Given** the header and footer, **When** rendered, **Then** they link to Browse (pages), not to the section hub.
-2. **Given** `/sections` or `/sections/{type}`, **When** requested, **Then** the response is a permanent redirect to the page browse list.
+1. **Given** the old section hub or section URLs, **When** requested, **Then** they return 404.
+2. **Given** a page URL with a section anchor, **When** opened, **Then** the page view scrolls to and highlights that section.
+3. **Given** the sitemap and page HTML, **When** generated, **Then** they list websites and pages only.
 
 ### Edge Cases
 
@@ -118,16 +104,16 @@ The section hub (`/sections`, `/sections/{type}`) is no longer linked from the h
 - **FR-009**: When the browser cannot copy an image, Copy to AI MUST download the image and a JSON file instead and tell the user.
 - **FR-010**: The Copy to AI JSON MUST follow one documented, versioned shape and MUST NOT include private storage paths, master files or internal IDs beyond the public slugs.
 - **FR-011**: Visitors and free accounts MUST get watermarked images everywhere in this feature (page tiles, section images, copied images). Clean images are out of scope until Pro exists.
-- **FR-012**: Each section URL MUST render the page view focused on that section, with section-specific SEO title, description and canonical.
-- **FR-013**: Section URLs for hidden or unpublished sections, and page URLs for unpublished pages, MUST return 404.
-- **FR-014**: The section hub MUST be removed from public navigation, and its URLs MUST permanently redirect to the browse list.
+- **FR-012**: The section hub and standalone section pages MUST be removed. Their URLs MUST return 404. Only websites and pages have public URLs.
+- **FR-013**: A page URL with a section anchor MUST open the page view scrolled to and highlighting that section. Page URLs for unpublished pages MUST return 404.
+- **FR-014**: Public navigation, page HTML and the sitemap MUST link to websites and pages only.
 - **FR-015**: Publishing a page MUST produce the watermarked page tiles and a card image, alongside the section images it already produces, without any change to the review flow.
 - **FR-016**: The demo data command MUST keep producing pages that exercise this feature (published pages with tiles and sections).
 
 ### Key Entities
 
 - **Page** (existing): gains public page tiles per device and a card image, both watermarked.
-- **Section** (existing): keeps its box per device, images and tags; its public URL becomes a focused view of its page.
+- **Section** (existing): keeps its box per device, images and tags. It has no public URL of its own; it is reached by an anchor on its page.
 - **Section copy payload**: the JSON a visitor copies. Versioned, public data only.
 
 ## Success Criteria *(mandatory)*
@@ -137,12 +123,12 @@ The section hub (`/sections`, `/sections/{type}`) is no longer linked from the h
 - **SC-001**: A first-time visitor reaches a full page with outlined sections in 2 clicks or fewer from the home page.
 - **SC-002**: Copy to AI puts both image and details on the clipboard, or downloads both, on current Chrome, Safari and Firefox desktop, in under 2 seconds.
 - **SC-003**: The first screen of a page view shows within 2 seconds on a normal connection, even for pages over 15,000 px tall.
-- **SC-004**: 100% of section URLs from spec 001 still answer (focused page view or 404 for hidden ones), and 100% of `/sections` URLs redirect.
+- **SC-004**: 100% of section anchors on a page open that section highlighted, and no public link points at a section URL.
 - **SC-005**: No public response ever includes a master path or a clean (unwatermarked) image.
 
 ## Assumptions
 
-- Recommended option for the section URL question (pending Philippe's confirmation on the decision card): section URLs stay for SEO, the section hub leaves navigation and redirects.
+- Decided by Philippe (2026-12-10): section pages and section search are removed fully. SEO comes from website and page URLs. The site has not launched, so removed URLs need no redirects.
 - The section JSON uses what capture already stores (description, layout notes, palette, structured data, tags). Richer DOM data arrives with the real capture script, with no change to the payload shape (fields are optional).
 - Pages show desktop first; tablet and mobile tabs appear when those captures exist.
 - Copy to AI is free for everyone in v1. Pro later swaps in clean images with no change to the button.

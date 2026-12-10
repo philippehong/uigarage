@@ -31,5 +31,5 @@
 
 ## Notes
 
-- The section URL choice is on a decision card. The spec follows the recommended option and lists it under Assumptions.
+- Section URL question answered by Philippe: remove section pages fully.
 - URLs (`/sites/...`, `/sections`) are named because they are existing public contracts, not implementation choices.
