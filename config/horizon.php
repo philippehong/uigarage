@@ -199,7 +199,10 @@ return [
     'defaults' => [
         'supervisor-1' => [
             'connection' => 'redis',
-            'queue' => ['default'],
+            // Every queue a job names with onQueue() must be listed here, or
+            // its jobs wait forever. `publish` builds the public images
+            // after an editor approves a page (PublishPageJob).
+            'queue' => ['default', 'publish'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',
             'maxProcesses' => 1,

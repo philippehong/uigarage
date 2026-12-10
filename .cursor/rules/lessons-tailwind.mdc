@@ -37,3 +37,10 @@ After fixing, add a new entry using the format below.
 - **Fix:** Put the swatch variables in an `@theme static { ... }` block, which always emits every variable.
 - **Files Affected:** `resources/css/app.css`, `resources/js/lib/hub-url.ts`
 - **Date:** 2026-12-10
+
+### Brand font 404s in development: `url('/fonts/...')` points at Vite
+- **Problem:** Locally the site showed the fallback font. The browser requested `http://localhost:5190/fonts/GeneralSans-Variable.woff2` and got 404.
+- **Root Cause:** In dev, `app.css` is served by the Vite server, so an absolute `url('/fonts/...')` inside it resolves against Vite's origin. laravel-vite-plugin turns off Vite's `publicDir`, so Vite does not serve `public/fonts`. Production builds were fine.
+- **Fix:** The General Sans `@font-face` rules live only in `public/fonts/general-sans.css` (already used by Filament), linked from `app.blade.php` with `asset()`. `app.css` keeps only the size-matched fallback face. A test checks the link.
+- **Files Affected:** `resources/css/app.css`, `resources/views/app.blade.php`, `public/fonts/general-sans.css`, `tests/Feature/PublicSite/SectionHubTest.php`
+- **Date:** 2026-12-10

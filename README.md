@@ -18,8 +18,8 @@ cp .env.example .env
 docker run --rm -v "$(pwd)":/var/www/html -w /var/www/html laravelsail/php84-composer:latest composer install --ignore-platform-reqs
 ./vendor/bin/sail up -d                  # starts the app, MySQL, Redis, Horizon, scheduler, Vite...
 ./vendor/bin/sail npm install
+./vendor/bin/sail artisan key:generate   # before restarting Vite: writing .env makes Vite restart itself
 ./vendor/bin/sail restart vite           # Vite waits for node_modules, so start it again once
-./vendor/bin/sail artisan key:generate
 ./vendor/bin/sail artisan migrate
 ```
 

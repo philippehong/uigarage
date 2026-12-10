@@ -36,6 +36,8 @@
 
         {{-- General Sans is self-hosted (public/fonts). Preload the upright face so headlines do not swap late. --}}
         <link rel="preload" href="/fonts/GeneralSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
+        {{-- The @font-face rules load from the app's own origin, not from Vite, so the font also works in development. --}}
+        <link rel="stylesheet" href="{{ asset('fonts/general-sans.css') }}">
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])

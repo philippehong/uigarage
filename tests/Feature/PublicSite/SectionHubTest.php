@@ -9,7 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Helpers      - publishedSection()
- * 2. Listing      - only published visible, type scope, unknown type 404
+ * 2. Listing      - brand font origin, only published visible, type scope, unknown type 404
  * 3. Filters      - industry (parent matches child), style, color, device
  * 4. Pagination   - 24 per page, links keep filters
  * 5. SEO          - noindex rules, canonical
@@ -57,6 +57,15 @@ class SectionHubTest extends TestCase
     // ──────────────────────────────────────────────
     // 2. Listing
     // ──────────────────────────────────────────────
+    public function test_brand_font_loads_from_the_app_origin(): void
+    {
+        // The @font-face file must come from public/, never from the Vite
+        // dev server, or the font 404s in development.
+        $this->get('/sections')
+            ->assertOk()
+            ->assertSee('href="'.asset('fonts/general-sans.css').'"', false);
+    }
+
     public function test_only_published_visible_sections_are_listed(): void
     {
         // Arrange
