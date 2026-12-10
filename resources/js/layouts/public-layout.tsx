@@ -10,7 +10,7 @@
  * 2. TopBar       - logo, nav, account link
  * ---------------------------------------------------------
  *
- * Used by: app.tsx for every page under pages/sections/
+ * Used by: app.tsx for home, pages/* and sites/*
  */
 
 import { Link, usePage } from '@inertiajs/react';
@@ -60,10 +60,10 @@ function TopBar() {
                 </Link>
                 <nav aria-label="Main" className="flex items-center gap-4">
                     <Link
-                        href="/sections"
+                        href="/pages"
                         className="rounded-pill text-label text-ink-muted hover:text-ink"
                     >
-                        Sections
+                        Pages
                     </Link>
                 </nav>
                 <span className="flex-1" />

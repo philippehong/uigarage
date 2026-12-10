@@ -1,15 +1,16 @@
 /**
  * Public site types
  *
- * Shapes of the props the public gallery pages receive. They mirror the
- * PHP presenters, so a change there must change here too.
+ * Shapes of the props the public pages receive. They mirror the PHP
+ * presenters, so a change there must change here too.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Seo            - head tags and breadcrumbs
- * 2. SectionCard    - one gallery card
- * 3. Hub            - filters, options and the paginated list
- * 4. SectionDetail  - the section page
+ * 1. Seo          - head tags and breadcrumbs
+ * 2. PageCard     - one page card
+ * 3. Browse       - filters, options and the paginated list
+ * 4. PageDetail   - the page view, its tiles and sections
+ * 5. CopyPayload  - the Copy to AI JSON (version 1)
  * ---------------------------------------------------------
  *
  * Data source: App\Http\Presenters\*, App\Http\Controllers\PublicSite\*
@@ -30,25 +31,25 @@ export type Seo = {
 };
 
 // ──────────────────────────────────────────────
-// 2. SectionCard
+// 2. PageCard
 // ──────────────────────────────────────────────
 export type PublicImage = { src: string; width: number; height: number };
 
-export type SectionCard = {
+export type PageCard = {
     id: number;
     url: string;
     title: string;
-    type: { name: string; slug: string };
-    website: { name: string; domain: string };
+    type: { name: string; slug: string } | null;
+    website: { name: string; domain: string; url: string };
     industry: string | null;
     image: PublicImage | null;
     alt: string;
 };
 
 // ──────────────────────────────────────────────
-// 3. Hub
+// 3. Browse
 // ──────────────────────────────────────────────
-export type FilterKey = 'industry' | 'style' | 'color' | 'device';
+export type FilterKey = 'industry' | 'style' | 'color';
 
 export type FilterOption = {
     slug: string;
@@ -59,25 +60,22 @@ export type FilterOption = {
 };
 
 export type ActiveFilters = Record<
-    FilterKey,
+    FilterKey | 'type',
     { slug: string; name: string } | null
 >;
 
-export type HubFilters = {
+export type BrowseFilters = {
     active: ActiveFilters;
     options: {
         industries: FilterOption[];
         styles: FilterOption[];
         colors: FilterOption[];
-        devices: FilterOption[];
     };
-    baseUrl: string;
+    types: FilterOption[];
 };
 
-export type TypeOption = FilterOption & { href: string };
-
-export type HubSections = {
-    items: SectionCard[];
+export type BrowsePages = {
+    items: PageCard[];
     total: number;
     currentPage: number;
     lastPage: number;
@@ -86,30 +84,68 @@ export type HubSections = {
 };
 
 // ──────────────────────────────────────────────
-// 4. SectionDetail
+// 4. PageDetail
 // ──────────────────────────────────────────────
-export type DeviceImage = PublicImage & {
-    device: 'desktop' | 'tablet' | 'mobile';
+export type DeviceKey = 'desktop' | 'tablet' | 'mobile';
+
+export type Box = { x: number; y: number; width: number; height: number };
+
+export type PageDevice = {
+    device: DeviceKey;
+    label: string;
+    width: number;
+    height: number;
+    tiles: { src: string; top: number; height: number }[];
 };
 
-export type SectionDetail = {
+export type PageSection = {
+    slug: string;
+    position: number;
+    title: string | null;
+    description: string | null;
+    type: { name: string; slug: string };
+    styles: string[];
+    keywords: string[];
+    palette: { hex: string; share: number }[];
+    boxes: Partial<Record<DeviceKey, Box>>;
+    images: Partial<Record<DeviceKey, PublicImage | null>>;
+    copy: Partial<Record<DeviceKey, CopyPayload>>;
+};
+
+export type PageDetail = {
     id: number;
     url: string;
     title: string;
+    label: string;
     description: string | null;
-    type: { name: string; slug: string };
-    website: { name: string; domain: string };
-    page: { path: string; liveUrl: string; type: string | null };
-    devices: DeviceImage[];
-    tags: { label: string; href: string | null }[];
-    colors: {
-        palette: { hex: string; share: number }[];
-        hues: {
-            name: string;
-            slug: string;
-            swatch: string | null;
-            href: string;
-        }[];
+    liveUrl: string;
+    type: { name: string; slug: string } | null;
+    website: { name: string; domain: string; url: string };
+    tags: { label: string; href: string }[];
+    hues: { name: string; slug: string; swatch: string | null; href: string }[];
+    devices: PageDevice[];
+    sections: PageSection[];
+};
+
+// ──────────────────────────────────────────────
+// 5. CopyPayload
+// ──────────────────────────────────────────────
+export type CopyPayload = {
+    uigarage: 'section';
+    version: number;
+    website: { name: string; domain: string; industry: string | null };
+    page: { title: string | null; type: string | null; url: string };
+    section: {
+        type: string;
+        title: string | null;
+        description: string | null;
+        position: number;
+        layout_notes: string | null;
+        palette: string[];
+        styles: string[];
+        keywords: string[];
+        structured_data: Record<string, unknown> | null;
     };
-    watermarked: boolean;
+    source: string;
+    image: { device: DeviceKey; width: number | null; height: number | null };
 };

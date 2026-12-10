@@ -58,12 +58,17 @@ return [
             'thumb' => ['width' => 480, 'pattern' => false],
             'large' => ['width' => 1440, 'pattern' => true],
         ],
+        // Page tiles (spec 002): full-width bands of the page at 1x, so a
+        // tall page loads progressively and every file stays far under the
+        // WebP 16,383 px limit. The card is the top of the page at 4:3.
+        'tile_height' => 3000,
+        'card_width' => 640,
     ],
 
     // ──────────────────────────────────────────────
     // 4. Public pages
     // ──────────────────────────────────────────────
-    // A hub with fewer results than index_threshold is noindex, so search
+    // A list with fewer results than index_threshold is noindex, so search
     // engines never see thousands of thin pages (PRD section 9).
     'public' => [
         'per_page' => 24,

@@ -1,18 +1,21 @@
 <?php
 
 use App\Http\Controllers\Admin\MasterImageController;
-use App\Http\Controllers\PublicSite\SectionController;
-use App\Http\Controllers\PublicSite\SectionHubController;
+use App\Http\Controllers\PublicSite\HomeController;
+use App\Http\Controllers\PublicSite\PageBrowseController;
+use App\Http\Controllers\PublicSite\PageController;
+use App\Http\Controllers\PublicSite\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
-
-// Public gallery (spec 001). Slugs are the public URL, ids never show.
-Route::get('sections', SectionHubController::class)->name('sections.index');
-Route::get('sections/{type:slug}', SectionHubController::class)->name('sections.type');
-Route::get('sites/{website:slug}/{page:slug}/{section:slug}', SectionController::class)
+// Public site (spec 002): pages are the way in. Sections have no URL of
+// their own; they are anchors on their page (/sites/acme/home#hero).
+Route::get('/', HomeController::class)->name('home');
+Route::get('pages', PageBrowseController::class)->name('pages.index');
+Route::get('pages/{pageType:slug}', PageBrowseController::class)->name('pages.type');
+Route::get('sites/{website:slug}', WebsiteController::class)->name('sites.show');
+Route::get('sites/{website:slug}/{page:slug}', PageController::class)
     ->scopeBindings()
-    ->name('sections.show');
+    ->name('sites.page');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

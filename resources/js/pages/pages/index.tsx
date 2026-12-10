@@ -1,65 +1,57 @@
 /**
- * Sections hub
+ * Pages browse list
  *
- * The public gallery at /sections and /sections/{type}: title, filter
- * bar, result count, the card grid and Previous / Next pages. Handles
- * loading (skeletons), empty and full states.
+ * The public list at /pages and /pages/{type}: title, filter bar, result
+ * count, the page card grid and Previous / Next links. Handles loading
+ * (skeletons), empty and full states (spec 002, US1).
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Types         - page props
- * 2. SectionsHub   - the page
- * 3. Results       - loading, empty or full grid
- * 4. Pagination    - Previous and Next links
+ * 1. Types       - page props
+ * 2. PagesIndex  - the page
+ * 3. Results     - loading, empty or full grid
+ * 4. Pagination  - Previous and Next links
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*, hooks/use-navigating
- * Data source: App\Http\Controllers\PublicSite\SectionHubController
+ * Data source: App\Http\Controllers\PublicSite\PageBrowseController
  */
 
 import { Link } from '@inertiajs/react';
 import ErrorBoundary from '@/components/error-boundary';
 import Crumbs from '@/components/public/crumbs';
 import FilterBar from '@/components/public/filter-bar';
-import SectionCard, {
-    SectionCardGrid,
+import PageCard, {
+    PageCardGrid,
     SkeletonGrid,
-} from '@/components/public/section-card';
+} from '@/components/public/page-card';
 import Seo from '@/components/public/seo';
 import { useNavigating } from '@/hooks/use-navigating';
-import { clearHref } from '@/lib/hub-url';
+import { clearHref } from '@/lib/browse-url';
 import type {
-    HubFilters,
-    HubSections,
+    BrowseFilters,
+    BrowsePages,
     Seo as SeoData,
-    TypeOption,
 } from '@/types/public';
 
 // ──────────────────────────────────────────────
 // 1. Types
 // ──────────────────────────────────────────────
 type Props = {
-    type: { name: string; slug: string } | null;
-    sections: HubSections;
-    filters: HubFilters;
-    types: TypeOption[];
+    pages: BrowsePages;
+    filters: BrowseFilters;
     seo: SeoData;
 };
 
 // ──────────────────────────────────────────────
-// 2. SectionsHub
+// 2. PagesIndex
 // ──────────────────────────────────────────────
-export default function SectionsHub({
-    type,
-    sections,
-    filters,
-    types,
-    seo,
-}: Props) {
-    const heading = type ? `${type.name} sections` : 'Sections';
+export default function PagesIndex({ pages, filters, seo }: Props) {
+    const type = filters.active.type;
+    const heading = type ? `${type.name} pages` : 'Pages';
     const lede = type
-        ? `${type.name} sections from real websites, split out and tagged.`
-        : 'Sections from real websites, split out and tagged.';
+        ? `Real ${type.name.toLowerCase()} pages, captured from live websites with every section outlined.`
+        : 'Real website pages, captured from live sites with every section outlined and tagged.';
 
     return (
         <>
@@ -72,16 +64,11 @@ export default function SectionsHub({
                         {lede}
                     </p>
                 </div>
-                <FilterBar
-                    filters={filters}
-                    types={types}
-                    currentType={type?.slug ?? null}
-                    total={sections.total}
-                />
+                <FilterBar filters={filters} total={pages.total} />
                 <ErrorBoundary message="The results did not load. Try again.">
-                    <Results sections={sections} filters={filters} />
+                    <Results pages={pages} filters={filters} />
                 </ErrorBoundary>
-                <Pagination sections={sections} />
+                <Pagination pages={pages} />
             </div>
         </>
     );
@@ -93,30 +80,30 @@ export default function SectionsHub({
 // Empty has two cases: filters left nothing (offer Clear filters), or
 // nothing is published yet (say so plainly).
 function Results({
-    sections,
+    pages,
     filters,
 }: {
-    sections: HubSections;
-    filters: HubFilters;
+    pages: BrowsePages;
+    filters: BrowseFilters;
 }) {
     const navigating = useNavigating();
     const hasFilters = Object.values(filters.active).some(Boolean);
 
     if (navigating) {
-        return <SkeletonGrid count={Math.min(8, sections.items.length || 8)} />;
+        return <SkeletonGrid count={Math.min(8, pages.items.length || 8)} />;
     }
 
-    if (sections.items.length === 0) {
+    if (pages.items.length === 0) {
         return (
             <div className="grid justify-items-start gap-4 rounded-lg border border-line bg-surface p-8">
                 <p className="text-body">
                     {hasFilters
-                        ? 'No sections match these filters.'
-                        : 'No sections here yet. New ones are added after review.'}
+                        ? 'No pages match these filters.'
+                        : 'No pages here yet. New ones are added after review.'}
                 </p>
                 {hasFilters ? (
                     <Link
-                        href={clearHref(filters.baseUrl)}
+                        href={clearHref()}
                         className="inline-flex h-10 items-center rounded-pill bg-brand px-4 text-label text-on-brand hover:bg-brand-hover"
                     >
                         Clear filters
@@ -127,23 +114,19 @@ function Results({
     }
 
     return (
-        <SectionCardGrid>
-            {sections.items.map((section, index) => (
-                <SectionCard
-                    key={section.id}
-                    section={section}
-                    priority={index === 0}
-                />
+        <PageCardGrid>
+            {pages.items.map((page, index) => (
+                <PageCard key={page.id} page={page} priority={index === 0} />
             ))}
-        </SectionCardGrid>
+        </PageCardGrid>
     );
 }
 
 // ──────────────────────────────────────────────
 // 4. Pagination
 // ──────────────────────────────────────────────
-function Pagination({ sections }: { sections: HubSections }) {
-    if (sections.lastPage <= 1) {
+function Pagination({ pages }: { pages: BrowsePages }) {
+    if (pages.lastPage <= 1) {
         return null;
     }
 
@@ -152,21 +135,21 @@ function Pagination({ sections }: { sections: HubSections }) {
 
     return (
         <nav
-            aria-label="Pages"
+            aria-label="Pagination"
             className="flex items-center justify-between gap-4"
         >
-            {sections.prevUrl ? (
-                <Link href={sections.prevUrl} className={linkClass} rel="prev">
+            {pages.prevUrl ? (
+                <Link href={pages.prevUrl} className={linkClass} rel="prev">
                     Previous
                 </Link>
             ) : (
                 <span />
             )}
             <span className="text-small text-ink-muted tabular-nums">
-                Page {sections.currentPage} of {sections.lastPage}
+                Page {pages.currentPage} of {pages.lastPage}
             </span>
-            {sections.nextUrl ? (
-                <Link href={sections.nextUrl} className={linkClass} rel="next">
+            {pages.nextUrl ? (
+                <Link href={pages.nextUrl} className={linkClass} rel="next">
                     Next
                 </Link>
             ) : (

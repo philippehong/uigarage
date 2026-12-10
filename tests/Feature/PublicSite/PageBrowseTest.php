@@ -1,0 +1,194 @@
+<?php
+
+/**
+ * PageBrowseTest
+ *
+ * The page browse list at /pages and /pages/{type} (spec 002, US1): only
+ * publicly visible pages, every filter, counts, and the SEO rules.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. Listing  - only visible pages, newest first, type route, unknown type
+ * 2. Filters  - industry (parent matches child), style (website or
+ *               section), color, unknown values ignored, counts
+ * 3. SEO      - noindex rules, canonical
+ * ---------------------------------------------------------
+ */
+
+namespace Tests\Feature\PublicSite;
+
+use App\Enums\ColorBucketKind;
+use App\Models\ColorBucket;
+use App\Models\Industry;
+use App\Models\Page;
+use App\Models\PageType;
+use App\Models\Style;
+use App\Models\Website;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\CreatesPublicPages;
+use Tests\TestCase;
+
+class PageBrowseTest extends TestCase
+{
+    use CreatesPublicPages;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    // ──────────────────────────────────────────────
+    // 1. Listing
+    // ──────────────────────────────────────────────
+    public function test_only_publicly_visible_pages_are_listed_newest_first(): void
+    {
+        // Arrange
+        $older = $this->publishedPage();
+        $older->forceFill(['published_at' => now()->subDay()])->save();
+        $newer = $this->publishedPage();
+        Page::factory()->inReview()->for(Website::factory()->published())->create();
+        Page::factory()->published()->for(Website::factory())->create();
+
+        // Act + Assert
+        $this->get('/pages')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('pages/index')
+                ->where('pages.total', 2)
+                ->where('pages.items.0.id', $newer->id)
+                ->where('pages.items.1.id', $older->id)
+                ->where('pages.items.0.image.width', 640)
+                ->where('pages.items.0.image.height', 480)
+                ->where('filters.active.type', null));
+    }
+
+    public function test_the_page_type_route_lists_only_that_type(): void
+    {
+        // Arrange
+        $pricing = PageType::factory()->create(['slug' => 'pricing', 'name' => 'Pricing']);
+        $match = $this->publishedPage(['page_type_id' => $pricing->id]);
+        $this->publishedPage();
+
+        // Act + Assert
+        $this->get('/pages/pricing')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pages.total', 1)
+                ->where('pages.items.0.id', $match->id)
+                ->where('filters.active.type.slug', 'pricing')
+                ->where('seo.title', 'Pricing pages from real websites'));
+    }
+
+    public function test_an_unknown_page_type_is_a_404(): void
+    {
+        $this->get('/pages/not-a-type')->assertNotFound();
+    }
+
+    // ──────────────────────────────────────────────
+    // 2. Filters
+    // ──────────────────────────────────────────────
+    public function test_a_parent_industry_matches_its_children(): void
+    {
+        // Arrange
+        $finance = Industry::factory()->create(['slug' => 'finance', 'parent_id' => null]);
+        $payments = Industry::factory()->create(['slug' => 'finance-payments', 'parent_id' => $finance->id]);
+        $match = $this->publishedPage(website: Website::factory()->published()->create(['industry_id' => $payments->id]));
+        $this->publishedPage();
+
+        // Act + Assert
+        foreach (['finance', 'finance-payments'] as $slug) {
+            $this->get("/pages?industry={$slug}")
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('pages.total', 1)
+                    ->where('pages.items.0.id', $match->id));
+        }
+    }
+
+    public function test_style_matches_website_or_visible_section_tags(): void
+    {
+        // Arrange
+        $minimal = Style::factory()->create(['slug' => 'minimal']);
+        $byWebsite = $this->publishedPage();
+        $byWebsite->website->styles()->attach($minimal);
+        $bySection = $this->publishedPage();
+        $this->publishedSection($bySection)->styles()->attach($minimal);
+        $hiddenOnly = $this->publishedPage();
+        $this->publishedSection($hiddenOnly, ['is_hidden' => true])->styles()->attach($minimal);
+
+        // Act + Assert
+        $this->get('/pages?style=minimal')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pages.total', 2)
+                ->where('filters.active.style.slug', 'minimal'));
+    }
+
+    public function test_color_matches_visible_sections(): void
+    {
+        // Arrange
+        $blue = ColorBucket::factory()->create(['kind' => ColorBucketKind::Hue, 'slug' => 'blue']);
+        $match = $this->publishedPage();
+        $this->publishedSection($match)->colorBuckets()->attach($blue, ['role' => 'dominant']);
+        $this->publishedPage();
+
+        // Act + Assert
+        $this->get('/pages?color=blue')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pages.total', 1)
+                ->where('pages.items.0.id', $match->id));
+    }
+
+    public function test_unknown_filter_values_are_ignored_but_noindex(): void
+    {
+        $this->publishedPage();
+
+        $this->get('/pages?industry=nope')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pages.total', 1)
+                ->where('filters.active.industry', null)
+                ->where('seo.noindex', true));
+    }
+
+    public function test_options_count_pages_and_hide_zero_values(): void
+    {
+        // Arrange - one page has the style on its website and a section,
+        // so it still counts once
+        $minimal = Style::factory()->create(['slug' => 'minimal', 'name' => 'Minimal']);
+        Style::factory()->create(['slug' => 'unused']);
+        $page = $this->publishedPage();
+        $page->website->styles()->attach($minimal);
+        $this->publishedSection($page)->styles()->attach($minimal);
+
+        // Act + Assert
+        $this->get('/pages')
+            ->assertOk()
+            ->assertInertia(fn (Assert $inertia) => $inertia
+                ->has('filters.options.styles', 1)
+                ->where('filters.options.styles.0.slug', 'minimal')
+                ->where('filters.options.styles.0.count', 1));
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. SEO
+    // ──────────────────────────────────────────────
+    public function test_thin_lists_are_noindex_and_full_ones_indexable(): void
+    {
+        // Arrange
+        config(['uigarage.public.index_threshold' => 2]);
+        $this->publishedPage();
+
+        // Act + Assert - one page is thin
+        $this->get('/pages')->assertInertia(fn (Assert $page) => $page
+            ->where('seo.noindex', true)
+            ->where('seo.canonical', route('pages.index')));
+
+        $this->publishedPage();
+        $this->get('/pages')->assertInertia(fn (Assert $page) => $page->where('seo.noindex', false));
+    }
+}

@@ -1,0 +1,241 @@
+/**
+ * Page view
+ *
+ * One captured page at /sites/{website}/{page}: header with tags, device
+ * tabs, the full page with outlined sections, and the section list with
+ * Copy to AI (spec 002, US2 and US3). A #section-slug in the URL opens
+ * the page scrolled to that section and highlights it.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. Types          - page props
+ * 2. useAnchor()    - read the hash, scroll, highlight for 2 seconds
+ * 3. PageView       - the page
+ * 4. Header         - title, website link, tags, colors
+ * 5. DeviceTabs     - only when the page has 2+ devices
+ * ---------------------------------------------------------
+ *
+ * Dependencies: components/public/*
+ * Data source: App\Http\Controllers\PublicSite\PageController
+ */
+
+import { Link } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import ErrorBoundary from '@/components/error-boundary';
+import Crumbs from '@/components/public/crumbs';
+import PageCanvas from '@/components/public/page-canvas';
+import SectionList, { SectionSheet } from '@/components/public/section-list';
+import Seo from '@/components/public/seo';
+import { swatchStyle } from '@/lib/browse-url';
+import { cn } from '@/lib/utils';
+import type { DeviceKey, PageDetail, Seo as SeoData } from '@/types/public';
+
+// ──────────────────────────────────────────────
+// 1. Types
+// ──────────────────────────────────────────────
+type Props = {
+    page: PageDetail;
+    seo: SeoData;
+};
+
+// ──────────────────────────────────────────────
+// 2. useAnchor()
+// ──────────────────────────────────────────────
+// The browser already jumps to #slug on its own. This adds the highlight
+// and re-scrolls once the layout is ready. Unknown anchors do nothing.
+export function useAnchor(slugs: string[]): string | null {
+    const [active, setActive] = useState<string | null>(null);
+    const key = slugs.join('|');
+
+    useEffect(() => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const read = () => {
+            const slug = decodeURIComponent(window.location.hash.slice(1));
+            if (!slug || !key.split('|').includes(slug)) {
+                return;
+            }
+
+            setActive(slug);
+            document.getElementById(slug)?.scrollIntoView({ block: 'start' });
+            clearTimeout(timer);
+            timer = setTimeout(() => setActive(null), 2000);
+        };
+
+        read();
+        window.addEventListener('hashchange', read);
+
+        return () => {
+            window.removeEventListener('hashchange', read);
+            clearTimeout(timer);
+        };
+    }, [key]);
+
+    return active;
+}
+
+// ──────────────────────────────────────────────
+// 3. PageView
+// ──────────────────────────────────────────────
+export default function PageView({ page, seo }: Props) {
+    const [device, setDevice] = useState<DeviceKey>(
+        page.devices[0]?.device ?? 'desktop',
+    );
+    const current = page.devices.find((item) => item.device === device);
+    const onDevice = page.sections.filter((section) => section.boxes[device]);
+    const activeSlug = useAnchor(onDevice.map((section) => section.slug));
+
+    return (
+        <>
+            <Seo seo={seo} />
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+                <Header page={page} seo={seo} />
+                <div className="flex flex-wrap items-center gap-3">
+                    <DeviceTabs
+                        page={page}
+                        device={device}
+                        onChange={setDevice}
+                    />
+                    {onDevice.length > 0 ? (
+                        <SectionSheet
+                            sections={onDevice}
+                            device={device}
+                            activeSlug={activeSlug}
+                        />
+                    ) : null}
+                </div>
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                    <ErrorBoundary message="This page did not load. Try again.">
+                        {current ? (
+                            <PageCanvas
+                                device={current}
+                                sections={onDevice}
+                                activeSlug={activeSlug}
+                                pageLabel={page.label}
+                            />
+                        ) : (
+                            <p className="rounded-lg border border-line bg-surface p-8 text-body">
+                                Images are being prepared. Check back in a few
+                                minutes.
+                            </p>
+                        )}
+                    </ErrorBoundary>
+                    <aside>
+                        {onDevice.length > 0 ? (
+                            <SectionList
+                                sections={onDevice}
+                                device={device}
+                                activeSlug={activeSlug}
+                            />
+                        ) : (
+                            <p className="rounded-lg border border-line bg-surface p-4 text-small text-ink-muted">
+                                No sections marked on this page.
+                            </p>
+                        )}
+                    </aside>
+                </div>
+            </div>
+        </>
+    );
+}
+
+// ──────────────────────────────────────────────
+// 4. Header
+// ──────────────────────────────────────────────
+function Header({ page, seo }: Props) {
+    return (
+        <div className="grid gap-3">
+            <Crumbs items={seo.breadcrumbs} />
+            <h1 className="text-h1">{page.title}</h1>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted">
+                <Link
+                    href={page.website.url}
+                    className="rounded-pill text-ink underline-offset-4 hover:underline"
+                >
+                    {page.website.name}
+                </Link>
+                <a
+                    href={page.liveUrl}
+                    rel="nofollow noopener"
+                    target="_blank"
+                    className="rounded-pill underline-offset-4 hover:text-ink hover:underline"
+                >
+                    Visit live page
+                </a>
+            </p>
+            {page.tags.length > 0 || page.hues.length > 0 ? (
+                <ul className="flex flex-wrap gap-2" aria-label="Tags">
+                    {page.tags.map((tag) => (
+                        <li key={tag.href}>
+                            <Link
+                                href={tag.href}
+                                className="inline-flex h-8 items-center rounded-pill border border-line bg-surface px-3 text-caption text-ink hover:bg-surface-muted"
+                            >
+                                {tag.label}
+                            </Link>
+                        </li>
+                    ))}
+                    {page.hues.map((hue) => (
+                        <li key={hue.slug}>
+                            <Link
+                                href={hue.href}
+                                className="inline-flex h-8 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-ink hover:bg-surface-muted"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className="size-3 rounded-pill border border-line"
+                                    style={swatchStyle(hue.swatch)}
+                                />
+                                {hue.name}
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+        </div>
+    );
+}
+
+// ──────────────────────────────────────────────
+// 5. DeviceTabs
+// ──────────────────────────────────────────────
+// Segmented pills (DESIGN.md Tabs). Hidden for a single device.
+function DeviceTabs({
+    page,
+    device,
+    onChange,
+}: {
+    page: PageDetail;
+    device: DeviceKey;
+    onChange: (device: DeviceKey) => void;
+}) {
+    if (page.devices.length < 2) {
+        return null;
+    }
+
+    return (
+        <div
+            role="tablist"
+            aria-label="Device"
+            className="inline-flex gap-1 overflow-x-auto rounded-pill bg-surface-muted p-1 whitespace-nowrap"
+        >
+            {page.devices.map((item) => (
+                <button
+                    key={item.device}
+                    type="button"
+                    role="tab"
+                    aria-selected={item.device === device}
+                    onClick={() => onChange(item.device)}
+                    className={cn(
+                        'h-8 rounded-pill px-4 text-label',
+                        item.device === device
+                            ? 'bg-surface text-ink shadow-rest'
+                            : 'text-ink-muted hover:text-ink',
+                    )}
+                >
+                    {item.label}
+                </button>
+            ))}
+        </div>
+    );
+}

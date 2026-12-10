@@ -14,6 +14,7 @@
  * 3. test_it_skips_pages_that_are_not_approved
  * 4. test_a_failure_keeps_the_page_approved_with_a_reason
  * 5. test_publishing_twice_rewrites_the_same_files
+ * 6. test_a_page_image_failure_publishes_nothing
  * ---------------------------------------------------------
  */
 
@@ -28,6 +29,7 @@ use App\Jobs\PublishPageJob;
 use App\Models\Capture;
 use App\Models\Page;
 use App\Models\Section;
+use App\Services\Publishing\PageImageBuilder;
 use App\Services\Publishing\SectionImageBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Process;
@@ -89,6 +91,10 @@ class PublishPageJobTest extends TestCase
         Storage::disk('public')->assertExists($large);
         $this->assertStringEndsWith('.webp', $large);
         $this->assertSame(PageStatus::Published, $this->page->fresh()?->status);
+        $tile = $this->page->fresh()?->imagesFor(Device::Desktop)['tiles'][0]['path'] ?? null;
+        $this->assertNotNull($tile);
+        Storage::disk('public')->assertExists($tile);
+        Storage::disk('public')->assertExists("sites/{$this->page->website_id}/pages/{$this->page->id}/card.webp");
         $this->assertSame(WebsiteStatus::Published, $this->page->website->fresh()?->status);
     }
 
@@ -103,6 +109,9 @@ class PublishPageJobTest extends TestCase
         $this->mock(SectionImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->once()->andReturn([
             $visible->id => ['desktop' => ['thumb' => 'a.webp', 'large' => 'b.webp']],
         ]));
+        $this->mock(PageImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->once()->andReturn([
+            'desktop' => ['width' => 1440, 'height' => 300, 'tiles' => [['path' => 't.webp', 'top' => 0, 'height' => 300]], 'card' => 'c.webp'],
+        ]));
 
         // Act
         PublishPageJob::dispatchSync($this->page->id);
@@ -110,6 +119,7 @@ class PublishPageJobTest extends TestCase
         // Assert
         $this->assertNotNull($visible->fresh()?->published_at);
         $this->assertNull($hidden->fresh()?->published_at);
+        $this->assertSame('t.webp', $this->page->fresh()?->imagesFor(Device::Desktop)['tiles'][0]['path'] ?? null);
     }
 
     // ──────────────────────────────────────────────
@@ -138,7 +148,7 @@ class PublishPageJobTest extends TestCase
 
         // Act - what the queue does after the last try
         try {
-            $job->handle(app(SectionImageBuilder::class));
+            $job->handle(app(SectionImageBuilder::class), app(PageImageBuilder::class));
         } catch (PublishImagesException $e) {
             $job->failed($e);
         }
@@ -182,5 +192,30 @@ class PublishPageJobTest extends TestCase
             "sites/{$this->page->website_id}/pages/{$this->page->id}/sections/{$section->id}/desktop-thumb.webp",
             $first[$section->id]['desktop']['thumb'],
         );
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. Page images fail
+    // ──────────────────────────────────────────────
+    // Tiles are built before the transaction, so a tile failure leaves
+    // the page approved with nothing published (spec 002 data-model).
+    public function test_a_page_image_failure_publishes_nothing(): void
+    {
+        // Arrange
+        $section = Section::factory()->for($this->page)->create();
+        $this->mock(SectionImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->andReturn([]));
+        $this->mock(PageImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->andThrow(new PublishImagesException('tile failed')));
+
+        // Act
+        $this->expectException(PublishImagesException::class);
+
+        try {
+            PublishPageJob::dispatchSync($this->page->id);
+        } finally {
+            // Assert
+            $this->assertSame(PageStatus::Approved, $this->page->fresh()?->status);
+            $this->assertNull($this->page->fresh()?->images);
+            $this->assertNull($section->fresh()?->published_at);
+        }
     }
 }

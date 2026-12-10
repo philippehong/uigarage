@@ -4,8 +4,9 @@
  * PublishPageJob
  *
  * The only code that publishes. It builds the public images of an
- * approved page, then marks the page, its visible sections and, the first
- * time, its website as published.
+ * approved page (section crops, page tiles and the card), then marks
+ * the page, its visible sections and, the first time, its website as
+ * published.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -15,6 +16,7 @@
  * ---------------------------------------------------------
  *
  * @see App\Services\Publishing\SectionImageBuilder
+ * @see App\Services\Publishing\PageImageBuilder
  * @see constitution principle VI "Nothing publishes without review"
  */
 
@@ -25,6 +27,7 @@ use App\Enums\FailureReason;
 use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Models\Page;
+use App\Services\Publishing\PageImageBuilder;
 use App\Services\Publishing\SectionImageBuilder;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -57,7 +60,7 @@ class PublishPageJob implements ShouldQueue
     // Images first, database second: a page only gets published_at once
     // every image it shows exists. A retry rebuilds the same paths, so it
     // never duplicates files.
-    public function handle(SectionImageBuilder $builder): void
+    public function handle(SectionImageBuilder $builder, PageImageBuilder $pageImages): void
     {
         $page = Page::query()->with(['sections', 'website'])->find($this->pageId);
 
@@ -68,8 +71,9 @@ class PublishPageJob implements ShouldQueue
         }
 
         $images = $builder->build($page);
+        $tiles = $pageImages->build($page);
 
-        DB::transaction(function () use ($page, $images) {
+        DB::transaction(function () use ($page, $images, $tiles) {
             $now = now();
 
             foreach ($page->sections as $section) {
@@ -82,6 +86,7 @@ class PublishPageJob implements ShouldQueue
                 $section->save();
             }
 
+            $page->images = $tiles;
             $page->status = PageStatus::Published;
             $page->published_at = $now;
             $page->failed_step = null;

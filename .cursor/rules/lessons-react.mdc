@@ -37,3 +37,17 @@ After fixing, add a new entry using the format below.
 - **Fix:** Run `php artisan wayfinder:generate --with-form` before `tsc`.
 - **Files Affected:** `resources/js/routes/*` (generated)
 - **Date:** 2026-12-10
+
+### Vitest: `toBeInTheDocument is not a function`
+- **Problem:** Page tests failed with `Invalid Chai property: toBeInTheDocument` and `toHaveAttribute`.
+- **Root Cause:** The project does not install `@testing-library/jest-dom`, so those matchers do not exist.
+- **Fix:** Use plain checks: `expect(screen.queryByText(...)).toBeTruthy()`, `el.getAttribute('href')`, `el.hasAttribute('data-active')`. Tiles with `alt=""` have no img role, so find them with `container.querySelectorAll('img')`.
+- **Files Affected:** `resources/js/pages/pages/pages.test.tsx`, `resources/js/pages/sites/page.test.tsx`
+- **Date:** 2026-12-10
+
+### Copy to AI: Safari drops the clipboard image after an await
+- **Problem:** Copying an image to the clipboard works in Chrome but Safari throws `NotAllowedError` when the PNG is built before calling `clipboard.write`.
+- **Root Cause:** Safari only allows clipboard writes inside the click handler's own task. Any `await` before `write()` loses the user gesture.
+- **Fix:** Call `navigator.clipboard.write` at once with a `ClipboardItem` whose PNG value is a Promise (`{'image/png': toPng(src), 'text/plain': jsonBlob}`). Fall back to downloading the image and the JSON when `ClipboardItem` is missing or the write fails. Converting the image to PNG reads it into a canvas, so images on a CDN need CORS headers.
+- **Files Affected:** `resources/js/lib/copy-to-ai.ts`, `resources/js/components/public/copy-to-ai-button.tsx`
+- **Date:** 2026-12-10

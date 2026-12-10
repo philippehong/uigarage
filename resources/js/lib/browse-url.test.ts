@@ -1,53 +1,63 @@
 /**
- * hub-url tests
+ * browse-url tests
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. hubHref()     - set, replace, remove, fixed order
+ * 1. browseHref()  - set, replace, remove, type in the path, fixed order
  * 2. swatchStyle() - variable and fallback
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it } from 'vitest';
-import { hubHref, swatchStyle } from '@/lib/hub-url';
+import { browseHref, clearHref, swatchStyle } from '@/lib/browse-url';
 import type { ActiveFilters } from '@/types/public';
 
 const none: ActiveFilters = {
     industry: null,
     style: null,
     color: null,
-    device: null,
+    type: null,
 };
 
 // ──────────────────────────────────────────────
-// 1. hubHref()
+// 1. browseHref()
 // ──────────────────────────────────────────────
-describe('hubHref', () => {
-    it('adds a filter to a clean hub', () => {
-        expect(hubHref('/sections/hero', none, 'style', 'minimal')).toBe(
-            '/sections/hero?style=minimal',
+describe('browseHref', () => {
+    it('adds a query filter to the clean list', () => {
+        expect(browseHref(none, 'industry', 'fintech')).toBe(
+            '/pages?industry=fintech',
         );
     });
 
-    it('keeps other filters in a fixed order and replaces the changed one', () => {
-        const active: ActiveFilters = {
-            ...none,
-            device: { slug: 'mobile', name: 'Mobile' },
-            style: { slug: 'dark', name: 'Dark' },
-        };
-
-        expect(hubHref('/sections', active, 'style', 'minimal')).toBe(
-            '/sections?style=minimal&device=mobile',
-        );
+    it('puts the page type in the path', () => {
+        expect(browseHref(none, 'type', 'pricing')).toBe('/pages/pricing');
     });
 
-    it('removes a filter and gives the bare hub when none are left', () => {
+    it('keeps the type and other filters in a fixed order', () => {
         const active: ActiveFilters = {
             ...none,
+            type: { slug: 'pricing', name: 'Pricing' },
             color: { slug: 'blue', name: 'Blue' },
         };
 
-        expect(hubHref('/sections', active, 'color', null)).toBe('/sections');
+        expect(browseHref(active, 'style', 'minimal')).toBe(
+            '/pages/pricing?style=minimal&color=blue',
+        );
+    });
+
+    it('removes a filter with null', () => {
+        const active: ActiveFilters = {
+            ...none,
+            type: { slug: 'home', name: 'Home' },
+            style: { slug: 'dark', name: 'Dark' },
+        };
+
+        expect(browseHref(active, 'style', null)).toBe('/pages/home');
+        expect(browseHref(active, 'type', null)).toBe('/pages?style=dark');
+    });
+
+    it('clears everything', () => {
+        expect(clearHref()).toBe('/pages');
     });
 });
 
@@ -55,10 +65,13 @@ describe('hubHref', () => {
 // 2. swatchStyle()
 // ──────────────────────────────────────────────
 describe('swatchStyle', () => {
-    it('reads the swatch CSS variable, or falls back to the sunken surface', () => {
+    it('uses the theme variable', () => {
         expect(swatchStyle('sw-blue')).toEqual({
             backgroundColor: 'var(--color-sw-blue)',
         });
+    });
+
+    it('falls back to the sunken surface', () => {
         expect(swatchStyle(null)).toEqual({
             backgroundColor: 'var(--color-surface-sunken)',
         });
