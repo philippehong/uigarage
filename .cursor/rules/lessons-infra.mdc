@@ -31,4 +31,16 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### CI fails at "Setup Application": getaddrinfo for mysql failed
+- **Problem:** GitHub Actions failed before any check ran: `SQLSTATE[HY000] [2002] php_network_getaddresses: getaddrinfo for mysql failed` during `php artisan migrate --force`.
+- **Root Cause:** `composer setup` copies `.env.example`, which points at the Sail `mysql` host. That host only exists inside Docker.
+- **Fix:** Set `DB_CONNECTION: sqlite` as env on the Setup Application step. `migrate --force` creates `database/database.sqlite`. Tests still use in-memory SQLite from `phpunit.xml`.
+- **Files Affected:** `.github/workflows/tests.yml`
+- **Date:** 2026-12-10
+
+### Composer install in a Claude cloud session: dist zips return 403
+- **Problem:** `composer install` failed downloading package zips from api.github.com with HTTP 403.
+- **Root Cause:** The cloud proxy blocks GitHub's zipball API, but plain git clones work.
+- **Fix:** `composer install --prefer-source`. Also `apt-get install -y php8.3-bcmath` first. `phpstan/phpstan` has no source repo: fetch its locked commit with git, `git archive --format=zip` it to `/tmp/phpstan.zip`, point the lock's dist url there for the install, then restore `composer.lock`.
+- **Files Affected:** none (environment only)
+- **Date:** 2026-12-10

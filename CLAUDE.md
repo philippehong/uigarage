@@ -524,7 +524,33 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### Closure inside `->rules([...])` fails with "[$attribute] was unresolvable"
+- **Problem:** A form field with `->rules([function (string $attribute, mixed $value, Closure $fail) { ... }])` threw `Unable to resolve dependency [Parameter #0 [ <required> string $attribute ]]` when the form validated.
+- **Root Cause:** Filament evaluates every closure it finds in `rules()` through its own dependency injection, so it tries to call our validation rule closure itself instead of handing it to the validator.
+- **Fix:** Wrap the rule closure in another closure that returns it: `->rules([fn (): Closure => self::domainIsFree()])`. Filament calls the outer one and passes the inner one to Laravel.
+- **Files Affected:** `app/Filament/Resources/Websites/Schemas/WebsiteForm.php`
+- **Date:** 2026-12-10
+
+### Custom Blade views in a Filament panel have no Tailwind classes
+- **Problem:** Utility classes in `resources/views/filament/review/*.blade.php` (master preview, section crop) rendered unstyled.
+- **Root Cause:** The panel uses Filament's prebuilt CSS. We have no custom Filament theme, so our Tailwind build never scans these views and their classes are never generated.
+- **Fix:** Use inline `style` attributes (and Alpine `:style` objects for dynamic values) in custom Filament views until we add a panel theme.
+- **Files Affected:** `resources/views/filament/review/master-preview.blade.php`, `resources/views/filament/review/section-crop.blade.php`
+- **Date:** 2026-12-10
+
+### Header action (Approve) does nothing when the form is invalid
+- **Problem:** Clicking Approve on the review screen did not approve the page and showed no error in the test. The page stayed `in_review`.
+- **Root Cause:** The Approve action first calls `$this->save(shouldRedirect: false, shouldSendSavedNotification: false)` so edits are not lost. When required fields (page type, industry) are empty, `save()` halts on validation and the action stops there.
+- **Fix:** Expected behaviour. Tests must fill every required field before calling Approve, and a separate test asserts `assertHasErrors(['data.page_type_id', 'data.website.industry_id'])` for the empty case.
+- **Files Affected:** `app/Filament/Resources/Pages/Pages/ReviewPage.php`, `tests/Feature/Admin/ReviewScreenTest.php`
+- **Date:** 2026-12-10
+
+### Repeater items are keyed by UUID, not 0, 1, 2
+- **Problem:** `fillForm(['sections.0.title' => ...])` in a Livewire test changed nothing.
+- **Root Cause:** Filament repeaters key their items with generated UUIDs, so index `0` does not exist in the form state.
+- **Fix:** Read the real key first: `$key = array_key_first($component->get('data.sections'))`, then fill `"sections.{$key}.title"`.
+- **Files Affected:** `tests/Feature/Admin/ReviewScreenTest.php`
+- **Date:** 2026-12-10
 
 ---
 
@@ -584,7 +610,12 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### Vitest render crashes on Inertia `<Head>`
+- **Problem:** Rendering a page component in Vitest threw because `<Head>` needs the Inertia app context, which a unit test does not create.
+- **Root Cause:** `@inertiajs/react` `Head` reads the head manager from the page context set up by `createInertiaApp`.
+- **Fix:** Mock the component that wraps `Head` in the test: `vi.mock('@/components/public/seo', () => ({ default: () => null }))`.
+- **Files Affected:** `resources/js/pages/sections/sections.test.tsx`, `resources/js/components/public/seo.tsx`
+- **Date:** 2026-12-10
 
 ---
 
@@ -614,7 +645,19 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### CI fails at "Setup Application": getaddrinfo for mysql failed
+- **Problem:** GitHub Actions failed before any check ran: `SQLSTATE[HY000] [2002] php_network_getaddresses: getaddrinfo for mysql failed` during `php artisan migrate --force`.
+- **Root Cause:** `composer setup` copies `.env.example`, which points at the Sail `mysql` host. That host only exists inside Docker.
+- **Fix:** Set `DB_CONNECTION: sqlite` as env on the Setup Application step. `migrate --force` creates `database/database.sqlite`. Tests still use in-memory SQLite from `phpunit.xml`.
+- **Files Affected:** `.github/workflows/tests.yml`
+- **Date:** 2026-12-10
+
+### Composer install in a Claude cloud session: dist zips return 403
+- **Problem:** `composer install` failed downloading package zips from api.github.com with HTTP 403.
+- **Root Cause:** The cloud proxy blocks GitHub's zipball API, but plain git clones work.
+- **Fix:** `composer install --prefer-source`. Also `apt-get install -y php8.3-bcmath` first. `phpstan/phpstan` has no source repo: fetch its locked commit with git, `git archive --format=zip` it to `/tmp/phpstan.zip`, point the lock's dist url there for the install, then restore `composer.lock`.
+- **Files Affected:** none (environment only)
+- **Date:** 2026-12-10
 
 ---
 
@@ -644,7 +687,26 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### "Column published_at is ambiguous" when a scope is used with a join
+- **Problem:** `SQLSTATE[23000]: Integrity constraint violation: 1052 Column 'published_at' in where clause is ambiguous` (SQLite: `ambiguous column name: published_at`) on the Hub query.
+- **Root Cause:** `Section::scopePubliclyVisible()` used bare column names. The Hub filter counts join `pages`, which also has a `published_at` column.
+- **Fix:** Qualify columns inside scopes with `$query->qualifyColumn('published_at')` (and the same for `is_hidden`) so the scope works with or without joins.
+- **Files Affected:** `app/Models/Section.php`, `app/Services/PublicSite/SectionHubFilters.php`
+- **Date:** 2026-12-10
+
+### Feature tests fail with "Vite manifest not found"
+- **Problem:** `Illuminate\Foundation\ViteManifestNotFoundException: Vite manifest not found at: public/build/manifest.json` in feature tests that render a page.
+- **Root Cause:** The Blade root view calls `@vite`, which needs a built manifest. A fresh clone or cloud session has no `public/build`.
+- **Fix:** Call `$this->withoutVite()` in tests that only check props or HTML. For a full local run, build first with `npm run build:ssr`. CI gets a manifest from `composer setup` (`npm run build`).
+- **Files Affected:** `tests/Feature/PublicSite/SectionHubTest.php`, `tests/Feature/PublicSite/SectionPageTest.php`
+- **Date:** 2026-12-10
+
+### Factory `afterMaking` overwrote a value set in the test
+- **Problem:** A test created a page with `submitted_at` set, but the saved row had a different `submitted_at`.
+- **Root Cause:** The `PageFactory` status state sets `submitted_at` in `afterMaking`, which runs after the attributes passed to `create()`.
+- **Fix:** Set the value after creation with `$page->forceFill(['submitted_at' => ...])->save()`.
+- **Files Affected:** `database/factories/PageFactory.php`, `tests/Feature/Admin/ReviewScreenTest.php`
+- **Date:** 2026-12-10
 
 ---
 
@@ -674,7 +736,12 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### `tsc` fails with "Cannot find module '@/routes'"
+- **Problem:** `npx tsc --noEmit` reported `Cannot find module '@/routes' or its corresponding type declarations` on a fresh clone.
+- **Root Cause:** `resources/js/routes` and `resources/js/actions` are generated by Wayfinder and are not committed. The Vite plugin writes them during `npm run dev` or `build`, but a bare `tsc` runs before that.
+- **Fix:** Run `php artisan wayfinder:generate --with-form` before `tsc`.
+- **Files Affected:** `resources/js/routes/*` (generated)
+- **Date:** 2026-12-10
 
 ---
 
@@ -734,7 +801,12 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### Theme colours used only from inline styles are not emitted
+- **Problem:** Colour swatches (`--color-sw-red`, etc.) were undefined in the browser, so `style={{ background: 'var(--color-sw-red)' }}` showed nothing.
+- **Root Cause:** Tailwind 4 only outputs a `@theme` variable when a utility class uses it. The swatch colours are referenced by name at runtime from data, never as a class, so Tailwind dropped them.
+- **Fix:** Put the swatch variables in an `@theme static { ... }` block, which always emits every variable.
+- **Files Affected:** `resources/css/app.css`, `resources/js/lib/hub-url.ts`
+- **Date:** 2026-12-10
 
 ---
 
