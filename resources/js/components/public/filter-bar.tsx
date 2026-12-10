@@ -1,7 +1,7 @@
 /**
  * FilterBar
  *
- * The hub filter bar: one pill per category, each opening a menu of
+ * The page browse filter bar: one pill per category, each opening a menu of
  * values with counts. Every value is a plain link, so filters work
  * before JavaScript loads. Active filters show as removable tags.
  *
@@ -15,7 +15,7 @@
  * ---------------------------------------------------------
  *
  * Dependencies: ui/dropdown-menu (Radix), lucide-react
- * Data source: filters and types props from SectionHubController
+ * Data source: filters prop from PageBrowseController
  */
 
 import { Link } from '@inertiajs/react';
@@ -28,22 +28,15 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { clearHref, hubHref, swatchStyle } from '@/lib/hub-url';
+import { browseHref, clearHref, swatchStyle } from '@/lib/browse-url';
 import { cn } from '@/lib/utils';
-import type {
-    FilterKey,
-    FilterOption,
-    HubFilters,
-    TypeOption,
-} from '@/types/public';
+import type { BrowseFilters, FilterKey, FilterOption } from '@/types/public';
 
 // ──────────────────────────────────────────────
 // 1. Types
 // ──────────────────────────────────────────────
 type FilterBarProps = {
-    filters: HubFilters;
-    types: TypeOption[];
-    currentType: string | null;
+    filters: BrowseFilters;
     total: number;
 };
 
@@ -52,16 +45,14 @@ type MenuItem = { key: string; label: ReactNode; href: string; count: number };
 // ──────────────────────────────────────────────
 // 2. FilterBar
 // ──────────────────────────────────────────────
-export default function FilterBar({
-    filters,
-    types,
-    currentType,
-    total,
-}: FilterBarProps) {
-    const { active, options, baseUrl } = filters;
-    const linkFor = (key: FilterKey, slug: string | null) =>
-        hubHref(baseUrl, active, key, slug);
-    const asItems = (key: FilterKey, values: FilterOption[]): MenuItem[] =>
+export default function FilterBar({ filters, total }: FilterBarProps) {
+    const { active, options, types } = filters;
+    const linkFor = (key: FilterKey | 'type', slug: string | null) =>
+        browseHref(active, key, slug);
+    const asItems = (
+        key: FilterKey | 'type',
+        values: FilterOption[],
+    ): MenuItem[] =>
         values.map((option) => ({
             key: option.slug,
             label: option.name,
@@ -77,17 +68,9 @@ export default function FilterBar({
                 className="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap"
             >
                 <FilterPill
-                    label="Section type"
-                    activeLabel={
-                        types.find((type) => type.slug === currentType)?.name
-                    }
-                    groups={groupOptions(
-                        types.map((type) => ({
-                            ...type,
-                            key: type.slug,
-                            label: type.name,
-                        })),
-                    )}
+                    label="Page type"
+                    activeLabel={active.type?.name}
+                    groups={[{ name: null, items: asItems('type', types) }]}
                 />
                 <FilterPill
                     label="Industry"
@@ -129,16 +112,6 @@ export default function FilterBar({
                                     </span>
                                 ),
                             })),
-                        },
-                    ]}
-                />
-                <FilterPill
-                    label="Device"
-                    activeLabel={active.device?.name}
-                    groups={[
-                        {
-                            name: null,
-                            items: asItems('device', options.devices),
                         },
                     ]}
                 />
@@ -248,19 +221,19 @@ export function groupOptions(
 // 5. ActiveTags
 // ──────────────────────────────────────────────
 // The result count sits in a polite live region, so screen reader users
-// hear "12 sections" after a filter change (DESIGN.md section 11).
+// hear "12 pages" after a filter change (DESIGN.md section 11).
 function ActiveTags({
     filters,
     total,
     removeHref,
 }: {
-    filters: HubFilters;
+    filters: BrowseFilters;
     total: number;
-    removeHref: (key: FilterKey) => string;
+    removeHref: (key: FilterKey | 'type') => string;
 }) {
-    const picked = (Object.keys(filters.active) as FilterKey[]).filter(
-        (key) => filters.active[key] !== null,
-    );
+    const picked = (
+        Object.keys(filters.active) as (FilterKey | 'type')[]
+    ).filter((key) => filters.active[key] !== null);
 
     return (
         <div className="flex flex-wrap items-center gap-2">
@@ -268,8 +241,7 @@ function ActiveTags({
                 aria-live="polite"
                 className="mr-2 text-label text-ink tabular-nums"
             >
-                {total.toLocaleString('en-US')}{' '}
-                {total === 1 ? 'section' : 'sections'}
+                {total.toLocaleString('en-US')} {total === 1 ? 'page' : 'pages'}
             </span>
             {picked.map((key) => (
                 <Link
@@ -285,7 +257,7 @@ function ActiveTags({
             ))}
             {picked.length > 0 ? (
                 <Link
-                    href={clearHref(filters.baseUrl)}
+                    href={clearHref()}
                     preserveScroll
                     className="rounded-pill px-2 text-label text-ink-muted underline-offset-4 hover:text-ink hover:underline"
                 >
