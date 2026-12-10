@@ -43,8 +43,17 @@ No Mac mini needed. This adds 4 fake websites: 3 published, 1 waiting in the rev
 Log in at http://localhost:8090/login with `demo-admin@example.test` / `password`. Then:
 
 - http://localhost:8090/admin: approve Initech in the review queue (Horizon must be running, Sail starts it)
-- http://localhost:8090/sections: the public Hub, with filters
-- Click any card for its section page
+- http://localhost:8090/pages: every published page, with filters
+- Click a card for the page view: full screenshot, outlined sections and a "Copy to AI" button per section
+- http://localhost:8090/sites/{website}: all pages of one website
+
+Pages published before page tiles existed have no full-page image yet. Build them once:
+
+```bash
+./vendor/bin/sail artisan migrate
+./vendor/bin/sail artisan pages:rebuild-images            # all published pages
+./vendor/bin/sail artisan pages:rebuild-images --page=12  # one page
+```
 
 `demo:seed` only runs when `APP_ENV=local` and skips websites that already exist.
 

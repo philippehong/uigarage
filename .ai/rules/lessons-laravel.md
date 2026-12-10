@@ -47,3 +47,10 @@ After fixing, add a new entry using the format below.
 - **Fix:** Set the value after creation with `$page->forceFill(['submitted_at' => ...])->save()`.
 - **Files Affected:** `database/factories/PageFactory.php`, `tests/Feature/Admin/ReviewScreenTest.php`
 - **Date:** 2026-12-10
+
+### Page tiles reuse the section crop script
+- **Problem:** Full-page tiles needed the same master download, crop, WebP and watermark steps as section images. A second script would drift.
+- **Root Cause:** The crop logic lived inside `SectionImageBuilder`.
+- **Fix:** Moved the script call, master copy and upload into `MasterImageScript`. `SectionImageBuilder` and `PageImageBuilder` both use it, and the master is copied once per publish. Tiles are 3,000 CSS px bands with the watermark pattern; the card is a 4:3 crop of the top, 640 px wide.
+- **Files Affected:** `app/Services/Publishing/MasterImageScript.php`, `app/Services/Publishing/PageImageBuilder.php`, `app/Services/Publishing/SectionImageBuilder.php`
+- **Date:** 2026-12-10
