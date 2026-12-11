@@ -10,6 +10,7 @@
  * ---------------------------------------------------------
  * 1. sectionTypes() - section types grouped by their group
  * 2. industries()   - child industries grouped by parent
+ *    searchIndustries() - same, filtered by child or parent name
  * 3. styles()       - flat style list
  * 4. pageTypes()    - flat page type list
  * ---------------------------------------------------------
@@ -55,6 +56,30 @@ class TaxonomyOptions
             ->get()
             ->mapWithKeys(fn (Industry $parent) => [$parent->name => $parent->children->pluck('name', 'id')->all()])
             ->all();
+    }
+
+    // Filament only searches option names, so typing a group name such as
+    // "SaaS" or "Fintech" used to find nothing. Here a parent that matches
+    // brings all its children, and a child that matches comes on its own.
+    // Case does not matter. Used with ->getSearchResultsUsing().
+    /** @return array<string, array<int, string>> */
+    public static function searchIndustries(?string $search): array
+    {
+        $needle = mb_strtolower(trim((string) $search));
+        $results = [];
+
+        foreach (self::industries() as $parentName => $children) {
+            $parentMatches = $needle === '' || str_contains(mb_strtolower($parentName), $needle);
+            $matching = $parentMatches
+                ? $children
+                : array_filter($children, fn (string $childName) => str_contains(mb_strtolower($childName), $needle));
+
+            if ($matching !== []) {
+                $results[$parentName] = $matching;
+            }
+        }
+
+        return $results;
     }
 
     // ──────────────────────────────────────────────

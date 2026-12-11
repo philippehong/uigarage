@@ -137,11 +137,15 @@ class PageReviewForm
                     ->label('Main industry')
                     ->options(fn () => TaxonomyOptions::industries())
                     ->searchable()
+                    // Typing a group name ("SaaS") lists that whole group.
+                    ->getSearchResultsUsing(fn (?string $search) => TaxonomyOptions::searchIndustries($search))
                     ->required(),
                 Select::make('secondary_industry_id')
                     ->label('Second industry')
                     ->options(fn () => TaxonomyOptions::industries())
                     ->searchable()
+                    // Typing a group name ("SaaS") lists that whole group.
+                    ->getSearchResultsUsing(fn (?string $search) => TaxonomyOptions::searchIndustries($search))
                     ->different('industry_id'),
                 Select::make('styles')
                     ->label('Website styles')
