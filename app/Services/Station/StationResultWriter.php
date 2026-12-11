@@ -33,6 +33,7 @@ use App\Models\Section;
 use App\Models\SectionType;
 use App\Models\Style;
 use App\Support\ConfidenceRules;
+use App\Support\SectionBoxes;
 use App\Support\SlugAllocator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -74,8 +75,13 @@ class StationResultWriter
             // Replace, never append: a retried post ends in the same state.
             $page->sections()->delete();
 
+            // Every section spans the full page width (SectionBoxes), even
+            // if an older station build sends a narrower box.
+            $widths = SectionBoxes::widthsFor($page);
+
             $lowConfidence = 0;
             foreach ($sections as $index => $section) {
+                $section['boxes'] = SectionBoxes::fullWidth((array) $section['boxes'], $widths);
                 $lowConfidence += $this->writeSection($page, $section, $slugs[$index]);
             }
 

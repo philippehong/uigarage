@@ -71,6 +71,27 @@ class StationResultTest extends TestCase
         $this->assertSame(['background' => 'black', 'accent' => 'purple', 'tone' => 'dark'], $roles);
     }
 
+    public function test_every_section_box_is_saved_full_width(): void
+    {
+        // Arrange - a box inside a centered container, like Stripe's
+        $headers = $this->stationHeaders();
+        $page = $this->claimedPage();
+        $width = (int) $page->captures()->firstOrFail()->css_width;
+        $body = $this->validResult();
+        $body['sections'][1]['boxes']['desktop']['x'] = 120;
+        $body['sections'][1]['boxes']['desktop']['width'] = $width - 240;
+
+        // Act
+        $this->postJson("/api/station/pages/{$page->id}/result", $body, $headers)->assertOk();
+
+        // Assert - every section spans the page, top and height unchanged
+        foreach ($page->sections()->get() as $index => $section) {
+            $this->assertSame(0, $section->boxes['desktop']['x']);
+            $this->assertSame($width, $section->boxes['desktop']['width']);
+            $this->assertSame($body['sections'][$index]['boxes']['desktop']['y'], $section->boxes['desktop']['y']);
+        }
+    }
+
     // ──────────────────────────────────────────────
     // 2. Confidence
     // ──────────────────────────────────────────────

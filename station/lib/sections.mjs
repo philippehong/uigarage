@@ -12,7 +12,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. classifyBlock()  - section type slug from measured block features
- * 2. clampBox()       - whole CSS px box that fits the master, or null
+ * 2. clampBox()       - full-width CSS px box that fits the master, or null
  * 3. colorsFor()      - background bucket, accent bucket and tone
  * 4. mergeIntroBlocks() - join heading-only strips to the block below
  * 5. buildSections()  - the final list for POST /pages/{page}/result
@@ -113,31 +113,33 @@ export function classifyBlock(block) {
 // ──────────────────────────────────────────────
 // 2. clampBox()
 // ──────────────────────────────────────────────
-// The server refuses a box that leaves the master (x + width > css_width
-// or y + height > master height / density). Pages can be cut at the
-// height limit, so boxes are trimmed, and a box that starts below the
-// cut, or ends up thinner than 24 px, is dropped.
+// Rule: every section spans the full page width (x 0, the device's CSS
+// width). Only top and height come from the block, so sections in a
+// centered container are as wide as full-bleed ones. The server applies
+// the same rule (App\Support\SectionBoxes).
+// The server refuses a box that leaves the master (y + height > master
+// height / density). Pages can be cut at the height limit, so boxes are
+// trimmed, and a box that starts below the cut, or ends up thinner than
+// 24 px, is dropped.
 const MIN_BOX_HEIGHT = 24;
 
 export function clampBox(rect, cssWidth, pageHeight) {
-    const x = Math.max(0, Math.floor(rect.x));
     const y = Math.max(0, Math.floor(rect.y));
 
-    if (x >= cssWidth || y >= pageHeight) {
+    if (y >= pageHeight) {
         return null;
     }
 
-    const width = Math.min(Math.ceil(rect.x + rect.width) - x, cssWidth - x);
     const height = Math.min(
         Math.ceil(rect.y + rect.height) - y,
         pageHeight - y,
     );
 
-    if (width < 1 || height < MIN_BOX_HEIGHT) {
+    if (height < MIN_BOX_HEIGHT) {
         return null;
     }
 
-    return { x, y, width, height };
+    return { x: 0, y, width: cssWidth, height };
 }
 
 // ──────────────────────────────────────────────

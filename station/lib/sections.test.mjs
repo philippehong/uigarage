@@ -118,11 +118,18 @@ describe('clampBox', () => {
     it('rounds outwards to whole pixels', () => {
         expect(
             clampBox(
-                { x: 0.4, y: 10.6, width: 100.2, height: 50.1 },
+                { x: 0.4, y: 10.6, width: 1439.2, height: 50.1 },
                 1440,
                 5000,
             ),
-        ).toEqual({ x: 0, y: 10, width: 101, height: 51 });
+        ).toEqual({ x: 0, y: 10, width: 1440, height: 51 });
+    });
+
+    it('makes every section span the full page width', () => {
+        // A block inside a centered 1200 px container.
+        expect(
+            clampBox({ x: 120, y: 900, width: 1200, height: 600 }, 1440, 5000),
+        ).toEqual({ x: 0, y: 900, width: 1440, height: 600 });
     });
 
     it('trims a box at the right edge and at the height cut', () => {
