@@ -22,6 +22,7 @@
 
 namespace App\Http\Presenters;
 
+use App\Enums\Device;
 use App\Models\Page;
 use App\Models\Website;
 use App\Support\PageTitle;
@@ -32,9 +33,11 @@ class PageCardPresenter
     // ──────────────────────────────────────────────
     // 1. present()
     // ──────────────────────────────────────────────
-    // Expects page.website.industry and page.pageType loaded.
+    // Expects page.website.industry and page.pageType loaded. `$device`
+    // is the device picked in the search dialog: its card is shown when
+    // the page has one.
     /** @return array<string, mixed> */
-    public static function present(Page $page): array
+    public static function present(Page $page, ?Device $device = null): array
     {
         $website = $page->website;
 
@@ -48,7 +51,7 @@ class PageCardPresenter
             'type' => $page->pageType ? ['name' => $page->pageType->name, 'slug' => $page->pageType->slug] : null,
             'website' => self::website($website),
             'industry' => $website->industry?->name,
-            'image' => self::card($page),
+            'image' => self::card($page, $device),
             'alt' => self::label($page),
         ];
     }
@@ -65,11 +68,19 @@ class PageCardPresenter
     // 3. card()
     // ──────────────────────────────────────────────
     // The card is always 4:3 at card_width, so the size is known without
-    // reading the file. Null until the images are built.
+    // reading the file. Null until the images are built. The picked
+    // device goes first; a page without it falls back to any device, so a
+    // card never goes blank.
     /** @return array{src: string, width: int, height: int}|null */
-    public static function card(Page $page): ?array
+    public static function card(Page $page, ?Device $prefer = null): ?array
     {
-        foreach ($page->images ?? [] as $device) {
+        $images = $page->images ?? [];
+
+        if ($prefer && isset($images[$prefer->value])) {
+            $images = [$prefer->value => $images[$prefer->value]] + $images;
+        }
+
+        foreach ($images as $device) {
             if (isset($device['card'])) {
                 $width = (int) config('uigarage.publishing.card_width');
 

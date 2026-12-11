@@ -20,6 +20,7 @@
 
 namespace App\Http\Controllers\PublicSite;
 
+use App\Enums\Device;
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
@@ -40,6 +41,9 @@ class PageBrowseController extends Controller
     public function __invoke(Request $request, ?PageType $pageType = null): Response
     {
         $filters = BrowseFilters::fromQuery($request, $pageType);
+        // The device picked in the search dialog. An unknown value is
+        // ignored, so the cards fall back to their default device.
+        $device = Device::tryFrom(is_string($request->query('device')) ? $request->query('device') : '');
 
         /** @var LengthAwarePaginator<int, Page> $paginator */
         $paginator = $filters->apply($filters->baseQuery())
@@ -51,7 +55,7 @@ class PageBrowseController extends Controller
 
         return Inertia::render('pages/index', [
             'pages' => [
-                'items' => $paginator->getCollection()->map(fn (Page $page) => PageCardPresenter::present($page))->values()->all(),
+                'items' => $paginator->getCollection()->map(fn (Page $page) => PageCardPresenter::present($page, $device))->values()->all(),
                 'total' => $paginator->total(),
                 'currentPage' => $paginator->currentPage(),
                 'lastPage' => $paginator->lastPage(),
@@ -63,6 +67,8 @@ class PageBrowseController extends Controller
                 'options' => $filters->options(),
                 'types' => $filters->typeOptions(),
             ],
+            'search' => $filters->search,
+            'device' => $device?->value,
             'seo' => $this->seo($pageType, $filters, $paginator),
         ]);
     }

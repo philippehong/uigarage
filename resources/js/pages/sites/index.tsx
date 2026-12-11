@@ -25,6 +25,7 @@ import Pagination from '@/components/public/pagination';
 import Seo from '@/components/public/seo';
 import SiteCard from '@/components/public/site-card';
 import { useNavigating } from '@/hooks/use-navigating';
+import SiteSearch from '@/components/public/site-search';
 import { clearHref } from '@/lib/browse-url';
 import type {
     BrowseFilters,
@@ -54,10 +55,19 @@ export default function SitesIndex({ sites, filters, search, seo }: Props) {
                     <Crumbs items={seo.breadcrumbs} />
                     <h1 className="text-h1">Sites</h1>
                     <p className="max-w-prose text-body-l text-ink-muted">
-                        Real websites in the library. Search by name or industry
-                        from the top bar, or filter by style and color.
+                        Real websites in the library. Search by name or
+                        industry, or filter by style and color.
                     </p>
                 </div>
+                {/* The top bar now opens the global search, so the site
+                    name search lives on this list (spec 005). */}
+                <SiteSearch
+                    key={search ?? ''}
+                    id="site-search-list"
+                    search={search}
+                    filters={filters.active}
+                    className="max-w-xl"
+                />
                 <FilterBar
                     filters={filters}
                     total={sites.total}
@@ -90,7 +100,9 @@ function Results({
     const navigating = useNavigating();
     const narrowed =
         Boolean(search) ||
-        Object.values(filters.active).some((values) => values.length > 0);
+        Object.values(filters.active).some(
+            (values) => (values ?? []).length > 0,
+        );
 
     if (navigating) {
         return <SkeletonGrid count={Math.min(9, sites.items.length || 9)} />;

@@ -116,9 +116,11 @@ describe('SitesIndex', () => {
 // 3. SearchBox
 // ──────────────────────────────────────────────
 describe('SearchBox', () => {
-    it('leaves search to the top bar', () => {
+    it('has its own name search, because the top bar opens the global search', () => {
         render(<SitesIndex {...props([site])} />);
 
-        expect(screen.queryByRole('search')).toBeNull();
+        expect(screen.getByRole('search').getAttribute('action')).toBe(
+            '/sites',
+        );
     });
 });

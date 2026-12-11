@@ -31,10 +31,22 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { clearHref, swatchStyle, toggleHref } from '@/lib/browse-url';
+import {
+    buildHref,
+    clearHref,
+    FILTER_ORDER,
+    stateOf,
+    swatchStyle,
+    toggleHref,
+} from '@/lib/browse-url';
 import type { FilterName } from '@/lib/browse-url';
 import { cn } from '@/lib/utils';
-import type { BrowseFilters, BrowseTarget, FilterOption } from '@/types/public';
+import type {
+    BrowseFilters,
+    BrowseTarget,
+    Device,
+    FilterOption,
+} from '@/types/public';
 
 // ──────────────────────────────────────────────
 // 1. Types
@@ -43,8 +55,11 @@ type FilterBarProps = {
     filters: BrowseFilters;
     total: number;
     target?: BrowseTarget;
-    // The search text on /sites, kept in every filter link.
+    // The search text, kept in every filter link. On /sites it searches
+    // websites, on /pages the words in screenshots (spec 005).
     search?: string | null;
+    // The device picked in the global search, kept on /pages.
+    device?: Device | null;
 };
 
 type MenuItem = {
@@ -63,6 +78,7 @@ export default function FilterBar({
     total,
     target = 'pages',
     search = null,
+    device = null,
 }: FilterBarProps) {
     const { active, options, types } = filters;
     const asItem =
@@ -70,9 +86,11 @@ export default function FilterBar({
         (option: FilterOption): MenuItem & { group?: string | null } => ({
             key: option.slug,
             label: option.name,
-            href: toggleHref(target, active, name, option.slug, search),
+            href: toggleHref(target, active, name, option.slug, search, device),
             count: option.count,
-            picked: active[name].some((item) => item.slug === option.slug),
+            picked: (active[name] ?? []).some(
+                (item) => item.slug === option.slug,
+            ),
             group: option.group,
         });
 
@@ -133,6 +151,7 @@ export default function FilterBar({
                 total={total}
                 target={target}
                 search={search}
+                device={device}
             />
         </div>
     );
@@ -277,21 +296,26 @@ function ActiveTags({
     total,
     target,
     search,
+    device,
 }: {
     filters: BrowseFilters;
     total: number;
     target: BrowseTarget;
     search: string | null;
+    device: Device | null;
 }) {
-    const filterNames = Object.keys(filters.active) as FilterName[];
-    const picked = filterNames.flatMap((filter) =>
-        filters.active[filter].map((item) => ({
+    const picked = FILTER_ORDER.flatMap((filter) =>
+        (filters.active[filter] ?? []).map((item) => ({
             filter,
             slug: item.slug,
             label: item.name,
         })),
     );
     const noun = target === 'sites' ? 'site' : 'page';
+    // On /pages the word search is a filter like the others, so it gets a
+    // tag and "Clear all" drops it. On /sites the search box shows it.
+    const wordTag = target === 'pages' && search ? search : null;
+    const keepSearch = target === 'sites' ? search : null;
 
     return (
         <div className="flex flex-wrap items-center gap-2">
@@ -302,6 +326,20 @@ function ActiveTags({
                 {total.toLocaleString('en-US')}{' '}
                 {total === 1 ? noun : `${noun}s`}
             </span>
+            {wordTag ? (
+                <Link
+                    href={buildHref(
+                        target,
+                        stateOf(filters.active, null, device),
+                    )}
+                    preserveScroll
+                    aria-label={`Remove the words ${wordTag}`}
+                    className="inline-flex h-8 items-center gap-1 rounded-pill bg-brand-soft px-3 text-caption text-on-brand-soft"
+                >
+                    Says: {wordTag}
+                    <X aria-hidden="true" className="size-4" />
+                </Link>
+            ) : null}
             {picked.map((item) => (
                 <Link
                     key={`${item.filter}-${item.slug}`}
@@ -311,6 +349,7 @@ function ActiveTags({
                         item.filter,
                         item.slug,
                         search,
+                        device,
                     )}
                     preserveScroll
                     aria-label={`Remove ${item.label}`}
@@ -320,9 +359,9 @@ function ActiveTags({
                     <X aria-hidden="true" className="size-4" />
                 </Link>
             ))}
-            {picked.length > 0 ? (
+            {picked.length > 0 || wordTag ? (
                 <Link
-                    href={clearHref(target, search)}
+                    href={clearHref(target, keepSearch, device)}
                     preserveScroll
                     className="rounded-pill px-2 text-label text-ink-muted underline-offset-4 hover:text-ink hover:underline"
                 >

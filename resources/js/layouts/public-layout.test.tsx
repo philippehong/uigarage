@@ -4,8 +4,8 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Fixtures   - usePage and router mocks
- * 2. Top bar search - shown off home, hidden on home
- * 3. On /sites  - shows the current search, keeps filters
+ * 2. Top bar search - trigger shown off home, hidden on home
+ * 3. Hotkeys    - Cmd K and "/" open the global search dialog
  * ---------------------------------------------------------
  */
 
@@ -44,7 +44,22 @@ function at(url: string, props: Record<string, unknown> = {}) {
     page.props = { auth: { user: null }, ...props };
 }
 
-beforeEach(() => visit.mockReset());
+beforeEach(() => {
+    visit.mockReset();
+    // The dialog loads suggestions as soon as it opens.
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+            ok: true,
+            json: async () => ({
+                groups: [],
+                browse: null,
+                total: 0,
+                items: [],
+            }),
+        })),
+    );
+});
 
 // ──────────────────────────────────────────────
 // 2. Top bar search
@@ -54,68 +69,55 @@ describe('top bar search', () => {
         at('/pages');
         render(<PublicLayout>content</PublicLayout>);
 
-        expect(screen.getAllByRole('search')).toHaveLength(2);
-        expect(document.getElementById('site-search-bar')).not.toBeNull();
-        expect(document.getElementById('site-search-row')).not.toBeNull();
+        expect(
+            document.querySelectorAll('[data-search-trigger="nav"]'),
+        ).toHaveLength(2);
     });
 
     it('is hidden on home, which has its own big search', () => {
         at('/');
         render(<PublicLayout>content</PublicLayout>);
 
-        expect(screen.queryByRole('search')).toBeNull();
+        expect(document.querySelector('[data-search-trigger]')).toBeNull();
+    });
+
+    it('opens the search dialog', () => {
+        at('/pages');
+        render(<PublicLayout>content</PublicLayout>);
+
+        fireEvent.click(
+            document.querySelector('[data-search-trigger]') as HTMLElement,
+        );
+
+        expect(screen.getByRole('dialog')).toBeTruthy();
     });
 });
 
 // ──────────────────────────────────────────────
-// 3. On /sites
+// 3. Hotkeys
 // ──────────────────────────────────────────────
-describe('on /sites', () => {
-    it('shows the current search and keeps the picked filters', () => {
-        at('/sites?industry=fintech&q=stripe', {
-            search: 'stripe',
-            filters: {
-                active: {
-                    type: [],
-                    industry: [{ slug: 'fintech', name: 'Fintech' }],
-                    style: [],
-                    color: [],
-                },
-            },
-        });
+describe('hotkeys', () => {
+    it('opens with Cmd K', () => {
+        at('/');
         render(<PublicLayout>content</PublicLayout>);
-        const field = document.getElementById(
-            'site-search-bar',
-        ) as HTMLInputElement;
 
-        expect(field.value).toBe('stripe');
+        fireEvent.keyDown(window, { key: 'k', metaKey: true });
 
-        fireEvent.change(field, { target: { value: ' linear ' } });
-        fireEvent.submit(field.closest('form') as HTMLFormElement);
-
-        expect(visit).toHaveBeenCalledWith(
-            '/sites?industry=fintech&q=linear',
-            {},
-            { preserveState: true, preserveScroll: true },
-        );
+        expect(screen.getByRole('dialog')).toBeTruthy();
     });
 
-    it('starts empty and drops filters on other pages', () => {
-        at('/pages', { search: 'ignored' });
-        render(<PublicLayout>content</PublicLayout>);
-        const field = document.getElementById(
-            'site-search-bar',
-        ) as HTMLInputElement;
-
-        expect(field.value).toBe('');
-
-        fireEvent.change(field, { target: { value: 'stripe' } });
-        fireEvent.submit(field.closest('form') as HTMLFormElement);
-
-        expect(visit).toHaveBeenCalledWith(
-            '/sites?q=stripe',
-            {},
-            { preserveState: true, preserveScroll: true },
+    it('opens with "/" but not while typing in a field', () => {
+        at('/');
+        render(
+            <PublicLayout>
+                <input aria-label="Other field" />
+            </PublicLayout>,
         );
+
+        fireEvent.keyDown(screen.getByLabelText('Other field'), { key: '/' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        fireEvent.keyDown(document.body, { key: '/' });
+        expect(screen.getByRole('dialog')).toBeTruthy();
     });
 });

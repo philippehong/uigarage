@@ -49,6 +49,37 @@ describe('buildHref', () => {
         ).toBe('/pages?style=minimal&color=blue,green');
     });
 
+    it('adds the global search filters after the others', () => {
+        expect(
+            buildHref('pages', {
+                ...empty,
+                color: ['blue'],
+                keyword: ['marquee'],
+                site: ['stripe', 'linear'],
+                section: ['hero'],
+            }),
+        ).toBe(
+            '/pages?color=blue&site=linear,stripe&section=hero&keyword=marquee',
+        );
+    });
+
+    it('keeps the word search and device on /pages', () => {
+        expect(
+            buildHref('pages', {
+                ...empty,
+                type: ['pricing'],
+                q: 'free trial',
+                device: 'mobile',
+            }),
+        ).toBe('/pages/pricing?q=free%20trial&device=mobile');
+    });
+
+    it('never puts a device on /sites', () => {
+        expect(buildHref('sites', { ...empty, device: 'mobile' })).toBe(
+            '/sites',
+        );
+    });
+
     it('keeps the type and search in the query on /sites', () => {
         expect(
             buildHref('sites', { ...empty, type: ['pricing'], q: 'acme co' }),
@@ -90,6 +121,7 @@ describe('clearHref', () => {
         expect(clearHref('pages')).toBe('/pages');
         expect(clearHref('sites')).toBe('/sites');
         expect(clearHref('sites', 'stripe')).toBe('/sites?q=stripe');
+        expect(clearHref('pages', null, 'tablet')).toBe('/pages?device=tablet');
     });
 });
 
