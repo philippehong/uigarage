@@ -121,11 +121,22 @@ export type PageDetail = {
     liveUrl: string;
     type: { name: string; slug: string } | null;
     website: { name: string; domain: string; url: string };
-    tags: { label: string; href: string }[];
+    tagGroups: TagGroup[];
     hues: { name: string; slug: string; swatch: string | null; href: string }[];
     devices: PageDevice[];
     sections: PageSection[];
+    previous: PageLink | null;
+    next: PageLink | null;
 };
+
+// "Industry: Developer tools". Each tag opens the filtered page list.
+export type TagGroup = {
+    label: string;
+    tags: { label: string; href: string }[];
+};
+
+// A neighbouring page of the same website, for the previous / next arrows.
+export type PageLink = { title: string; url: string };
 
 // ──────────────────────────────────────────────
 // 5. CopyPayload

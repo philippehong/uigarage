@@ -7,10 +7,11 @@
  * 2. outlineStyle  - box to percentages
  * 3. PageView      - outlines, list, device tabs, empty and preparing states
  * 4. Anchor        - #slug highlights the section
+ * 5. Spec 004      - tag labels, device icons, prev/next, hover outlines
  * ---------------------------------------------------------
  */
 
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { outlineStyle } from '@/components/public/page-canvas';
@@ -63,7 +64,21 @@ function page(overrides: Partial<PageDetail> = {}): PageDetail {
         liveUrl: 'https://acme.test',
         type: { name: 'Home', slug: 'home' },
         website: { name: 'Acme', domain: 'acme.test', url: '/sites/acme' },
-        tags: [{ label: 'Home', href: '/pages/home' }],
+        tagGroups: [
+            {
+                label: 'Page type',
+                tags: [{ label: 'Home', href: '/pages/home' }],
+            },
+            {
+                label: 'Style',
+                tags: [
+                    { label: 'Modern', href: '/pages?style=modern' },
+                    { label: 'Retro', href: '/pages?style=retro' },
+                ],
+            },
+        ],
+        previous: null,
+        next: { title: 'Pricing', url: '/sites/acme/pricing' },
         hues: [],
         devices: [
             {
@@ -197,5 +212,78 @@ describe('section anchors', () => {
 
         expect(document.querySelector('[data-active]')).toBeNull();
         vi.useRealTimers();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 5. Spec 004
+// ──────────────────────────────────────────────
+describe('page view feedback round 1', () => {
+    it('labels each tag group', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        expect(screen.getByText('Page type')).toBeTruthy();
+        expect(screen.getByText('Style')).toBeTruthy();
+        expect(screen.getByText('Modern')).toBeTruthy();
+        expect(screen.getByText('Retro')).toBeTruthy();
+    });
+
+    it('shows an icon in every device tab', () => {
+        const mobile = {
+            ...page().devices[0],
+            device: 'mobile' as const,
+            label: 'Mobile',
+            width: 390,
+        };
+        render(
+            <PageView
+                page={page({ devices: [page().devices[0], mobile] })}
+                seo={seo}
+            />,
+        );
+
+        for (const tab of screen.getAllByRole('tab')) {
+            expect(tab.querySelector('svg')).not.toBeNull();
+        }
+    });
+
+    it('links to the next page with its title and hides a missing previous', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        const links = screen
+            .getAllByRole('link')
+            .filter(
+                (link) => link.getAttribute('href') === '/sites/acme/pricing',
+            );
+        expect(links.length).toBeGreaterThan(0);
+        expect(screen.getByText('Next page')).toBeTruthy();
+        expect(screen.queryByText('Previous page')).toBeNull();
+    });
+
+    it('shows no page nav when the website has one page', () => {
+        render(<PageView page={page({ next: null })} seo={seo} />);
+
+        expect(
+            screen.queryByRole('navigation', {
+                name: 'Other pages of this website',
+            }),
+        ).toBeNull();
+    });
+
+    it('hides outlines until the matching list row is hovered', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        const outline = document.getElementById('hero');
+        expect(outline?.className).toContain('border-transparent');
+        expect(outline?.hasAttribute('data-highlighted')).toBe(false);
+
+        const row = screen
+            .getAllByText('1. Hero')
+            .map((node) => node.closest('li'))
+            .find((node) => node !== null);
+        fireEvent.mouseEnter(row as HTMLElement);
+
+        expect(outline?.getAttribute('data-highlighted')).toBe('true');
+        expect(outline?.className).not.toContain('border-transparent');
     });
 });

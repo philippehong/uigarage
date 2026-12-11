@@ -13,8 +13,9 @@
  * 1. present()   - the whole page
  * 2. devices()   - devices that have tiles, desktop first
  * 3. section()   - one visible section
- * 4. tags()      - industry and style links into the browse list
+ * 4. tagGroups() - labeled groups: page type, industry, style
  * 5. hues()      - color families used on the page
+ * 6. neighbours() - previous / next page link of the same website
  * ---------------------------------------------------------
  *
  * @see App\Http\Presenters\SectionCopyPayload - the copied JSON
@@ -30,6 +31,7 @@ use App\Models\Keyword;
 use App\Models\Page;
 use App\Models\Section;
 use App\Models\Style;
+use App\Services\PublicSite\WebsitePageOrder;
 use Illuminate\Database\Eloquent\Collection;
 
 class PageDetailPresenter
@@ -64,10 +66,11 @@ class PageDetailPresenter
                 'domain' => $website->domain,
                 'url' => route('sites.show', ['website' => $website->slug]),
             ],
-            'tags' => self::tags($page),
+            'tagGroups' => self::tagGroups($page),
             'hues' => self::hues($sections),
             'devices' => self::devices($page),
             'sections' => $sections->map(fn (Section $section) => self::section($section))->values()->all(),
+            ...self::neighbours($page),
         ];
     }
 
@@ -137,27 +140,35 @@ class PageDetailPresenter
     }
 
     // ──────────────────────────────────────────────
-    // 4. tags()
+    // 4. tagGroups()
     // ──────────────────────────────────────────────
-    // Each tag opens the browse list with that filter, so a person can
-    // jump to "more fintech pages".
-    /** @return list<array{label: string, href: string}> */
-    private static function tags(Page $page): array
+    // Each group has a label, so a visitor reads "Industry: Developer
+    // tools" instead of guessing what a pill means (spec 004, US5). Each
+    // tag opens the browse list with that filter. Empty groups are left out.
+    /** @return list<array{label: string, tags: list<array{label: string, href: string}>}> */
+    private static function tagGroups(Page $page): array
     {
         $website = $page->website;
-        $tags = [];
+        $groups = [];
 
         if ($page->pageType) {
-            $tags[] = ['label' => $page->pageType->name, 'href' => route('pages.type', ['pageType' => $page->pageType->slug])];
+            $groups[] = ['label' => 'Page type', 'tags' => [
+                ['label' => $page->pageType->name, 'href' => route('pages.type', ['pageType' => $page->pageType->slug])],
+            ]];
         }
         if ($website->industry) {
-            $tags[] = ['label' => $website->industry->name, 'href' => route('pages.index', ['industry' => $website->industry->slug])];
+            $groups[] = ['label' => 'Industry', 'tags' => [
+                ['label' => $website->industry->name, 'href' => route('pages.index', ['industry' => $website->industry->slug])],
+            ]];
         }
-        foreach ($website->styles as $style) {
-            $tags[] = ['label' => $style->name, 'href' => route('pages.index', ['style' => $style->slug])];
+        if ($website->styles->isNotEmpty()) {
+            $groups[] = ['label' => 'Style', 'tags' => array_values($website->styles
+                ->sortBy('name')
+                ->map(fn (Style $style) => ['label' => $style->name, 'href' => route('pages.index', ['style' => $style->slug])])
+                ->all())];
         }
 
-        return $tags;
+        return $groups;
     }
 
     // ──────────────────────────────────────────────
@@ -180,5 +191,22 @@ class PageDetailPresenter
                 'swatch' => $bucket->swatch,
                 'href' => route('pages.index', ['color' => $bucket->slug]),
             ])->all());
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. neighbours()
+    // ──────────────────────────────────────────────
+    // Previous and next pages of the same website, in the website page's
+    // order, so a visitor can walk through a whole site (spec 004, US5).
+    /** @return array{previous: array{title: string, url: string}|null, next: array{title: string, url: string}|null} */
+    private static function neighbours(Page $page): array
+    {
+        $link = fn (?Page $other) => $other === null ? null : [
+            'title' => $other->pageType->name ?? ($other->title ?: $other->path),
+            'url' => PageCardPresenter::url($other),
+        ];
+        $around = WebsitePageOrder::neighbours($page);
+
+        return ['previous' => $link($around['previous']), 'next' => $link($around['next'])];
     }
 }

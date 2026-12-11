@@ -21,6 +21,7 @@ use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
 use App\Models\Style;
 use App\Models\Website;
+use App\Services\PublicSite\WebsitePageOrder;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,13 +35,7 @@ class WebsiteController extends Controller
     // whose only page was unpublished never shows an empty shell.
     public function __invoke(Website $website): Response
     {
-        $pages = Page::query()
-            ->publiclyVisible()
-            ->where('pages.website_id', $website->id)
-            ->with(['pageType', 'website.industry'])
-            ->get()
-            ->sortBy(fn (Page $page) => [$page->pageType->position ?? PHP_INT_MAX, $page->path])
-            ->values();
+        $pages = WebsitePageOrder::pages($website);
 
         abort_if($website->published_at === null || $pages->isEmpty(), 404);
 

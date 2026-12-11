@@ -14,14 +14,17 @@
  * 3. Hidden     - hidden sections are not outlined, listed or copyable
  * 4. Copy       - payload contract, version 1, no paths or ids
  * 5. Privacy    - no master path in any public page
+ * 6. Spec 004   - labeled tag groups, prev/next, website styles in Copy to AI
  * ---------------------------------------------------------
  */
 
 namespace Tests\Feature\PublicSite;
 
 use App\Models\Capture;
+use App\Models\Industry;
 use App\Models\Keyword;
 use App\Models\Page;
+use App\Models\PageType;
 use App\Models\SectionType;
 use App\Models\Style;
 use App\Models\Website;
@@ -184,5 +187,70 @@ class PageViewTest extends TestCase
             $this->assertStringNotContainsString('master-path', $content, $url);
             $this->assertStringNotContainsString('captures/', $content, $url);
         }
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. Spec 004
+    // ──────────────────────────────────────────────
+    public function test_tags_come_in_labeled_groups(): void
+    {
+        // Arrange - a website with an industry and two styles
+        $industry = Industry::factory()->create(['name' => 'Fintech']);
+        $website = Website::factory()->published()->create(['industry_id' => $industry->id]);
+        $website->styles()->attach([
+            Style::factory()->create(['name' => 'Retro'])->id,
+            Style::factory()->create(['name' => 'Modern'])->id,
+        ]);
+        $page = $this->publishedPage(['page_type_id' => PageType::factory()->create(['name' => 'Pricing'])->id], $website);
+
+        // Act + Assert
+        $this->get($this->urlOf($page))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.tagGroups.0.label', 'Page type')
+            ->where('page.tagGroups.0.tags.0.label', 'Pricing')
+            ->where('page.tagGroups.1.label', 'Industry')
+            ->where('page.tagGroups.1.tags.0.label', 'Fintech')
+            ->where('page.tagGroups.2.label', 'Style')
+            ->where('page.tagGroups.2.tags.0.label', 'Modern')
+            ->where('page.tagGroups.2.tags.1.label', 'Retro')
+            ->missing('page.tags')
+            ->etc());
+    }
+
+    public function test_previous_and_next_follow_the_page_type_order(): void
+    {
+        // Arrange - home (position 1), pricing (2), about (3), one hidden in review
+        $website = Website::factory()->published()->create();
+        $types = collect(['Home' => 1, 'Pricing' => 2, 'About' => 3])
+            ->map(fn (int $position, string $name) => PageType::factory()->create(['name' => $name, 'position' => $position]));
+        $about = $this->publishedPage(['page_type_id' => $types['About']->id, 'path' => '/about'], $website);
+        $home = $this->publishedPage(['page_type_id' => $types['Home']->id, 'path' => '/'], $website);
+        $pricing = $this->publishedPage(['page_type_id' => $types['Pricing']->id, 'path' => '/pricing'], $website);
+        Page::factory()->inReview()->for($website)->create(['page_type_id' => $types['Home']->id]);
+
+        // Act + Assert
+        $this->get($this->urlOf($home))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.previous', null)
+            ->where('page.next.title', 'Pricing')
+            ->where('page.next.url', url($this->urlOf($pricing)))
+            ->etc());
+        $this->get($this->urlOf($pricing))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.previous.title', 'Home')
+            ->where('page.next.title', 'About')
+            ->etc());
+        $this->get($this->urlOf($about))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.next', null)
+            ->etc());
+    }
+
+    public function test_copy_to_ai_merges_section_and_website_styles(): void
+    {
+        $page = $this->publishedPage();
+        $page->website->styles()->attach(Style::factory()->create(['name' => 'Tech']));
+        $section = $this->publishedSection($page);
+        $section->styles()->attach(Style::factory()->create(['name' => 'Minimal']));
+
+        $this->get($this->urlOf($page))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.sections.0.copy.desktop.section.styles', ['Minimal', 'Tech'])
+            ->etc());
     }
 }

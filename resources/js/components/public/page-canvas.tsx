@@ -1,9 +1,10 @@
 /**
  * PageCanvas
  *
- * The full captured page for one device: watermarked tiles stacked top
- * to bottom, with every visible section outlined and labeled at its
- * captured position (spec 002, US2). Positions are percentages of the
+ * The full captured page for one device: clean tiles stacked top to
+ * bottom, with every visible section mapped at its captured position
+ * (spec 002, US2). Outlines stay hidden until the section is hovered,
+ * focused, linked by #anchor or hovered in the sidebar (spec 004). Positions are percentages of the
  * page size, so it works at any width with no measuring, and the
  * wrapper's aspect ratio reserves the space before any tile loads.
  *
@@ -49,11 +50,13 @@ export default function PageCanvas({
     device,
     sections,
     activeSlug,
+    hoveredSlug = null,
     pageLabel,
 }: {
     device: PageDevice;
     sections: PageSection[];
     activeSlug: string | null;
+    hoveredSlug?: string | null;
     pageLabel: string;
 }) {
     return (
@@ -91,6 +94,7 @@ export default function PageCanvas({
                         device={device}
                         box={box}
                         active={activeSlug === section.slug}
+                        highlighted={hoveredSlug === section.slug}
                     />
                 ) : null;
             })}
@@ -102,19 +106,24 @@ export default function PageCanvas({
 // 3. Outline
 // ──────────────────────────────────────────────
 // The id is the section slug, so /sites/acme/home#hero lands here. The
-// label sits inside the top-left corner, so stacked sections never
-// cover each other's labels. Copy to AI shows on hover or keyboard focus.
+// border, label and Copy to AI are invisible at rest so the screenshot
+// reads clean. They fade in (150 ms) on hover, keyboard focus, when the
+// URL anchor points here, or when the same row is hovered in the list.
 function Outline({
     section,
     device,
     box,
     active,
+    highlighted,
 }: {
     section: PageSection;
     device: PageDevice;
     box: Box;
     active: boolean;
+    highlighted: boolean;
 }) {
+    const shown = active || highlighted;
+
     const image = section.images[device.device];
     const payload = section.copy[device.device];
     const name = section.title ?? section.type.name;
@@ -123,17 +132,25 @@ function Outline({
         <div
             id={section.slug}
             data-active={active || undefined}
+            data-highlighted={highlighted || undefined}
             aria-label={`${section.type.name} section`}
             role="region"
             className={cn(
-                'group absolute scroll-mt-24 border-2 transition-colors duration-150',
-                active
+                'group absolute scroll-mt-24 border-2 transition-[border-color,background-color] duration-150 ease-out motion-reduce:transition-none',
+                shown
                     ? 'border-brand bg-brand/10'
-                    : 'border-ink/30 focus-within:border-brand hover:border-brand',
+                    : 'border-transparent focus-within:border-brand hover:border-brand',
             )}
             style={outlineStyle(box, device)}
         >
-            <span className="absolute top-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-pill bg-inverse px-3 py-1 text-caption text-on-inverse">
+            <span
+                className={cn(
+                    'absolute top-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-pill bg-inverse px-3 py-1 text-caption text-on-inverse transition-opacity duration-150 ease-out motion-reduce:transition-none',
+                    shown
+                        ? 'opacity-100'
+                        : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+                )}
+            >
                 {section.position}. {section.type.name}
             </span>
             {image && payload ? (
@@ -141,7 +158,12 @@ function Outline({
                     imageUrl={image.src}
                     payload={payload}
                     label={name}
-                    className="absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[active]:opacity-100"
+                    className={cn(
+                        'absolute top-2 right-2 transition-opacity duration-150 ease-out motion-reduce:transition-none',
+                        shown
+                            ? 'opacity-100'
+                            : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+                    )}
                 />
             ) : null}
         </div>

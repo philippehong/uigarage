@@ -4,7 +4,9 @@
  * The list of a page's visible sections, top to bottom. Each row is an
  * anchor link to its outline (#slug), so jumping works before JavaScript
  * loads, plus a Copy to AI button. Sticky beside the page on desktop, a
- * bottom sheet on phones (spec 002, US2).
+ * bottom sheet on phones (spec 002, US2). Hovering a row highlights
+ * its outline on the page (spec 004). Long names truncate inside the
+ * row so the Copy to AI button never gets pushed out of view.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -34,14 +36,27 @@ type Props = {
     device: DeviceKey;
     activeSlug: string | null;
     onPick?: () => void;
+    onHover?: (slug: string | null) => void;
 };
 
 // ──────────────────────────────────────────────
 // 1. SectionRows
 // ──────────────────────────────────────────────
-export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
+// The list is a one-column grid with minmax(0, 1fr): a plain grid track
+// grows to fit its longest unbroken text, which made truncate useless
+// and pushed the buttons past the panel edge.
+export function SectionRows({
+    sections,
+    device,
+    activeSlug,
+    onPick,
+    onHover,
+}: Props) {
     return (
-        <ol className="grid gap-1">
+        <ol
+            className="grid grid-cols-[minmax(0,1fr)] gap-1"
+            onMouseLeave={() => onHover?.(null)}
+        >
             {sections.map((section) => {
                 const image = section.images[device];
                 const payload = section.copy[device];
@@ -51,9 +66,12 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
                     <li
                         key={section.slug}
                         className={cn(
-                            'flex items-center gap-2 rounded-md p-2',
+                            'flex min-w-0 items-center gap-2 rounded-md p-2 transition-colors duration-150 hover:bg-surface-sunken',
                             activeSlug === section.slug && 'bg-brand-soft',
                         )}
+                        onMouseEnter={() => onHover?.(section.slug)}
+                        onFocus={() => onHover?.(section.slug)}
+                        onBlur={() => onHover?.(null)}
                     >
                         <a
                             href={`#${section.slug}`}
@@ -74,6 +92,7 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
                                 imageUrl={image.src}
                                 payload={payload}
                                 label={name}
+                                className="shrink-0"
                             />
                         ) : null}
                     </li>
@@ -90,7 +109,7 @@ export default function SectionList(props: Props) {
     return (
         <nav
             aria-label="Sections on this page"
-            className="sticky top-24 hidden max-h-[calc(100vh-7rem)] overflow-y-auto rounded-lg border border-line bg-surface p-3 lg:block"
+            className="sticky top-24 hidden max-h-[calc(100vh-7rem)] min-w-0 overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-surface p-3 lg:block"
         >
             <h2 className="px-2 pb-2 text-label text-ink-muted">
                 {props.sections.length}{' '}
