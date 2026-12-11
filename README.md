@@ -55,6 +55,16 @@ Pages published before page tiles existed have no full-page image yet. Build the
 ./vendor/bin/sail artisan pages:rebuild-images --page=12  # one page
 ```
 
+Website icons (256x256 PNG, shown next to the site name) are fetched by the
+server when the station finishes a website. For websites added before that,
+fetch them once. Sites with no readable icon show their first letter.
+
+```bash
+./vendor/bin/sail artisan websites:fetch-icons              # websites without an icon
+./vendor/bin/sail artisan websites:fetch-icons --website=3  # refetch one website
+./vendor/bin/sail artisan websites:fetch-icons --all        # refetch every website
+```
+
 `demo:seed` only runs when `APP_ENV=local` and skips websites that already exist.
 
 Promote yourself to admin after signing up:

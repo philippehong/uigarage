@@ -9,6 +9,7 @@
  * 4. Anchor        - #slug highlights the section
  * 5. Categories    - each group under its title
  * 6. SiblingNav    - previous and next page of the website
+ * 7. Header        - website icon, live link with its icon
  * ---------------------------------------------------------
  */
 
@@ -64,7 +65,12 @@ function page(overrides: Partial<PageDetail> = {}): PageDetail {
         description: null,
         liveUrl: 'https://acme.test',
         type: { name: 'Home', slug: 'home' },
-        website: { name: 'Acme', domain: 'acme.test', url: '/sites/acme' },
+        website: {
+            name: 'Acme',
+            domain: 'acme.test',
+            url: '/sites/acme',
+            icon: '/storage/sites/1/icon.png',
+        },
         facets: [
             {
                 label: 'Page type',
@@ -138,8 +144,13 @@ describe('PageView', () => {
         expect(document.getElementById('pricing-table')).not.toBeNull();
         expect(screen.getByText('2 sections')).toBeTruthy();
         // Both tiles render; only the first has alt text (the rest are
-        // decorative parts of the same picture).
-        expect(container.querySelectorAll('img')).toHaveLength(2);
+        // decorative parts of the same picture). The website icon in the
+        // header is not a tile, so it is left out of the count.
+        expect(
+            container.querySelectorAll(
+                'img:not([data-testid="site-icon-image"])',
+            ),
+        ).toHaveLength(2);
     });
 
     it('shows device tabs only with two or more devices', async () => {
@@ -310,5 +321,21 @@ describe('previous and next page', () => {
                 name: 'Other pages of this website',
             }),
         ).toBeNull();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 7. Header
+// ──────────────────────────────────────────────
+describe('Header', () => {
+    it('shows the website icon and an external icon on the live link', () => {
+        const { container } = render(<PageView page={page()} seo={seo} />);
+
+        const icon = container.querySelector('[data-testid="site-icon-image"]');
+        expect(icon?.getAttribute('src')).toBe('/storage/sites/1/icon.png');
+
+        const live = screen.getByRole('link', { name: /Visit live page/ });
+        expect(live.getAttribute('target')).toBe('_blank');
+        expect(live.querySelector('svg')).toBeTruthy();
     });
 });

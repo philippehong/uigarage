@@ -41,6 +41,8 @@ use Illuminate\Support\Str;
  * @property int|null $industry_id
  * @property int|null $secondary_industry_id
  * @property string|null $description
+ * @property string|null $icon_path
+ * @property CarbonImmutable|null $icon_checked_at
  * @property WebsiteStatus $status
  * @property int|null $claimed_by_station_id
  * @property CarbonImmutable|null $claimed_at
@@ -67,6 +69,7 @@ class Website extends Model
             'status' => WebsiteStatus::class,
             'claimed_at' => 'datetime',
             'published_at' => 'datetime',
+            'icon_checked_at' => 'datetime',
         ];
     }
 

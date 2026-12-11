@@ -60,11 +60,7 @@ class PageDetailPresenter
             'description' => $page->description,
             'liveUrl' => $page->url,
             'type' => $page->pageType ? ['name' => $page->pageType->name, 'slug' => $page->pageType->slug] : null,
-            'website' => [
-                'name' => $website->name,
-                'domain' => $website->domain,
-                'url' => route('sites.show', ['website' => $website->slug]),
-            ],
+            'website' => PageCardPresenter::website($website),
             'facets' => self::facets($page, $sections),
             'siblings' => self::siblings($page),
             'devices' => self::devices($page),
