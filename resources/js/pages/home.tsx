@@ -1,14 +1,14 @@
 /**
  * Home
  *
- * The public home page: a centered headline, the newest published
- * websites as cards (spec 004; spec 002 listed pages), and a way into
- * the browse list.
+ * The public home page: a centered headline, a big site search bar, a
+ * quiet link into the page list, and the newest published websites as
+ * cards (spec 004; spec 002 listed pages).
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Types - page props
- * 2. Home  - hero, newest sites, empty state
+ * 2. Home  - hero with search, newest sites, empty state
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/site-card, page-card (grid), seo
@@ -19,6 +19,7 @@ import { Link } from '@inertiajs/react';
 import { PageCardGrid } from '@/components/public/page-card';
 import Seo from '@/components/public/seo';
 import SiteCard from '@/components/public/site-card';
+import SiteSearch from '@/components/public/site-search';
 import type { Seo as SeoData, SiteCard as SiteCardData } from '@/types/public';
 
 // ──────────────────────────────────────────────
@@ -33,7 +34,8 @@ type Props = {
 // ──────────────────────────────────────────────
 // 2. Home
 // ──────────────────────────────────────────────
-// One filled primary action (Browse all pages), per DESIGN.md.
+// One filled primary action (the Search button), per DESIGN.md. Browse
+// all pages is a quiet text link under the search bar.
 export default function Home({ sites, total, seo }: Props) {
     return (
         <>
@@ -47,12 +49,16 @@ export default function Home({ sites, total, seo }: Props) {
                         Open any page to see every section outlined. Copy a
                         section to your AI tool as an image with its details.
                     </p>
-                    <Link
-                        href="/pages"
-                        className="inline-flex h-12 items-center rounded-pill bg-brand px-6 text-label text-on-brand hover:bg-brand-hover"
-                    >
-                        Browse all pages
-                    </Link>
+                    <SiteSearch size="hero" className="mt-3 max-w-2xl" />
+                    <p className="text-small text-ink-muted">
+                        or{' '}
+                        <Link
+                            href="/pages"
+                            className="rounded-pill text-ink underline underline-offset-4 hover:text-ink-muted"
+                        >
+                            browse all pages
+                        </Link>
+                    </p>
                 </section>
 
                 <section aria-labelledby="newest" className="grid gap-6">

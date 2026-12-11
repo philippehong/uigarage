@@ -4,11 +4,11 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Fixtures - seo and one site card
- * 2. Home     - newest sites, total link, empty state
+ * 2. Home     - search, newest sites, total link, empty state
  * ---------------------------------------------------------
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Home from '@/pages/home';
 import type { Seo, SiteCard } from '@/types/public';
@@ -57,6 +57,29 @@ describe('Home', () => {
         render(<Home sites={[site]} total={40} seo={seo} />);
 
         expect(screen.getByText('40 sites, browse all pages')).toBeTruthy();
+    });
+
+    it('leads with a site search that goes to /sites', () => {
+        render(<Home sites={[site]} total={1} seo={seo} />);
+
+        const form = screen.getByRole('search');
+        expect(form.getAttribute('action')).toBe('/sites');
+        expect(screen.getByLabelText('Search sites')).toBeTruthy();
+        expect(
+            screen
+                .getByRole('link', { name: 'browse all pages' })
+                .getAttribute('href'),
+        ).toBe('/pages');
+    });
+
+    it('focuses the search when "/" is pressed', () => {
+        render(<Home sites={[site]} total={1} seo={seo} />);
+
+        fireEvent.keyDown(window, { key: '/' });
+
+        expect(document.activeElement).toBe(
+            screen.getByLabelText('Search sites'),
+        );
     });
 
     it('explains an empty library', () => {
