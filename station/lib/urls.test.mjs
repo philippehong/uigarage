@@ -5,7 +5,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. cleanPageUrl()       - same-site, clean, no files
- * 2. pickPagesToCapture() - known first, then ranked links
+ * 2. pickPagesToCapture() - known first, then navigation (fallback: ranked links)
  * 3. pageTypeFromPath()   - slug guesses and nulls
  * 4. Locale prefixes      - stripe.com/au and friends
  * ---------------------------------------------------------
@@ -152,5 +152,65 @@ describe('locale prefixes', () => {
             'pricing',
         );
         expect(pageTypeFromPath('https://stripe.com/au', '/au')).toBe('home');
+    });
+});
+
+describe('pickPagesToCapture with a main navigation', () => {
+    it('takes every navigation page in menu order, past the old limit of 8', () => {
+        // Arrange - Stripe-like menu: products, solutions, pricing, plus noise
+        const nav = [
+            'https://stripe.com/payments',
+            'https://stripe.com/billing',
+            'https://stripe.com/connect',
+            'https://stripe.com/radar',
+            'https://stripe.com/terminal',
+            'https://stripe.com/issuing',
+            'https://stripe.com/treasury',
+            'https://stripe.com/tax',
+            'https://stripe.com/enterprise',
+            'https://stripe.com/pricing',
+            'https://stripe.com/login',
+            'https://stripe.com/',
+            'https://stripe.com/customers/shopify/story',
+            'https://stripe.com/payments',
+        ];
+
+        // Act
+        const urls = pickPagesToCapture(
+            ['https://stripe.com/'],
+            [],
+            25,
+            '',
+            nav,
+        );
+
+        // Assert - home, then 10 menu pages; login, home again, deep path and duplicate dropped
+        expect(urls).toEqual(['https://stripe.com/', ...nav.slice(0, 10)]);
+    });
+
+    it('stops at the safety cap', () => {
+        const nav = Array.from({ length: 40 }, (_, i) => `https://a.com/p${i}`);
+
+        expect(
+            pickPagesToCapture(['https://a.com/'], [], 25, '', nav),
+        ).toHaveLength(25);
+    });
+
+    it('falls back to ranked links when the site has no usable navigation', () => {
+        const found = ['https://a.com/blog/post', 'https://a.com/pricing'];
+
+        expect(
+            pickPagesToCapture(['https://a.com/'], found, 25, '', [
+                'https://a.com/login',
+            ]),
+        ).toEqual(['https://a.com/', 'https://a.com/pricing']);
+    });
+
+    it('compares navigation paths without the locale', () => {
+        const nav = ['https://stripe.com/au', 'https://stripe.com/au/billing'];
+
+        expect(
+            pickPagesToCapture(['https://stripe.com/au'], [], 25, '/au', nav),
+        ).toEqual(['https://stripe.com/au', 'https://stripe.com/au/billing']);
     });
 });

@@ -13,6 +13,7 @@
  * 4. findBlocks()        - split the page into top-level blocks (desktop)
  * 5. measurePaths()      - find the same blocks again on another device
  * 6. collectLinks()      - every <a href> for page discovery
+ * 6b. collectNavLinks()  - links in the main navigation (header, nav), not the footer
  * ---------------------------------------------------------
  *
  * Used by: station/capture.mjs
@@ -335,4 +336,16 @@ export function measurePaths(paths) {
 // station/lib/urls.mjs where they can be tested.
 export function collectLinks() {
     return [...document.querySelectorAll('a[href]')].map((link) => link.href);
+}
+
+// The main navigation is where a site puts its top pages. Links hidden in
+// a closed dropdown (mega menus) are still in the page, so they count.
+// Anything inside a footer is left out, even a <nav> there. Runs in the
+// browser, so it uses only DOM APIs.
+export function collectNavLinks() {
+    const selector = 'header a[href], nav a[href], [role="navigation"] a[href]';
+
+    return [...document.querySelectorAll(selector)]
+        .filter((link) => !link.closest('footer, [role="contentinfo"]'))
+        .map((link) => link.href);
 }
