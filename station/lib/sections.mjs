@@ -15,7 +15,9 @@
  * 2. clampBox()       - full-width CSS px box that fits the master, or null
  * 3. colorsFor()      - background bucket, accent bucket and tone
  * 4. mergeIntroBlocks() - join heading-only strips to the block below
- * 5. buildSections()  - the final list for POST /pages/{page}/result
+ * 5. buildSections()  - the final list for POST /pages/{page}/result,
+ *                      with the lessons learned from review applied
+ * 6. headingKey()     - normalised heading, shared with the server
  * ---------------------------------------------------------
  *
  * Used by: station/capture.mjs (features come from station/lib/measure.mjs)
@@ -245,7 +247,13 @@ export function mergeIntroBlocks(blocks) {
 // `blocks` are the desktop blocks in page order. Each carries `boxes`,
 // the rects measured on every device where the same element was visible.
 // `sizes` holds the CSS width and captured height of each device master.
-export function buildSections(blocks, sizes) {
+// `lessons` come from the server (App\Services\Station\CaptureLessons):
+// headings editors rejected are skipped, and headings whose type an
+// editor corrected get that type. Both stay marked uncertain, so an
+// editor still checks them.
+export function buildSections(blocks, sizes, lessons = {}) {
+    const skip = new Set(lessons.skip_headings ?? []);
+    const learnedTypes = lessons.type_by_heading ?? {};
     const sections = [];
     let hasContent = false;
 
@@ -269,11 +277,21 @@ export function buildSections(blocks, sizes) {
             continue;
         }
 
+        const key = headingKey(block.headings[0]);
+        if (key !== '' && skip.has(key)) {
+            continue;
+        }
+
         // The first block that is not the navbar is taken as the hero.
-        const { type, certain } = classifyBlock({
+        const classified = classifyBlock({
             ...block,
             isFirstContent: !hasContent,
         });
+        // A landmark (real <header>/<footer>) is certain and beats a lesson.
+        const learned =
+            !classified.certain && key !== '' ? learnedTypes[key] : undefined;
+        const type = learned ?? classified.type;
+        const certain = classified.certain;
         hasContent = hasContent || type !== 'navbar';
         const { colors, palette } = colorsFor(block);
         // No title from the page's own heading: "GitHub Platform" only
@@ -329,4 +347,17 @@ export function buildSections(blocks, sizes) {
     }
 
     return sections;
+}
+
+// ──────────────────────────────────────────────
+// 6. headingKey()
+// ──────────────────────────────────────────────
+// Lowercase, spaces collapsed, 120 chars. Must match
+// CaptureLessons::headingKey() on the server, or lessons never match.
+export function headingKey(heading) {
+    return String(heading ?? '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120);
 }

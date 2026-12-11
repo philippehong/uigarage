@@ -73,7 +73,8 @@ const DENSITY = 2;
 const MAX_PAGE_HEIGHT = 16000;
 const TILE_HEIGHT = 4000;
 const NAVIGATION_TIMEOUT = 45000;
-const TAGGER = { driver: 'heuristic', model: null, prompt_version: 'h1' };
+// h2: rules plus the lessons learned from review (input.lessons).
+const TAGGER = { driver: 'heuristic', model: null, prompt_version: 'h2' };
 
 // ──────────────────────────────────────────────
 // 2. CaptureFailure
@@ -391,7 +392,7 @@ async function capturePage(
         }
     }
 
-    const sections = buildSections(blocks, sizes);
+    const sections = buildSections(blocks, sizes, input.lessons ?? {});
     if (sections.length === 0) {
         throw new CaptureFailure(
             'segment',

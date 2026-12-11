@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import {
     buildSections,
     clampBox,
+    headingKey,
     classifyBlock,
     MAX_SECTIONS,
     mergeIntroBlocks,
@@ -191,6 +192,53 @@ describe('buildSections', () => {
         expect(sections[0].uncertain_fields).not.toContain('section_type');
     });
 
+    it('skips headings editors rejected and uses types they corrected', () => {
+        const blocks = [
+            block({ top: 0, height: 600, headings: ['Ship faster'] }),
+            block({
+                top: 600,
+                height: 300,
+                headings: ['Join us at  Sessions'],
+            }),
+            block({
+                top: 900,
+                height: 500,
+                headings: ['What our customers say'],
+            }),
+        ];
+        const lessons = {
+            skip_headings: ['join us at sessions'],
+            type_by_heading: { 'what our customers say': 'testimonials' },
+        };
+
+        const sections = buildSections(blocks, SIZES, lessons);
+
+        expect(sections.map((section) => section.section_type)).toEqual([
+            'hero',
+            'testimonials',
+        ]);
+        // Still marked unsure, so an editor checks the learned type.
+        expect(sections[1].uncertain_fields).toContain('section_type');
+    });
+
+    it('lets a real header landmark beat a lesson', () => {
+        const sections = buildSections(
+            [
+                block({
+                    tag: 'header',
+                    isFirst: true,
+                    top: 0,
+                    height: 80,
+                    headings: ['Menu'],
+                }),
+            ],
+            SIZES,
+            { type_by_heading: { menu: 'hero' } },
+        );
+
+        expect(sections[0].section_type).toBe('navbar');
+    });
+
     it('names sections by type only, never by the page heading', () => {
         const sections = buildSections(
             [block({ top: 0, height: 600, headings: ['GitHub Platform'] })],
@@ -285,5 +333,18 @@ describe('mergeIntroBlocks', () => {
             width: 1440,
             height: 1000,
         });
+    });
+});
+
+// ──────────────────────────────────────────────
+// headingKey()
+// ──────────────────────────────────────────────
+describe('headingKey', () => {
+    it('matches the server: lowercase, spaces collapsed, 120 chars', () => {
+        expect(headingKey('  What our\n Customers  SAY ')).toBe(
+            'what our customers say',
+        );
+        expect(headingKey(undefined)).toBe('');
+        expect(headingKey('x'.repeat(200))).toHaveLength(120);
     });
 });

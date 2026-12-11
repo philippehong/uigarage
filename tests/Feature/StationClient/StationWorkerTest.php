@@ -48,7 +48,7 @@ class StationWorkerTest extends TestCase
         // Arrange - one claimable website, a script that returns one good
         // page and one blocked page
         Http::fake([
-            'ui.test/api/station/next' => Http::response(['website' => ['id' => 7, 'domain' => 'linear.app', 'name' => 'Linear'], 'pages' => [['id' => 1, 'url' => 'https://linear.app/', 'path' => '/']]]),
+            'ui.test/api/station/next' => Http::response(['website' => ['id' => 7, 'domain' => 'linear.app', 'name' => 'Linear'], 'pages' => [['id' => 1, 'url' => 'https://linear.app/', 'path' => '/']], 'lessons' => ['version' => 1, 'type_by_heading' => [], 'skip_headings' => ['join us at sessions']]]),
             'ui.test/api/station/websites/7/pages' => Http::sequence()->push(['id' => 1])->push(['id' => 2], 201),
             'ui.test/api/station/*' => Http::response(['ok' => true]),
         ]);
@@ -74,6 +74,8 @@ class StationWorkerTest extends TestCase
         Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer ugs_test'));
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'pages/2/failure') && $request['reason'] === 'blocked');
         Process::assertRan(fn ($process) => str_contains((string) $process->input, '"domain":"linear.app"'));
+        // The lessons from the server reach the capture script.
+        Process::assertRan(fn ($process) => str_contains((string) $process->input, '"skip_headings":["join us at sessions"]'));
     }
 
     // ──────────────────────────────────────────────
