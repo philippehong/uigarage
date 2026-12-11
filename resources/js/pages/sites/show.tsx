@@ -3,11 +3,16 @@
  *
  * One website at /sites/{website}: icon, name, a link to the live site,
  * industry, styles and its published pages as cards (spec 002, US1b).
+ * Pages are grouped by category (Landing pages, Pricing, Blog...), with
+ * pills to show one category at a time, like Mobbin. Cards show the URL
+ * path, since every card on this page is the same site.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Types       - page props
- * 2. WebsiteShow - header and page cards
+ * 1. Types          - page props
+ * 2. WebsiteShow    - header, category pills, grouped cards
+ * 3. CategoryPills  - "All" plus one pill per category, with counts
+ * 4. CategoryGroup  - a heading and the cards of one category
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*
@@ -16,11 +21,17 @@
 
 import { Link } from '@inertiajs/react';
 import { ExternalLink } from 'lucide-react';
+import { useState } from 'react';
 import Crumbs from '@/components/public/crumbs';
 import PageCard, { PageCardGrid } from '@/components/public/page-card';
 import Seo from '@/components/public/seo';
 import SiteIcon from '@/components/public/site-icon';
-import type { PageCard as PageCardData, Seo as SeoData } from '@/types/public';
+import { cn } from '@/lib/utils';
+import type {
+    PageCard as PageCardData,
+    PageCategory,
+    Seo as SeoData,
+} from '@/types/public';
 
 // ──────────────────────────────────────────────
 // 1. Types
@@ -34,14 +45,26 @@ type Props = {
         industry: { name: string; href: string } | null;
         styles: { name: string; href: string }[];
     };
-    pages: PageCardData[];
+    pages: (PageCardData & { category: string })[];
+    categories: PageCategory[];
     seo: SeoData;
 };
 
 // ──────────────────────────────────────────────
 // 2. WebsiteShow
 // ──────────────────────────────────────────────
-export default function WebsiteShow({ website, pages, seo }: Props) {
+export default function WebsiteShow({
+    website,
+    pages,
+    categories,
+    seo,
+}: Props) {
+    // null means "All". Local state, not the URL: the page is short and
+    // every card is already loaded, so switching is instant.
+    const [picked, setPicked] = useState<string | null>(null);
+    const shown = picked
+        ? categories.filter((category) => category.slug === picked)
+        : categories;
     const tags = [
         ...(website.industry ? [website.industry] : []),
         ...website.styles,
@@ -98,16 +121,116 @@ export default function WebsiteShow({ website, pages, seo }: Props) {
                         </ul>
                     ) : null}
                 </div>
-                <PageCardGrid>
-                    {pages.map((page, index) => (
-                        <PageCard
-                            key={page.id}
-                            page={page}
-                            priority={index === 0}
-                        />
-                    ))}
-                </PageCardGrid>
+                {categories.length > 1 ? (
+                    <CategoryPills
+                        categories={categories}
+                        total={pages.length}
+                        picked={picked}
+                        onPick={setPicked}
+                    />
+                ) : null}
+                {shown.map((category, index) => (
+                    <CategoryGroup
+                        key={category.slug}
+                        category={category}
+                        pages={pages.filter(
+                            (page) => page.category === category.slug,
+                        )}
+                        priority={index === 0}
+                    />
+                ))}
             </div>
         </>
+    );
+}
+
+// ──────────────────────────────────────────────
+// 3. CategoryPills
+// ──────────────────────────────────────────────
+// Toggle buttons (aria-pressed), not links: they only change what this
+// page shows. Picking the active pill again goes back to All.
+function CategoryPills({
+    categories,
+    total,
+    picked,
+    onPick,
+}: {
+    categories: PageCategory[];
+    total: number;
+    picked: string | null;
+    onPick: (slug: string | null) => void;
+}) {
+    const pills = [{ slug: null, name: 'All', count: total }, ...categories];
+
+    return (
+        <div
+            role="group"
+            aria-label="Page categories"
+            className="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap"
+        >
+            {pills.map((pill) => {
+                const isActive = picked === pill.slug;
+
+                return (
+                    <button
+                        key={pill.slug ?? 'all'}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() =>
+                            onPick(isActive || !pill.slug ? null : pill.slug)
+                        }
+                        className={cn(
+                            'inline-flex h-10 shrink-0 items-center gap-2 rounded-pill border px-4 text-label transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:scale-[0.97]',
+                            isActive
+                                ? 'border-transparent bg-brand-soft text-on-brand-soft'
+                                : 'border-line bg-surface text-ink hover:bg-surface-muted',
+                        )}
+                    >
+                        {pill.name}
+                        <span className="text-caption text-ink-subtle tabular-nums">
+                            {pill.count}
+                        </span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+// ──────────────────────────────────────────────
+// 4. CategoryGroup
+// ──────────────────────────────────────────────
+// Only the first card of the first group loads eagerly (DESIGN.md 9).
+function CategoryGroup({
+    category,
+    pages,
+    priority,
+}: {
+    category: PageCategory;
+    pages: PageCardData[];
+    priority: boolean;
+}) {
+    return (
+        <section
+            aria-labelledby={`category-${category.slug}`}
+            className="grid gap-4"
+        >
+            <h2 id={`category-${category.slug}`} className="text-h3">
+                {category.name}{' '}
+                <span className="text-body text-ink-subtle tabular-nums">
+                    {category.count}
+                </span>
+            </h2>
+            <PageCardGrid>
+                {pages.map((page, index) => (
+                    <PageCard
+                        key={page.id}
+                        page={page}
+                        variant="path"
+                        priority={priority && index === 0}
+                    />
+                ))}
+            </PageCardGrid>
+        </section>
     );
 }
