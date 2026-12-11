@@ -24,7 +24,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\PageCardPresenter;
 use App\Http\Presenters\PageDetailPresenter;
 use App\Models\Page;
+use App\Models\User;
 use App\Models\Website;
+use App\Services\Saves\SavedState;
 use App\Support\PageTitle;
 use App\Support\StyleGuideLink;
 use Illuminate\Http\Request;
@@ -50,6 +52,8 @@ class PageController extends Controller
             'seo' => $this->seo($page),
             // Shown only with a built guide and the flag on (spec 006).
             'style_guide_href' => StyleGuideLink::for($website, $request->user()),
+            // Save buttons (spec 009, US3). Null when saves are off.
+            'saves' => SavedState::forPage($page, $request->user() instanceof User ? $request->user() : null),
         ]);
     }
 

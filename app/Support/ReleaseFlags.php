@@ -20,6 +20,7 @@
 namespace App\Support;
 
 use App\Features\ProBilling;
+use App\Features\Saves;
 use App\Features\StyleGuides;
 use App\Models\User;
 use InvalidArgumentException;
@@ -34,6 +35,7 @@ class ReleaseFlags
     public const FLAGS = [
         StyleGuides::NAME => StyleGuides::class,
         ProBilling::NAME => ProBilling::class,
+        Saves::NAME => Saves::class,
     ];
 
     // ──────────────────────────────────────────────

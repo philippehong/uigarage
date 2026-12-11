@@ -16,6 +16,7 @@
  */
 
 import { Link, usePage } from '@inertiajs/react';
+import { Bookmark } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useFlag } from '@/lib/feature-flags';
 import GlobalSearchProvider, {
@@ -57,15 +58,17 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
 // own big one. On phones it drops to a second row so it stays usable.
 // Pro members see a small Pro badge linking to Billing; everyone else
 // gets a Pricing link once the pro-billing flag is on (spec 009, FR-008).
+// Signed-in people get a Saved link when the saves flag is on (US3).
 function TopBar() {
     const { auth } = usePage().props;
     const showSearch = usePage().url.split('?')[0] !== '/';
     const billingOn = useFlag('pro-billing');
+    const savesOn = useFlag('saves');
     const isProMember = auth.plan === 'pro';
 
     return (
         <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
-            <div className="mx-auto flex h-16 max-w-page items-center gap-4 px-6 sm:gap-6">
+            <div className="mx-auto flex h-16 max-w-page items-center gap-3 px-6 sm:gap-6">
                 <Link
                     href="/"
                     aria-label="UI Garage home"
@@ -73,7 +76,7 @@ function TopBar() {
                 >
                     UIGarage
                 </Link>
-                <nav aria-label="Main" className="flex items-center gap-4">
+                <nav aria-label="Main" className="flex items-center gap-3 sm:gap-4">
                     <Link
                         href="/pages"
                         className="rounded-pill text-label text-ink-muted hover:text-ink"
@@ -106,6 +109,15 @@ function TopBar() {
                         className="shrink-0 rounded-pill bg-brand px-3 py-1 text-caption text-on-brand hover:bg-brand-hover"
                     >
                         Pro
+                    </Link>
+                ) : null}
+                {auth.user && savesOn ? (
+                    <Link
+                        href="/saved"
+                        className="hidden shrink-0 items-center gap-1.5 rounded-pill text-label text-ink-muted hover:text-ink sm:inline-flex"
+                    >
+                        <Bookmark aria-hidden="true" className="size-4" />
+                        Saved
                     </Link>
                 ) : null}
                 {auth.user ? (

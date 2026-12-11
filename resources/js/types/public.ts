@@ -11,6 +11,7 @@
  * 3. Browse       - filters, options and the paginated list
  * 4. PageDetail   - the page view, its tiles and sections
  * 5. CopyPayload  - the Copy to AI JSON (version 1)
+ * 6. Saves        - Save popover state, collections and saved items
  * ---------------------------------------------------------
  *
  * Data source: App\Http\Presenters\*, App\Http\Controllers\PublicSite\*
@@ -149,6 +150,8 @@ export type PageDevice = {
 };
 
 export type PageSection = {
+    // Used by Save (spec 009); older fixtures may leave it out.
+    id?: number;
     slug: string;
     position: number;
     title: string | null;
@@ -245,3 +248,37 @@ export type CopyPayload = {
 
 // A page category on the website page (App\Support\PageCategories).
 export type PageCategory = { slug: string; name: string; count: number };
+
+// ──────────────────────────────────────────────
+// 6. Saves (spec 009, US3)
+// ──────────────────────────────────────────────
+// The Save popover's state on a page. `saved` maps an item key
+// ("page:12", "section:40") to the collections that hold it. Null on the
+// page when the saves flag is off.
+export type SavesState = {
+    can_save: boolean;
+    collections: { id: number; name: string; items_count: number }[];
+    saved: Record<string, number[]>;
+};
+
+export type SaveTarget = { type: 'page' | 'section'; id: number };
+
+export type SavedCollectionCard = {
+    id: number;
+    name: string;
+    items_count: number;
+    updated_at: string | null;
+    cover: PublicImage | null;
+};
+
+export type SavedItem = {
+    key: string;
+    kind: 'page' | 'section';
+    id: number;
+    title: string;
+    type: string | null;
+    page_title: string | null;
+    website: WebsiteRef;
+    url: string;
+    image: PublicImage | null;
+};
