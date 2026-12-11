@@ -12,7 +12,8 @@
  * 2. copySectionToAi() - clipboard first, download as the fallback
  * 3. fileBaseName()   - "acme-pricing-pricing-table"
  * 4. browserEnv()     - the real browser pieces
- * 5. toPng()          - watermarked WebP to PNG through a canvas
+ * 5. toPng()          - public WebP to PNG through a canvas, with footer
+ * 6. footerText()     - the brand and source line under the image
  * ---------------------------------------------------------
  *
  * Contract: specs/002-page-first-browsing/contracts/copy-to-ai-payload.md
@@ -34,7 +35,7 @@ export type CopyEnv = {
     makeItem:
         | ((items: Record<string, Promise<Blob> | Blob>) => ClipboardItem)
         | null;
-    toPng: (url: string) => Promise<Blob>;
+    toPng: (url: string, footer?: string) => Promise<Blob>;
     download: (blob: Blob, filename: string) => void;
 };
 
@@ -50,7 +51,7 @@ export async function copySectionToAi(
 ): Promise<CopyResult> {
     const json = JSON.stringify(payload, null, 2);
     const jsonBlob = new Blob([json], { type: 'text/plain' });
-    const png = env.toPng(imageUrl);
+    const png = env.toPng(imageUrl, footerText(payload));
     // Avoid an unhandled rejection when the clipboard path never reads it.
     png.catch(() => undefined);
 
@@ -145,19 +146,29 @@ export function browserEnv(): CopyEnv {
 // 5. toPng()
 // ──────────────────────────────────────────────
 // PNG is the one image type every current browser can put on the
-// clipboard, so the public WebP is redrawn on a canvas. The image host
-// must allow CORS for this once images move to a CDN.
-export async function toPng(url: string): Promise<Blob> {
+// clipboard, so the public WebP is redrawn on a canvas. Images on screen
+// are clean (spec 004), so the brand goes here instead: a dark strip
+// under the screenshot, never on top of it. The image host must allow
+// CORS for this once images move to a CDN.
+export async function toPng(url: string, footer?: string): Promise<Blob> {
     const response = await fetch(url, { mode: 'cors' });
     if (!response.ok) {
         throw new Error(`Image request failed: ${response.status}`);
     }
 
     const bitmap = await createImageBitmap(await response.blob());
+    const strip = footer ? footerHeight(bitmap.width) : 0;
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+    canvas.height = bitmap.height + strip;
+    const context = canvas.getContext('2d');
+
+    if (context) {
+        context.drawImage(bitmap, 0, 0);
+        if (footer) {
+            drawFooter(context, footer, bitmap.width, bitmap.height, strip);
+        }
+    }
     bitmap.close();
 
     return new Promise((resolve, reject) => {
@@ -167,4 +178,44 @@ export async function toPng(url: string): Promise<Blob> {
             'image/png',
         );
     });
+}
+
+// The strip scales with the image, so it reads the same on a 480 px and
+// a 1440 px section, with a floor so it never gets unreadable.
+export function footerHeight(width: number): number {
+    return Math.max(32, Math.round(width * 0.03));
+}
+
+function drawFooter(
+    context: CanvasRenderingContext2D,
+    text: string,
+    width: number,
+    top: number,
+    height: number,
+): void {
+    const size = Math.round(height * 0.42);
+    const pad = Math.round(height * 0.5);
+
+    context.fillStyle = '#16150f';
+    context.fillRect(0, top, width, height);
+    context.font = `600 ${size}px sans-serif`;
+    context.textBaseline = 'middle';
+    context.fillStyle = '#ffda18';
+    context.fillText('UI Garage', pad, top + height / 2);
+    context.fillStyle = '#d9d6cc';
+    context.textAlign = 'right';
+    context.fillText(text, width - pad, top + height / 2, width * 0.7);
+}
+
+// ──────────────────────────────────────────────
+// 6. footerText()
+// ──────────────────────────────────────────────
+// "uigarage.com · stripe.com/pricing": where UI Garage is and which page
+// the section came from, without the protocol.
+export function footerText(payload: CopyPayload): string {
+    const page = payload.page.url
+        .replace(/^https?:\/\//, '')
+        .replace(/\/$/, '');
+
+    return `uigarage.com · ${page}`;
 }

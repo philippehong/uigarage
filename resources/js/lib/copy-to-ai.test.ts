@@ -6,11 +6,17 @@
  * 1. Clipboard path   - image and JSON in one item
  * 2. Fallbacks        - no ClipboardItem, permission denied
  * 3. fileBaseName()   - names from the source URL
+ * 4. Footer           - brand strip text and height (spec 004)
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { copySectionToAi, fileBaseName } from '@/lib/copy-to-ai';
+import {
+    copySectionToAi,
+    fileBaseName,
+    footerHeight,
+    footerText,
+} from '@/lib/copy-to-ai';
 import type { CopyEnv } from '@/lib/copy-to-ai';
 import type { CopyPayload } from '@/types/public';
 
@@ -111,5 +117,32 @@ describe('copySectionToAi', () => {
 describe('fileBaseName', () => {
     it('joins website, page and section slugs', () => {
         expect(fileBaseName(payload)).toBe('acme-pricing-pricing-table');
+    });
+});
+
+// ──────────────────────────────────────────────
+// 4. Footer
+// ──────────────────────────────────────────────
+describe('footer', () => {
+    it('names the source page without protocol or trailing slash', () => {
+        expect(footerText(payload)).toBe('uigarage.com · acme.test/pricing');
+    });
+
+    it('scales with the image but never goes below 32 px', () => {
+        expect(footerHeight(400)).toBe(32);
+        expect(footerHeight(2880)).toBe(86);
+    });
+
+    it('asks for the footer when building the PNG', async () => {
+        const toPng = vi.fn(async () => new Blob(['png']));
+        const env = makeEnv({ toPng });
+
+        await copySectionToAi('/img.webp', payload, env);
+        await (env.items[0]['image/png'] as Promise<Blob>);
+
+        expect(toPng).toHaveBeenCalledWith(
+            '/img.webp',
+            'uigarage.com · acme.test/pricing',
+        );
     });
 });

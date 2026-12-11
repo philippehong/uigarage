@@ -110,13 +110,15 @@ class PageImageBuilderTest extends TestCase
         Storage::disk('public')->assertExists("{$base}/tiles/mobile-0.webp");
         Storage::disk('public')->assertExists("{$base}/card.webp");
 
-        // Tiles get the pattern at 1x, the card is 4:3 without it.
+        // Spec 004: tiles and card are clean, no pattern and no badge.
         $desktop = $this->inputs[0];
-        $this->assertTrue($desktop['crops'][0]['outputs'][0]['pattern']);
+        $this->assertFalse($desktop['crops'][0]['outputs'][0]['pattern']);
+        $this->assertFalse($desktop['crops'][0]['outputs'][0]['badge']);
         $this->assertSame(1440, $desktop['crops'][0]['outputs'][0]['width']);
         $card = collect($desktop['crops'])->firstWhere('key', 'card');
         $this->assertSame(['x' => 0, 'y' => 0, 'width' => 1440, 'height' => 1080], $card['box']);
         $this->assertFalse($card['outputs'][0]['pattern']);
+        $this->assertFalse($card['outputs'][0]['badge']);
     }
 
     // ──────────────────────────────────────────────

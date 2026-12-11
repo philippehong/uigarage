@@ -61,8 +61,8 @@ class PageImageBuilder
                 $height = $capture->cssHeight();
                 $tiles = $this->tileBoxes($height);
 
-                // One crop per tile at 1x (output width = CSS width), with
-                // the faint pattern, like every large public image.
+                // One crop per tile at 1x (output width = CSS width). Clean:
+                // no pattern and no badge on screen (spec 004, US4).
                 $crops = [];
                 foreach ($tiles as $index => $tile) {
                     $crops[] = [
@@ -71,7 +71,8 @@ class PageImageBuilder
                         'outputs' => [[
                             'name' => "tile-{$index}",
                             'width' => $width,
-                            'pattern' => true,
+                            'pattern' => false,
+                            'badge' => (bool) config('uigarage.publishing.badge'),
                             'path' => "{$tempDir}/{$device->value}-tile-{$index}.webp",
                         ]],
                     ];
@@ -87,6 +88,7 @@ class PageImageBuilder
                             'name' => 'card',
                             'width' => (int) config('uigarage.publishing.card_width'),
                             'pattern' => false,
+                            'badge' => (bool) config('uigarage.publishing.badge'),
                             'path' => "{$tempDir}/card.webp",
                         ]],
                     ];

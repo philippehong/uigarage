@@ -54,9 +54,13 @@ return [
         'node_binary' => env('NODE_BINARY', 'node'),
         'timeout' => 600,
         'watermark' => 'UI Garage',
+        // Spec 004: images shown on the site are clean (no tiled pattern,
+        // no corner badge). The brand goes in a footer strip that Copy to
+        // AI and downloads add under the image (resources/js/lib/copy-to-ai.ts).
+        'badge' => false,
         'sizes' => [
             'thumb' => ['width' => 480, 'pattern' => false],
-            'large' => ['width' => 1440, 'pattern' => true],
+            'large' => ['width' => 1440, 'pattern' => false],
         ],
         // Page tiles (spec 002): full-width bands of the page at 1x, so a
         // tall page loads progressively and every file stays far under the

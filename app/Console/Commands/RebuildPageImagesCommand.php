@@ -3,9 +3,10 @@
 /**
  * RebuildPageImagesCommand
  *
- * `php artisan pages:rebuild-images {--page=}` builds the page tiles and
- * card for pages that were published before spec 002 added them, or
- * rebuilds them after an image change. It never changes a page's status.
+ * `php artisan pages:rebuild-images {--page=}` rebuilds the public images
+ * of published pages: page tiles and card (spec 002) and every published
+ * section image (spec 004 made them clean). Run it after any image change.
+ * It never changes a page's or section's status.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -14,6 +15,7 @@
  * ---------------------------------------------------------
  *
  * @see App\Services\Publishing\PageImageBuilder
+ * @see App\Services\Publishing\SectionImageBuilder
  */
 
 namespace App\Console\Commands;
@@ -21,13 +23,14 @@ namespace App\Console\Commands;
 use App\Exceptions\PublishImagesException;
 use App\Models\Page;
 use App\Services\Publishing\PageImageBuilder;
+use App\Services\Publishing\SectionImageBuilder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 #[Signature('pages:rebuild-images {--page= : Only this page id}')]
-#[Description('Build page tiles and the card image for published pages')]
+#[Description('Rebuild page tiles, card and section images for published pages')]
 class RebuildPageImagesCommand extends Command
 {
     // ──────────────────────────────────────────────
@@ -36,7 +39,7 @@ class RebuildPageImagesCommand extends Command
     // Only published pages: an approved page gets its images from the
     // publish job, and nothing here may publish (constitution VI). One
     // failing page is reported and the rest still run.
-    public function handle(PageImageBuilder $builder): int
+    public function handle(PageImageBuilder $builder, SectionImageBuilder $sectionBuilder): int
     {
         $failed = 0;
         $done = 0;
@@ -44,11 +47,22 @@ class RebuildPageImagesCommand extends Command
         Page::query()
             ->published()
             ->when($this->option('page'), fn ($query, $id) => $query->whereKey((int) $id))
-            ->with('captures')
-            ->chunkById(50, function ($pages) use ($builder, &$failed, &$done) {
+            ->with(['captures', 'sections'])
+            ->chunkById(50, function ($pages) use ($builder, $sectionBuilder, &$failed, &$done) {
                 foreach ($pages as $page) {
                     try {
                         $page->images = $builder->build($page);
+                        $sectionImages = $sectionBuilder->build($page);
+
+                        // Only sections already public get new files; the
+                        // build never publishes anything (constitution VI).
+                        foreach ($page->sections as $section) {
+                            if ($section->published_at !== null && isset($sectionImages[$section->id])) {
+                                $section->images = $sectionImages[$section->id];
+                                $section->save();
+                            }
+                        }
+
                         $page->save();
                         $done++;
                     } catch (PublishImagesException $e) {

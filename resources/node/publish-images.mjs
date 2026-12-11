@@ -9,7 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. readInput()      - parse stdin
- * 2. watermarkSvg()   - corner mark, plus a faint tiled pattern when asked
+ * 2. watermarkSvg()   - corner badge and/or a faint tiled pattern, when asked
  * 3. cropOne()        - one box, one output size
  * 4. main()           - every crop, then print the result
  * ---------------------------------------------------------
@@ -37,7 +37,7 @@ async function readInput() {
 // The mark is drawn at output size, so it looks the same on a 480 px
 // thumbnail and a 1440 px large image. Text is escaped because it is put
 // inside SVG markup.
-function watermarkSvg(width, height, text, pattern) {
+function watermarkSvg(width, height, text, pattern, badge) {
     const safe = String(text)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -64,11 +64,15 @@ function watermarkSvg(width, height, text, pattern) {
            <rect width="100%" height="100%" fill="url(#p)"/>`
         : '';
 
+    const mark = badge
+        ? `<rect x="${x}" y="${y}" width="${boxWidth}" height="${boxHeight}" rx="${boxHeight / 2}" fill="#16150f" fill-opacity="0.72"/>
+        <text x="${x + boxWidth / 2}" y="${y + boxHeight / 2}" dominant-baseline="central" text-anchor="middle"
+              font-family="sans-serif" font-size="${size}" font-weight="600" fill="#ffda18">${safe}</text>`
+        : '';
+
     return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
         ${tiles}
-        <rect x="${x}" y="${y}" width="${boxWidth}" height="${boxHeight}" rx="${boxHeight / 2}" fill="#16150f" fill-opacity="0.72"/>
-        <text x="${x + boxWidth / 2}" y="${y + boxHeight / 2}" dominant-baseline="central" text-anchor="middle"
-              font-family="sans-serif" font-size="${size}" font-weight="600" fill="#ffda18">${safe}</text>
+        ${mark}
     </svg>`);
 }
 
@@ -108,19 +112,25 @@ async function cropOne(master, meta, density, box, output, watermark) {
         .resize({ width: targetWidth })
         .toBuffer();
 
-    await sharp(resized)
-        .composite([
+    // `badge` defaults to true so older callers keep the corner mark.
+    // Spec 004 sends badge:false and pattern:false: a clean image.
+    const badge = output.badge !== false;
+    const image = sharp(resized);
+    if (badge || output.pattern) {
+        image.composite([
             {
                 input: watermarkSvg(
                     targetWidth,
                     targetHeight,
                     watermark,
                     output.pattern,
+                    badge,
                 ),
             },
-        ])
-        .webp({ quality: 85 })
-        .toFile(output.path);
+        ]);
+    }
+
+    await image.webp({ quality: 85 }).toFile(output.path);
 
     return { width: targetWidth, height: targetHeight };
 }

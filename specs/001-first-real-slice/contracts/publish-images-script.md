@@ -22,7 +22,7 @@
 }
 ```
 
-`box` is in CSS px. The script multiplies by `density` to cut device pixels, clamps to the image bounds, then resizes to `width` (never upscales past the crop width), adds the corner mark, and adds the faint tiled pattern when `pattern` is true. WebP quality 85.
+`box` is in CSS px. The script multiplies by `density` to cut device pixels, clamps to the image bounds, then resizes to `width` (never upscales past the crop width), adds the corner mark unless the output has `"badge": false`, and adds the faint tiled pattern when `pattern` is true. WebP quality 85. Since spec 004 the app sends `badge: false, pattern: false` for every public image.
 
 ## Output
 
