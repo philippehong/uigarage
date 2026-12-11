@@ -12,6 +12,7 @@
  * 2. registerPage()   - page id for a discovered URL
  * 3. uploadMaster()   - send one master PNG
  * 4. postResult() / postFailure() / finish()
+ * 4b. aiTasks() / postAiAnswer() - the AI steps after a website
  * 5. send()           - shared request, error handling and logging
  * ---------------------------------------------------------
  *
@@ -95,6 +96,30 @@ class ServerApi
     public function finish(int $websiteId): void
     {
         $this->send('finish', fn (PendingRequest $http) => $http->post("websites/{$websiteId}/finish"));
+    }
+
+    // ──────────────────────────────────────────────
+    // 4b. aiTasks() / postAiAnswer()
+    // ──────────────────────────────────────────────
+    // An AI answer can take a while to apply (a style guide rebuild, slug
+    // renumbering), so these get 60 s instead of 15.
+    /** @return list<array{kind: string, id: int, system: string, user: string, schema: array<string, mixed>}> */
+    public function aiTasks(int $websiteId): array
+    {
+        $response = $this->send('ai tasks', fn (PendingRequest $http) => $http->timeout(60)->post("websites/{$websiteId}/ai-tasks"));
+
+        /** @var list<array{kind: string, id: int, system: string, user: string, schema: array<string, mixed>}> $tasks */
+        $tasks = array_values((array) $response->json('tasks', []));
+
+        return $tasks;
+    }
+
+    /** @param array<string, mixed> $answer */
+    public function postAiAnswer(string $kind, int $id, array $answer, string $driver): void
+    {
+        $path = $kind === 'autofill' ? "websites/{$id}/autofill-answer" : "pages/{$id}/type-check-answer";
+
+        $this->send("{$kind} answer", fn (PendingRequest $http) => $http->timeout(60)->post($path, ['answer' => $answer, 'driver' => $driver]));
     }
 
     // ──────────────────────────────────────────────

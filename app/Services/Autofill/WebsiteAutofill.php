@@ -20,9 +20,12 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. run()            - rules, then AI, then record what changed
+ * 1b. aiRequest() / applyAiAnswer() - the AI step split in two, for the
+ *     station: it asks the question with its own Claude Code and posts
+ *     the answer back (StationAiController)
  * 2. fillDescription() - home page meta or OG description
  * 3. fillPageTypes()   - rules for pages without a type
- * 4. askAi()          - facts in, suggestions out, applied when valid
+ * 4. askAi()          - needs(), then request(), then applyAnswer()
  * 5. facts()          - the JSON facts we send
  * 6. schema()         - the JSON shape the AI must answer with
  * 7. Helpers          - open pages, may-fill check, slug lookups
@@ -75,17 +78,58 @@ class WebsiteAutofill
             $this->askAi($website, $pages, $previous, $force);
         }
 
-        if ($this->filled !== []) {
-            $website->forceFill([
-                'autofill' => [
-                    'fields' => array_values(array_unique([...$previous, ...$this->filled])),
-                    'driver' => $useAi && $this->model->isConfigured() ? $this->model->driver() : 'rules',
-                ],
-                'autofilled_at' => now(),
-            ])->save();
-        }
+        $this->record($website, $previous, $useAi && $this->model->isConfigured() ? $this->model->driver() : 'rules');
 
         return $this->filled;
+    }
+
+    // ──────────────────────────────────────────────
+    // 1b. aiRequest() / applyAiAnswer()
+    // ──────────────────────────────────────────────
+    // The server has no Claude Code, the station does. So the server hands
+    // out the question and applies the answer, with the same rules as
+    // run(): only empty fields, never an editor's choice.
+    /** @return array{system: string, user: string, schema: array<string, mixed>}|null null when nothing is left to fill */
+    public function aiRequest(Website $website): ?array
+    {
+        $previous = (array) ($website->autofill['fields'] ?? []);
+        $pages = $this->openPages($website);
+
+        return $this->request($website, $pages, $this->needs($website, $pages, $previous, false));
+    }
+
+    /**
+     * @param  array<string, mixed>  $answer  the AI's JSON, matching schema()
+     * @return list<string> the fields that were filled
+     */
+    public function applyAiAnswer(Website $website, array $answer, string $driver): array
+    {
+        $this->filled = [];
+        $previous = (array) ($website->autofill['fields'] ?? []);
+        $pages = $this->openPages($website);
+
+        $this->applyAnswer($website, $this->needs($website, $pages, $previous, false), $answer);
+        $this->record($website, $previous, $driver);
+
+        return $this->filled;
+    }
+
+    // Remembers which fields auto-fill filled, so review can say
+    // "suggested" and --force may refill them later.
+    /** @param list<string> $previous */
+    private function record(Website $website, array $previous, string $driver): void
+    {
+        if ($this->filled === []) {
+            return;
+        }
+
+        $website->forceFill([
+            'autofill' => [
+                'fields' => array_values(array_unique([...$previous, ...$this->filled])),
+                'driver' => $driver,
+            ],
+            'autofilled_at' => now(),
+        ])->save();
     }
 
     // ──────────────────────────────────────────────
@@ -153,31 +197,73 @@ class WebsiteAutofill
      */
     private function askAi(Website $website, Collection $pages, array $previous, bool $force): void
     {
-        $needsIndustry = $this->mayFill($website->industry_id, 'industry', $previous, $force);
-        $needsSecond = $this->mayFill($website->secondary_industry_id, 'second_industry', $previous, $force);
-        $needsStyles = $this->mayFill($website->styles()->exists() ? true : null, 'styles', $previous, $force);
-        $untyped = $pages->filter(fn (Page $page) => $page->page_type_id === null);
+        $needs = $this->needs($website, $pages, $previous, $force);
+        $request = $this->request($website, $pages, $needs);
 
-        if (! $needsIndustry && ! $needsSecond && ! $needsStyles && $untyped->isEmpty()) {
+        if ($request === null) {
             return;
         }
 
         try {
-            $answer = $this->model->complete(self::SYSTEM, (string) json_encode($this->facts($website, $pages), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), $this->schema());
+            $answer = $this->model->complete($request['system'], $request['user'], $request['schema']);
         } catch (AutofillException $exception) {
             Log::warning('Website auto-fill AI failed', ['website_id' => $website->id, 'error' => $exception->getMessage()]);
 
             return;
         }
 
+        $this->applyAnswer($website, $needs, $answer);
+    }
+
+    // What is still open to the AI.
+    /**
+     * @param  Collection<int, Page>  $pages
+     * @param  list<string>  $previous
+     * @return array{industry: bool, second: bool, styles: bool, untyped: Collection<int, Page>}
+     */
+    private function needs(Website $website, Collection $pages, array $previous, bool $force): array
+    {
+        return [
+            'industry' => $this->mayFill($website->industry_id, 'industry', $previous, $force),
+            'second' => $this->mayFill($website->secondary_industry_id, 'second_industry', $previous, $force),
+            'styles' => $this->mayFill($website->styles()->exists() ? true : null, 'styles', $previous, $force),
+            'untyped' => $pages->filter(fn (Page $page) => $page->page_type_id === null),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Page>  $pages
+     * @param  array{industry: bool, second: bool, styles: bool, untyped: Collection<int, Page>}  $needs
+     * @return array{system: string, user: string, schema: array<string, mixed>}|null
+     */
+    private function request(Website $website, Collection $pages, array $needs): ?array
+    {
+        if (! $needs['industry'] && ! $needs['second'] && ! $needs['styles'] && $needs['untyped']->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'system' => self::SYSTEM,
+            'user' => (string) json_encode($this->facts($website, $pages), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
+            'schema' => $this->schema(),
+        ];
+    }
+
+    // Any answer that is not on our lists is dropped, never created.
+    /**
+     * @param  array{industry: bool, second: bool, styles: bool, untyped: Collection<int, Page>}  $needs
+     * @param  array<string, mixed>  $answer
+     */
+    private function applyAnswer(Website $website, array $needs, array $answer): void
+    {
         $industryId = $this->industryId($answer['industry'] ?? null);
-        if ($needsIndustry && $industryId !== null) {
+        if ($needs['industry'] && $industryId !== null) {
             $website->forceFill(['industry_id' => $industryId])->save();
             $this->filled[] = 'industry';
         }
 
         $secondId = $this->industryId($answer['second_industry'] ?? null);
-        if ($needsSecond && $secondId !== null && $secondId !== $website->industry_id) {
+        if ($needs['second'] && $secondId !== null && $secondId !== $website->industry_id) {
             $website->forceFill(['secondary_industry_id' => $secondId])->save();
             $this->filled[] = 'second_industry';
         }
@@ -186,13 +272,13 @@ class WebsiteAutofill
             ->whereIn('slug', array_slice(array_filter((array) ($answer['styles'] ?? []), 'is_string'), 0, self::MAX_STYLES))
             ->limit(PageReviewService::MAX_WEBSITE_STYLES)
             ->pluck('id');
-        if ($needsStyles && $styleIds->isNotEmpty()) {
+        if ($needs['styles'] && $styleIds->isNotEmpty()) {
             $website->styles()->sync($styleIds->all());
             $this->filled[] = 'styles';
         }
 
         foreach ((array) ($answer['page_types'] ?? []) as $item) {
-            $page = $untyped->firstWhere('id', (int) ($item['page_id'] ?? 0));
+            $page = $needs['untyped']->firstWhere('id', (int) ($item['page_id'] ?? 0));
             $typeId = PageType::where('slug', (string) ($item['page_type'] ?? ''))->value('id');
 
             if ($page !== null && $typeId !== null) {

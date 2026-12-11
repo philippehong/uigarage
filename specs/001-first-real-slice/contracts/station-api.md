@@ -93,3 +93,38 @@ Rules: 1 to 60 sections, positions unique, `section_type`, `page_type`, `styles`
 The station is done with this website. Website goes to `in_review` if any page is in review or later, else `failed`. Pages still queued or capturing are marked failed with reason `timeout`.
 
 `200`: `{"website_id": 12, "status": "in_review"}`
+
+## AI steps after a website
+
+Only when the station has an AI driver (`STATION_AI_DRIVER=claude-cli` or `codex-cli`). The server has no Claude Code, so it hands out the questions and applies the answers. All three need the station that captured the website last, else `409`.
+
+### POST /websites/{website}/ai-tasks
+
+Runs the free auto-fill rules, then lists what is left for the AI: one `autofill` question for the website (industry, styles, untyped pages) and one `type_check` question per page in review not yet checked (`pages.type_checked_at` is null). Empty when the server has its own AI driver.
+
+`200`:
+
+```json
+{"tasks": [
+  {"kind": "autofill", "id": 12, "system": "You tag websites...", "user": "{...facts...}", "schema": {"type": "object"}},
+  {"kind": "type_check", "id": 41, "system": "You check the section types...", "user": "{...}", "schema": {"type": "object"}}
+]}
+```
+
+The station runs each with its CLI (system prompt, user text on stdin, JSON schema) and posts the JSON it gets back.
+
+### POST /websites/{website}/autofill-answer
+
+```json
+{"driver": "claude-cli", "answer": {"industry": "payments", "second_industry": null, "styles": ["minimal"], "page_types": [{"page_id": 41, "page_type": "pricing"}]}}
+```
+
+Only empty fields are filled, unknown slugs are dropped. `200`: `{"filled": ["industry", "styles", "page_type:41"]}`
+
+### POST /pages/{page}/type-check-answer
+
+```json
+{"driver": "claude-cli", "answer": {"sections": [{"id": 301, "type": "testimonials", "sure": true}]}}
+```
+
+Only `sure` answers change a type, never one an editor chose. Marks the page checked. `200`: `{"changed": 1}`

@@ -112,6 +112,8 @@ class StationResultWriter
             // No type from the address: try the page's own words (spec 006).
             $page->page_type_id ??= $this->guessPageType($page, $result['meta'] ?? null);
             $page->is_truncated = $result['is_truncated'];
+            // New sections, so the AI type check has not seen them yet.
+            $page->type_checked_at = null;
             $page->tagger_driver = $result['tagger']['driver'];
             $page->tagger_model = $result['tagger']['model'];
             $page->prompt_version = $result['tagger']['prompt_version'];

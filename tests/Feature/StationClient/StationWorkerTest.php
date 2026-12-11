@@ -12,6 +12,7 @@
  * 2. test_a_crashed_script_fails_every_page
  * 3. test_no_work_sends_nothing_else
  * 4. test_the_command_refuses_to_run_on_the_server
+ * 5. AI steps - asked with the station's own driver, answers posted back
  * ---------------------------------------------------------
  */
 
@@ -122,5 +123,82 @@ class StationWorkerTest extends TestCase
         $this->artisan('station:work --once')->assertFailed();
 
         Http::assertNothingSent();
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. AI steps
+    // ──────────────────────────────────────────────
+    // Website 7 finished with one page; the server has two AI questions.
+    private function fakeFinishedWebsite(): void
+    {
+        Http::fake([
+            'ui.test/api/station/next' => Http::response(['website' => ['id' => 7, 'domain' => 'linear.app', 'name' => 'Linear'], 'pages' => [['id' => 1, 'url' => 'https://linear.app/', 'path' => '/']]]),
+            'ui.test/api/station/websites/7/pages' => Http::response(['id' => 1]),
+            'ui.test/api/station/websites/7/ai-tasks' => Http::response(['tasks' => [
+                ['kind' => 'autofill', 'id' => 7, 'system' => 'Tag websites', 'user' => '{"website":"Linear"}', 'schema' => ['type' => 'object']],
+                ['kind' => 'type_check', 'id' => 1, 'system' => 'Check types', 'user' => '{"sections":[]}', 'schema' => ['type' => 'object']],
+            ]]),
+            'ui.test/api/station/*' => Http::response(['ok' => true]),
+        ]);
+    }
+
+    private function captureOutput(): string
+    {
+        return (string) json_encode(['pages' => [
+            ['url' => 'https://linear.app/', 'status' => 'ok', 'masters' => ['desktop' => ['path' => $this->master, 'css_width' => 1440, 'density' => 2]], 'result' => ['sections' => [['position' => 1]]]],
+        ]]);
+    }
+
+    public function test_with_an_ai_driver_it_answers_the_servers_questions_after_finishing(): void
+    {
+        // Arrange - Claude Code on this Mac, the server's own driver off
+        config(['uigarage.station.ai_driver' => 'claude-cli', 'uigarage.autofill.driver' => 'none']);
+        $this->fakeFinishedWebsite();
+        Process::fake([
+            '*capture.mjs*' => Process::result($this->captureOutput()),
+            '*claude*' => Process::result((string) json_encode(['type' => 'result', 'is_error' => false, 'structured_output' => ['ok' => true]])),
+        ]);
+
+        // Act
+        $this->artisan('station:work --once')->assertSuccessful();
+
+        // Assert - finish first, then the questions, then both answers
+        $urls = collect(Http::recorded())->map(fn ($pair) => $pair[0]->url())->values()->all();
+        $this->assertSame([
+            'https://ui.test/api/station/websites/7/finish',
+            'https://ui.test/api/station/websites/7/ai-tasks',
+            'https://ui.test/api/station/websites/7/autofill-answer',
+            'https://ui.test/api/station/pages/1/type-check-answer',
+        ], array_slice($urls, -4));
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'pages/1/type-check-answer')
+            && $request['driver'] === 'claude-cli' && $request['answer'] === ['ok' => true]);
+        Process::assertRan(fn ($process) => str_contains(implode(' ', (array) $process->command), 'Check types'));
+    }
+
+    public function test_a_failed_ai_question_is_skipped_and_the_rest_still_answered(): void
+    {
+        config(['uigarage.station.ai_driver' => 'claude-cli']);
+        $this->fakeFinishedWebsite();
+        Process::fake([
+            '*capture.mjs*' => Process::result($this->captureOutput()),
+            '*Tag websites*' => Process::result('', 'not signed in', 1),
+            '*claude*' => Process::result((string) json_encode(['type' => 'result', 'is_error' => false, 'structured_output' => ['sections' => []]])),
+        ]);
+
+        $this->artisan('station:work --once')->assertSuccessful();
+
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), 'autofill-answer'));
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'pages/1/type-check-answer'));
+    }
+
+    public function test_without_an_ai_driver_it_never_asks_for_ai_steps(): void
+    {
+        config(['uigarage.station.ai_driver' => 'none']);
+        $this->fakeFinishedWebsite();
+        Process::fake(['*' => Process::result($this->captureOutput())]);
+
+        $this->artisan('station:work --once')->assertSuccessful();
+
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'ai-tasks'));
     }
 }
