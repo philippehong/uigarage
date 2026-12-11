@@ -19,9 +19,10 @@ export default defineConfig({
         }),
     ]),
     // Vitest (run with `npm run test:unit`). jsdom gives components a DOM.
+    // station/ holds the capture script's pure helpers (plain Node, .mjs).
     test: {
         environment: 'jsdom',
-        include: ['resources/js/**/*.test.{ts,tsx}'],
+        include: ['resources/js/**/*.test.{ts,tsx}', 'station/**/*.test.mjs'],
         setupFiles: ['resources/js/test/setup.ts'],
     },
     server: {
