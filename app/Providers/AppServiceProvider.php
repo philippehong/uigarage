@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\Descriptions\ClaudeDescriptionModel;
+use App\Services\Descriptions\DescriptionModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +17,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Descriptions come from Claude; tests bind a fake instead.
+        $this->app->bind(DescriptionModel::class, ClaudeDescriptionModel::class);
     }
 
     /**

@@ -9,6 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. __invoke() - close unfinished pages, set the website status, queue the icon
+ *                and the AI descriptions
  * ---------------------------------------------------------
  */
 
@@ -20,7 +21,9 @@ use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Http\Middleware\AuthenticateStation;
 use App\Jobs\FetchWebsiteIconJob;
+use App\Jobs\WriteDescriptionsJob;
 use App\Models\Website;
+use App\Services\Descriptions\DescriptionModel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,7 +34,7 @@ class WebsiteFinishController extends StationController
     // ──────────────────────────────────────────────
     // Pages the station never reported on are marked failed (timeout), so
     // nothing is left looking "in progress" forever.
-    public function __invoke(Request $request, Website $website): JsonResponse
+    public function __invoke(Request $request, Website $website, DescriptionModel $descriptions): JsonResponse
     {
         $this->ensureClaimedBy($website, AuthenticateStation::station($request));
 
@@ -55,6 +58,11 @@ class WebsiteFinishController extends StationController
         // station API stays unchanged. Only once: later runs keep the icon.
         if ($anyReviewable && $website->icon_checked_at === null) {
             FetchWebsiteIconJob::dispatch($website->id);
+        }
+
+        // Claude drafts the TLDRs for review. Off when no key is set.
+        if ($anyReviewable && $descriptions->isConfigured()) {
+            WriteDescriptionsJob::dispatch($website->id);
         }
 
         return response()->json(['website_id' => $website->id, 'status' => $website->status->value]);
