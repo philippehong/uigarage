@@ -18,6 +18,7 @@ namespace App\Filament\Resources\Websites\RelationManagers;
 
 use App\Enums\FailureReason;
 use App\Enums\PageStatus;
+use App\Filament\Actions\DeletePageAction;
 use App\Filament\Resources\Pages\PageResource;
 use App\Models\Page;
 use Filament\Actions\Action;
@@ -55,6 +56,7 @@ class PagesRelationManager extends RelationManager
                     // editable on live pages), Open when there is nothing to edit.
                     ->label(fn (Page $record) => PageResource::actionLabel($record))
                     ->url(fn (Page $record) => PageResource::getUrl('review', ['record' => $record])),
+                DeletePageAction::make(),
             ]);
     }
 }

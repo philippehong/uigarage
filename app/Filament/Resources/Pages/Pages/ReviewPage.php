@@ -12,7 +12,7 @@
  * 1. Settings                  - resource and title
  * 2. mutateFormDataBeforeFill() - form state from the service
  * 3. handleRecordUpdate()       - save edits through the service
- * 4. getHeaderActions()         - View public page, Unpublish, Approve whole website
+ * 4. getHeaderActions()         - View public page, Unpublish, Approve whole website, Delete page
  * 5. approveAction()            - sticky bar: save, approve, open the next page
  * 5a. nextPageAction()          - sticky bar: open the next page, approve nothing
  * 5b. approveWebsiteAction()    - save, then approve every ready page of the site
@@ -36,6 +36,7 @@ use App\Enums\Device;
 use App\Enums\PageStatus;
 use App\Exceptions\InvalidPageTransitionException;
 use App\Exceptions\InvalidSectionCutsException;
+use App\Filament\Actions\DeletePageAction;
 use App\Filament\Resources\Pages\PageResource;
 use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
@@ -105,6 +106,9 @@ class ReviewPage extends EditRecord
             $this->viewPublicAction(),
             $this->unpublishAction(),
             $this->approveWebsiteAction(),
+            // After a delete the page is gone, so the screen moves on to
+            // the next page in review, or the list when there is none.
+            DeletePageAction::make(fn () => $this->goToNext())->record($this->record),
         ];
     }
 
