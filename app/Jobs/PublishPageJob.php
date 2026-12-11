@@ -6,7 +6,8 @@
  * The only code that publishes. It builds the public images of an
  * approved page (section crops, page tiles and the card), then marks
  * the page, its visible sections and, the first time, its website as
- * published.
+ * published. A website the station is about to capture or is capturing
+ * keeps its status, so a retake is never lost.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -98,7 +99,13 @@ class PublishPageJob implements ShouldQueue
             if ($website->published_at === null) {
                 $website->published_at = $now;
             }
-            $website->status = WebsiteStatus::Published;
+            // A website waiting for the station (a retake) or being captured
+            // keeps that status. Overwriting it lost retakes: the station
+            // only claims queued websites, and refuses results for a
+            // website that is no longer "capturing".
+            if (! in_array($website->status, [WebsiteStatus::Queued, WebsiteStatus::Capturing], true)) {
+                $website->status = WebsiteStatus::Published;
+            }
             $website->save();
         });
 
