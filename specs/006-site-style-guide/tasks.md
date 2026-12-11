@@ -71,8 +71,8 @@
 
 ## Phase 6: User Story 4 - Style card (P4, PR 5, branch `feature/section-style-card`)
 
-- [ ] T035 [US4] Section style payload in `PageDetailPresenter` (tokens only, no paths); `StyleGuideExporter::forSection()`; tests
-- [ ] T036 [US4] `components/public/section-style-card.tsx` (Style button beside Copy to AI, popover on desktop, sheet on mobile, Pro copy buttons, ProLock for others, hidden without data); Vitest
+- [x] T035 [US4] Section style payload in `PageDetailPresenter` (tokens only, no paths); `StyleGuideExporter::forSection()`; tests
+- [x] T036 [US4] (Desktop uses a right-side sheet instead of a popover; the card shows only with the `style-guides` flag on.) `components/public/section-style-card.tsx` (Style button beside Copy to AI, popover on desktop, sheet on mobile, Pro copy buttons, ProLock for others, hidden without data); Vitest
 
 ## Phase 7: User Story 5 - Sites using a font or colour (P5, PR 6, branch `feature/font-pages`)
 

@@ -12,14 +12,15 @@
  * 1. outlineStyle() - box to percentage position
  * 1b. outlineCorners() - round the corners that meet the frame's corners
  * 2. PageCanvas     - tiles and outlines
- * 3. Outline        - one section: label, Download, Copy to AI, highlight
+ * 3. Outline        - one section: label, Download, Style, Copy to AI, highlight
  * ---------------------------------------------------------
  *
- * Dependencies: components/public/copy-to-ai-button
+ * Dependencies: components/public/copy-to-ai-button, section-style-card
  * Data source: PageDetail.devices and PageDetail.sections
  */
 
 import CopyToAiButton from '@/components/public/copy-to-ai-button';
+import SectionStyleButton from '@/components/public/section-style-card';
 import DownloadImageButton from '@/components/public/download-image-button';
 import { cn } from '@/lib/utils';
 import type { Box, PageDevice, PageSection } from '@/types/public';
@@ -191,6 +192,12 @@ function Outline({
                         payload={payload}
                         label={name}
                     />
+                    {section.style ? (
+                        <SectionStyleButton
+                            style={section.style}
+                            label={name}
+                        />
+                    ) : null}
                     <CopyToAiButton
                         imageUrl={image.src}
                         payload={payload}
