@@ -104,6 +104,7 @@ describe('pickPagesToCapture', () => {
 describe('pageTypeFromPath', () => {
     it.each([
         ['/', 'home'],
+        ['/homepage', 'home'],
         ['/pricing/', 'pricing'],
         ['/customers', 'customers'],
         ['/customers/shopify', 'case-study'],

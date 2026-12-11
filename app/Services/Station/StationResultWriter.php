@@ -10,6 +10,8 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. write()            - the transaction: page fields, sections, fonts, counts
+ * 1b. writeMeta()       - head tags from the station (spec 006 US6)
+ *     guessPageType()  - rules on address, title and h1 when no type was sent
  * 2. writeSection()     - one section row plus its pivots
  * 3. syncKeywords()     - every keyword attaches, approved (spec 007)
  * 4. syncColors()       - background, accent and tone buckets
@@ -35,6 +37,7 @@ use App\Models\Style;
 use App\Services\Fonts\PageFonts;
 use App\Support\ConfidenceRules;
 use App\Support\PageTitle;
+use App\Support\PageTypeGuesser;
 use App\Support\SectionBoxes;
 use App\Support\SlugAllocator;
 use Illuminate\Support\Collection;
@@ -61,7 +64,7 @@ class StationResultWriter
     // 1. write()
     // ──────────────────────────────────────────────
     /**
-     * @param  array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}, fonts?: list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool}>|null}  $result  from PageResultRequest::result()
+     * @param  array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}, fonts?: list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool}>|null, meta?: array{description: string|null, og_title: string|null, og_description: string|null, og_image: string|null, h1: string|null}|null}  $result  from PageResultRequest::result()
      * @return array{sections: int, low_confidence: int}
      */
     public function write(Page $page, array $result): array
@@ -96,6 +99,9 @@ class StationResultWriter
             $page->page_type_id = $result['page_type'] !== null
                 ? PageType::where('slug', $result['page_type'])->value('id')
                 : $page->page_type_id;
+            $this->writeMeta($page, $result['meta'] ?? null);
+            // No type from the address: try the page's own words (spec 006).
+            $page->page_type_id ??= $this->guessPageType($page, $result['meta'] ?? null);
             $page->is_truncated = $result['is_truncated'];
             $page->tagger_driver = $result['tagger']['driver'];
             $page->tagger_model = $result['tagger']['model'];
@@ -120,6 +126,34 @@ class StationResultWriter
 
             return ['sections' => $sections->count(), 'low_confidence' => $lowConfidence];
         });
+    }
+
+    // ──────────────────────────────────────────────
+    // 1b. writeMeta() and guessPageType()
+    // ──────────────────────────────────────────────
+    // Head tags (spec 006 US6). null means an older station sent none, so
+    // the page keeps what it had. The OG image itself is fetched after
+    // the write by FetchOgImageJob, outside this transaction.
+    /** @param array{description: string|null, og_title: string|null, og_description: string|null, og_image: string|null, h1: string|null}|null $meta */
+    private function writeMeta(Page $page, ?array $meta): void
+    {
+        if ($meta === null) {
+            return;
+        }
+
+        $page->meta_description = $meta['description'];
+        $page->og_title = $meta['og_title'];
+        $page->og_description = $meta['og_description'];
+        $page->og_image_url = $meta['og_image'];
+        $page->meta_checked_at = now();
+    }
+
+    /** @param array{description: string|null, og_title: string|null, og_description: string|null, og_image: string|null, h1: string|null}|null $meta */
+    private function guessPageType(Page $page, ?array $meta): ?int
+    {
+        $slug = PageTypeGuesser::guess($page->path, $page->original_title, $meta['og_title'] ?? null, $meta['h1'] ?? null);
+
+        return $slug === null ? null : PageType::where('slug', $slug)->value('id');
     }
 
     // ──────────────────────────────────────────────

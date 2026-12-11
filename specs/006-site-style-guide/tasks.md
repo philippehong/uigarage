@@ -45,13 +45,14 @@
 
 ## Phase 3b: User Story 6 - Page meta and social preview (P2, PR 2, branch `feature/page-meta`)
 
-- [ ] T043 [US6] Migration: `pages.meta_description`, `og_title`, `og_description` (string 500), `og_image` (json); `Page` casts, not fillable
-- [ ] T044 [P] [US6] `station/lib/meta.mjs` (pure parse of head tags, absolute URLs, `twitter:image` fallback) + `meta.test.mjs`; capture.mjs downloads the OG image (5 MB, image types, 10 s) and sends it with the result
-- [ ] T045 [US6] `PageResultRequest` + `StationResultWriter`: validate and store meta; resize OG image to max 1,200 px AVIF on the public disk; test `tests/Feature/Station/PageResultMetaTest.php` (stored, bad file type rejected, old payload still passes)
-- [ ] T046 [US6] `PageDetailPresenter` adds `social` (public image URL, OG title, OG description; no paths); `components/public/social-preview-card.tsx` on the page view, hidden when empty; PHPUnit + Vitest
-- [ ] T047 [US6] Review screen shows the meta and OG image read-only; test in the review screen test
+- [x] T043 [US6] Migration: `pages.meta_description`, `og_title`, `og_description` (string 500), `og_image` (json); `Page` casts, not fillable
+- [x] T044 [P] [US6] `station/lib/meta.mjs` (pure parse of head tags, absolute URLs, `twitter:image` fallback) + `meta.test.mjs`; capture.mjs downloads the OG image (5 MB, image types, 10 s) and sends it with the result
+- [x] T045 [US6] `PageResultRequest` + `StationResultWriter`: validate and store meta; resize OG image to max 1,200 px AVIF on the public disk; test `tests/Feature/Station/PageResultMetaTest.php` (stored, bad file type rejected, old payload still passes)
+- [x] T046 [US6] `PageDetailPresenter` adds `social` (public image URL, OG title, OG description; no paths); `components/public/social-preview-card.tsx` on the page view, hidden when empty; PHPUnit + Vitest
+- [x] T047 [US6] Review screen shows the meta and OG image read-only; test in the review screen test
 - [ ] T048 [US6] US3 indexes `original_title` and meta description with the page's sections (add to T031)
-- [ ] T049 [US6] Auto-fill website details (Philippe, 2026-12-11): website description from the home page meta or OG description; the tagger (claude-cli or codex-cli, no API spend) suggests main industry, second industry and styles for the editor to confirm; backfill existing sites (Stripe, GitHub, Linear); tests
+- [x] T049a [US6] Page type auto-fill (Philippe, 2026-12-11): address rules (incl. /homepage), then title, OG title and h1 rules (`App\Support\PageTypeGuesser`), then the AI for pages still untyped; `websites:autofill` and `pages:fetch-meta` backfill
+- [x] T049 [US6] Auto-fill website details (Philippe, 2026-12-11): website description from the home page meta or OG description; the tagger (claude-cli or codex-cli, no API spend) suggests main industry, second industry and styles for the editor to confirm; backfill existing sites (Stripe, GitHub, Linear); tests
 
 ## Phase 4: User Story 2 - Font filter (P2, PR 3, branch `feature/font-filter`)
 

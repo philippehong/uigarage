@@ -42,6 +42,8 @@ use Illuminate\Support\Str;
  * @property int|null $industry_id
  * @property int|null $secondary_industry_id
  * @property string|null $description
+ * @property array{fields?: list<string>, driver?: string|null, notes?: string|null}|null $autofill what auto-fill filled in
+ * @property CarbonImmutable|null $autofilled_at
  * @property string|null $icon_path
  * @property CarbonImmutable|null $icon_checked_at
  * @property WebsiteStatus $status
@@ -72,6 +74,8 @@ class Website extends Model
             'claimed_at' => 'datetime',
             'published_at' => 'datetime',
             'icon_checked_at' => 'datetime',
+            'autofill' => 'array',
+            'autofilled_at' => 'datetime',
         ];
     }
 

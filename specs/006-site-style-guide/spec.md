@@ -34,7 +34,7 @@ Philippe was away, so these use the recommended defaults. Each one is easy to ch
 - Q: Are the style card's copy buttons Pro? → A: Yes. Everyone sees the card's values. "Copy as CSS variables" and "Copy as Tailwind" are Pro. Copy to AI stays as it is.
 - Q: Does "Sites using this color" match exact hex codes? → A: No. It uses the existing colour buckets (hue and tone), so a slightly different purple still matches. Exact hex is shown on the guide.
 - Q: Is the AI style summary in scope? → A: No paid AI. The summary is written from the data with templates (like the TLDR descriptions). An AI-written "voice" summary can come later through the station's subscription drivers.
-- Q: Is the OG image stored or linked? → A: Stored. The station downloads it and the server keeps a resized AVIF copy, because sites change or delete OG images.
+- Q: Is the OG image stored or linked? → A: Stored. The server keeps a resized AVIF copy, because sites change or delete OG images. (Build change 2026-12-11: the station sends the address and the server downloads it, so old pages can be backfilled the same way.)
 - Q: Is the social preview Pro? → A: No, free for everyone. It is page context, like the screenshot.
 - Q: Is the style guide served over MCP? → A: Not in this spec. MCP is not built yet. The guide's JSON is versioned so the MCP spec can serve it as is.
 

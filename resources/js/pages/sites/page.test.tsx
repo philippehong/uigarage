@@ -10,6 +10,7 @@
  * 5. Categories    - each group under its title
  * 6. SiblingNav    - previous and next page of the website
  * 7. Header        - website icon, live link with its icon
+ * 8. SocialPreview - OG card shown only when the page has social data
  * ---------------------------------------------------------
  */
 
@@ -101,6 +102,7 @@ function page(overrides: Partial<PageDetail> = {}): PageDetail {
             },
         ],
         siblings: { previous: null, next: null },
+        social: null,
         devices: [
             {
                 device: 'desktop',
@@ -433,5 +435,42 @@ describe('livePath', () => {
         expect(livePath('acme.test', '/features/copilot')).toBe(
             'acme.test/features/copilot',
         );
+    });
+});
+
+// ──────────────────────────────────────────────
+// 8. SocialPreview
+// ──────────────────────────────────────────────
+describe('SocialPreview', () => {
+    it('shows the OG image, title and text as a shared link would', () => {
+        render(
+            <PageView
+                page={page({
+                    social: {
+                        image: { src: '/og.avif', width: 1200, height: 630 },
+                        title: 'Acme pricing',
+                        description: 'Plans for every team.',
+                        domain: 'acme.test',
+                    },
+                })}
+                seo={seo}
+            />,
+        );
+
+        expect(
+            screen.getByRole('heading', { name: 'Social preview' }),
+        ).toBeTruthy();
+        const image = screen.getByAltText('Share image: Acme pricing');
+        expect(image.getAttribute('src')).toBe('/og.avif');
+        expect(image.getAttribute('width')).toBe('1200');
+        expect(screen.getByText('Plans for every team.')).toBeTruthy();
+    });
+
+    it('shows no card when the page has no social data', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        expect(
+            screen.queryByRole('heading', { name: 'Social preview' }),
+        ).toBeNull();
     });
 });

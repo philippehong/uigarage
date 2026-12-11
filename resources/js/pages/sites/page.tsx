@@ -15,6 +15,7 @@
  * 5. DeviceTabs     - icon + label, only when the page has 2+ devices
  * 6. SiblingNav     - previous and next page of the same website
  * 7. livePath()     - "github.com/pricing" for the live link
+ * The aside also holds SocialPreview (spec 006 US6).
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*
@@ -39,6 +40,7 @@ import PageCanvas from '@/components/public/page-canvas';
 import SectionList, { SectionSheet } from '@/components/public/section-list';
 import Seo from '@/components/public/seo';
 import SiteIcon from '@/components/public/site-icon';
+import SocialPreview from '@/components/public/social-preview';
 import { swatchStyle } from '@/lib/browse-url';
 import { useFlag } from '@/lib/feature-flags';
 import { cn } from '@/lib/utils';
@@ -152,7 +154,10 @@ export default function PageView({ page, seo, style_guide_href }: Props) {
                             </p>
                         )}
                     </ErrorBoundary>
-                    <aside className="min-w-0">
+                    <aside className="grid min-w-0 content-start gap-6">
+                        {/* Above the sticky section list, so it scrolls away
+                            instead of sliding under the list. */}
+                        <SocialPreview social={page.social} />
                         {onDevice.length > 0 ? (
                             <SectionList
                                 sections={onDevice}

@@ -10,6 +10,7 @@
  * 1. role       - which half of the app this machine runs
  * 2. station    - station client settings (Mac mini) and API claim rules
  * 3. publishing - disks, image sizes and the image script
+ * 3b. autofill  - AI driver for industry, style and page type suggestions
  * 4. public     - public page settings (page size, noindex threshold)
  * ---------------------------------------------------------
  *
@@ -56,6 +57,8 @@ return [
         'public_disk' => env('PUBLIC_IMAGES_DISK', 'public'),
         'script' => resource_path('node/publish-images.mjs'),
         'icon_script' => resource_path('node/fetch-icon.mjs'),
+        'meta_script' => resource_path('node/fetch-meta.mjs'),
+        'og_image_script' => resource_path('node/fetch-og-image.mjs'),
         'node_binary' => env('NODE_BINARY', 'node'),
         'timeout' => 600,
         'footer' => 'Found on UI Garage',
@@ -68,6 +71,24 @@ return [
         // AVIF 16,383 px limit. The card is the top of the page at 4:3.
         'tile_height' => 3000,
         'card_width' => 640,
+    ],
+
+    // ──────────────────────────────────────────────
+    // 3b. Auto-fill
+    // ──────────────────────────────────────────────
+    // Suggests a website's industries and styles, and page types the rules
+    // could not guess (spec 006). Runs the AI through a command line tool
+    // signed in to a subscription, so it costs no API money: "claude-cli"
+    // (Claude Code) or "codex-cli" (OpenAI Codex). "none" keeps only the
+    // free rules: description from meta tags, page types from addresses.
+    'autofill' => [
+        'driver' => env('UIGARAGE_AUTOFILL_DRIVER', 'none'),
+        'claude_binary' => env('CLAUDE_BINARY', 'claude'),
+        'claude_model' => env('UIGARAGE_AUTOFILL_CLAUDE_MODEL', 'sonnet'),
+        'codex_binary' => env('CODEX_BINARY', 'codex'),
+        // Under the job's 85 s and the queue's 90 s retry_after, so a slow
+        // answer is cut off rather than started twice.
+        'timeout' => (int) env('UIGARAGE_AUTOFILL_TIMEOUT', 75),
     ],
 
     // ──────────────────────────────────────────────

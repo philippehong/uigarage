@@ -17,6 +17,7 @@
  * 3. section()   - one visible section
  * 4. facets()    - titled category groups: page type, industry, style, colors
  * 5. siblings()  - previous and next page of the same website
+ * 6. social()    - the Social preview card: OG image copy, title, text (spec 006 US6)
  * ---------------------------------------------------------
  *
  * @see App\Http\Presenters\SectionCopyPayload - the copied JSON
@@ -68,6 +69,7 @@ class PageDetailPresenter
             'website' => PageCardPresenter::website($website),
             'facets' => self::facets($page, $sections),
             'siblings' => self::siblings($page),
+            'social' => self::social($page),
             'devices' => self::devices($page),
             'sections' => $sections->map(fn (Section $section) => self::section($section))->values()->all(),
         ];
@@ -215,6 +217,33 @@ class PageDetailPresenter
         return [
             'previous' => $link($visible()->where('pages.id', '<', $page->id)->orderByDesc('pages.id')->first()),
             'next' => $link($visible()->where('pages.id', '>', $page->id)->orderBy('pages.id')->first()),
+        ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. social()
+    // ──────────────────────────────────────────────
+    // Free for everyone (spec 006 US6). Only our stored copy of the image
+    // goes out, never the site's own address. null when the page has no
+    // OG image and no OG or meta text, so the card is not shown.
+    /** @return array{image: array{src: string, width: int, height: int}|null, title: string|null, description: string|null, domain: string}|null */
+    private static function social(Page $page): ?array
+    {
+        $image = $page->og_image !== null
+            ? ['src' => PublicImage::url($page->og_image['path']), 'width' => (int) $page->og_image['width'], 'height' => (int) $page->og_image['height']]
+            : null;
+        $title = $page->og_title ?? $page->original_title;
+        $description = $page->og_description ?? $page->meta_description;
+
+        if ($image === null && $page->og_title === null && $description === null) {
+            return null;
+        }
+
+        return [
+            'image' => $image,
+            'title' => $title,
+            'description' => $description,
+            'domain' => $page->website->domain,
         ];
     }
 }

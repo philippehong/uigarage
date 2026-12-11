@@ -199,7 +199,7 @@ export function pickPagesToCapture(
 // page_types table (TaxonomySeeder), or the server refuses the result,
 // so anything unclear returns null instead of a wrong slug.
 const PAGE_TYPE_RULES = [
-    [/^\/$/, 'home'],
+    [/^\/(home|homepage|index(\.html?)?)?$/, 'home'],
     [/^\/pricing$/, 'pricing'],
     [/^\/(about|about-us|company)$/, 'about'],
     [/^\/(customers|case-studies|stories)$/, 'customers'],

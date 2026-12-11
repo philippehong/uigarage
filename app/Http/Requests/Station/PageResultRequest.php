@@ -13,6 +13,7 @@
  * 2. after()        - checks that need the database: list values, masters, boxes
  * 3. checkBoxes()   - one section's boxes against the page's captures
  * 4. result()       - the validated body in the typed shape the writer reads
+ * 5. meta()         - head tags, trimmed to the column sizes (spec 006 US6)
  * ---------------------------------------------------------
  *
  * @see specs/001-first-real-slice/contracts/station-api.md "POST /pages/{page}/result"
@@ -57,6 +58,15 @@ class PageResultRequest extends FormRequest
 
             // Fonts that draw the page's text (spec 006). Optional, so an
             // older station keeps working.
+            // Head tags are the site's own text, so they are trimmed in
+            // meta() rather than refused: a long description must never
+            // cost us the whole page.
+            'meta' => ['sometimes', 'nullable', 'array'],
+            'meta.description' => ['nullable', 'string', 'max:20000'],
+            'meta.og_title' => ['nullable', 'string', 'max:20000'],
+            'meta.og_description' => ['nullable', 'string', 'max:20000'],
+            'meta.og_image' => ['nullable', 'string', 'max:20000'],
+            'meta.h1' => ['nullable', 'string', 'max:20000'],
             'fonts' => ['sometimes', 'array', 'max:20'],
             'fonts.*.family' => ['required', 'string', 'max:120'],
             'fonts.*.role' => ['required', 'string', 'in:heading,body,button,code,other'],
@@ -201,7 +211,7 @@ class PageResultRequest extends FormRequest
     // Builds the writer's input field by field from validated data, so the
     // writer works with a known shape and never sees unvalidated keys.
     /**
-     * @return array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}, fonts: list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool}>|null}
+     * @return array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}, fonts: list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool}>|null, meta: array{description: string|null, og_title: string|null, og_description: string|null, og_image: string|null, h1: string|null}|null}
      */
     public function result(): array
     {
@@ -232,6 +242,7 @@ class PageResultRequest extends FormRequest
         return [
             'sections' => $sections,
             'fonts' => $fonts,
+            'meta' => $this->meta(),
             'title' => $this->filled('title') ? (string) $this->validated('title') : null,
             'page_type' => $this->filled('page_type') ? (string) $this->validated('page_type') : null,
             'is_truncated' => $this->boolean('is_truncated'),
@@ -240,6 +251,39 @@ class PageResultRequest extends FormRequest
                 'model' => $this->filled('tagger.model') ? (string) $this->validated('tagger.model') : null,
                 'prompt_version' => $this->filled('tagger.prompt_version') ? (string) $this->validated('tagger.prompt_version') : null,
             ],
+        ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. meta()
+    // ──────────────────────────────────────────────
+    // null when the station sent no meta (older builds), so the writer keeps
+    // what the page had. Text is cut to the 500-character columns; an image
+    // address is kept only when it is a web address that fits its column.
+    /** @return array{description: string|null, og_title: string|null, og_description: string|null, og_image: string|null, h1: string|null}|null */
+    private function meta(): ?array
+    {
+        if (! is_array($this->input('meta'))) {
+            return null;
+        }
+
+        $text = function (string $key): ?string {
+            $value = trim((string) $this->validated("meta.{$key}", ''));
+
+            return $value === '' ? null : mb_substr($value, 0, 500);
+        };
+
+        $image = trim((string) $this->validated('meta.og_image', ''));
+        $imageIsUsable = $image !== ''
+            && strlen($image) <= 2048
+            && preg_match('#^https?://#i', $image) === 1;
+
+        return [
+            'description' => $text('description'),
+            'og_title' => $text('og_title'),
+            'og_description' => $text('og_description'),
+            'og_image' => $imageIsUsable ? $image : null,
+            'h1' => $text('h1'),
         ];
     }
 }
