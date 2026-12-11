@@ -35,14 +35,20 @@ class PagesTable
     {
         return $table
             ->defaultSort('submitted_at', 'asc')
+            // Refreshes every 10 s while a page is publishing, so its badge
+            // turns "Published" on its own. No polling otherwise.
+            ->poll(fn () => Page::query()->where('status', PageStatus::Approved)->whereNull('failure_message')->exists() ? '10s' : null)
             ->columns([
                 TextColumn::make('website.name')->label('Website')->searchable(),
                 TextColumn::make('path')->searchable(),
                 TextColumn::make('pageType.name')->label('Type'),
+                // "Publishing..." between approve and live, "Publish failed"
+                // with the reason on hover (Page::statusLabel()).
                 TextColumn::make('status')
                     ->badge()
-                    ->formatStateUsing(fn (PageStatus $state) => $state->label())
-                    ->color(fn (PageStatus $state) => $state->color()),
+                    ->formatStateUsing(fn (Page $record) => $record->statusLabel())
+                    ->color(fn (Page $record) => $record->statusColor())
+                    ->tooltip(fn (Page $record) => $record->status === PageStatus::Approved ? ($record->failure_message ?? 'Making the public images. Usually 2 to 5 minutes.') : null),
                 TextColumn::make('sections_count')->counts('sections')->label('Sections'),
                 TextColumn::make('low_confidence_count')
                     ->label('Unsure')

@@ -9,7 +9,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Settings                  - resource and title
+ * 1. Settings                  - resource, title, "Publishing..." subheading
  * 2. mutateFormDataBeforeFill() - form state from the service
  * 3. handleRecordUpdate()       - save edits through the service
  * 4. getHeaderActions()         - View public page, Unpublish, Approve whole website, Delete page
@@ -71,6 +71,18 @@ class ReviewPage extends EditRecord
         $verb = $this->record->status === PageStatus::InReview ? 'Review' : 'Edit';
 
         return "{$verb} {$this->record->website->name} {$page}";
+    }
+
+    // Between approve and live, so an approved page never looks stuck.
+    public function getSubheading(): string|Htmlable|null
+    {
+        if ($this->record->status !== PageStatus::Approved) {
+            return null;
+        }
+
+        return $this->record->isPublishing()
+            ? 'Publishing... making the public images, usually 2 to 5 minutes.'
+            : "Publish failed: {$this->record->failure_message}";
     }
 
     // ──────────────────────────────────────────────

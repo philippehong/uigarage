@@ -10,7 +10,8 @@
  * ---------------------------------------------------------
  * 1. Attributes - fillable, casts
  * 2. Relations  - website, page type, captures, sections, reviewer, cutEdits, fonts
- * 3. Helpers    - capture(), isFirstPageOfWebsite(), visibleSections(), imagesFor()
+ * 3. Helpers    - capture(), isFirstPageOfWebsite(), visibleSections(), imagesFor(),
+ *                statusLabel(), statusColor(), isPublishing()
  * 4. Scopes     - published(), inReview(), publiclyVisible()
  * ---------------------------------------------------------
  *
@@ -185,6 +186,33 @@ class Page extends Model
     public function imagesFor(Device $device): ?array
     {
         return $this->images[$device->value] ?? null;
+    }
+
+    // "Approved" only lasts while PublishPageJob cuts the public images,
+    // 2 to 5 minutes for a tall page. Shown as "Publishing..." so the page
+    // does not look stuck. A failed publish keeps the page approved with a
+    // failure message, shown as "Publish failed".
+    public function isPublishing(): bool
+    {
+        return $this->status === PageStatus::Approved && $this->failure_message === null;
+    }
+
+    public function statusLabel(): string
+    {
+        return match (true) {
+            $this->isPublishing() => 'Publishing...',
+            $this->status === PageStatus::Approved => 'Publish failed',
+            default => $this->status->label(),
+        };
+    }
+
+    public function statusColor(): string
+    {
+        return match (true) {
+            $this->isPublishing() => 'info',
+            $this->status === PageStatus::Approved => 'danger',
+            default => $this->status->color(),
+        };
     }
 
     // ──────────────────────────────────────────────
