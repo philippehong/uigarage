@@ -10,7 +10,6 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. __invoke() - newest site cards, totals, seo
- * 2. covers()   - the first public page of each site, home first
  * ---------------------------------------------------------
  *
  * @see resources/js/pages/home.tsx - the page
@@ -20,10 +19,7 @@ namespace App\Http\Controllers\PublicSite;
 
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\WebsiteCardPresenter;
-use App\Models\Page;
 use App\Models\Website;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -48,7 +44,7 @@ class HomeController extends Controller
             ->latest('id')
             ->limit(12)
             ->get();
-        $covers = $this->covers($websites);
+        $covers = WebsiteCardPresenter::covers($websites);
 
         return Inertia::render('home', [
             'sites' => $websites->map(fn (Website $website) => WebsiteCardPresenter::present($website, $covers->get($website->id)))->values()->all(),
@@ -62,27 +58,5 @@ class HomeController extends Controller
                 'breadcrumbs' => [],
             ],
         ]);
-    }
-
-    // ──────────────────────────────────────────────
-    // 2. covers()
-    // ──────────────────────────────────────────────
-    // One query for all twelve sites, then the first page of each in the
-    // same order as the website page (page type order, then path).
-    /**
-     * @param  EloquentCollection<int, Website>  $websites
-     * @return Collection<int, Page>
-     */
-    private function covers(EloquentCollection $websites): Collection
-    {
-        return Page::query()
-            ->publiclyVisible()
-            ->whereIn('pages.website_id', $websites->modelKeys())
-            ->with('pageType')
-            ->get()
-            ->groupBy('website_id')
-            ->map(fn (Collection $pages) => $pages
-                ->sortBy(fn (Page $page) => [$page->pageType->position ?? PHP_INT_MAX, $page->path])
-                ->first());
     }
 }

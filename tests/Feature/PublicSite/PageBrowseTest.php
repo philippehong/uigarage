@@ -12,6 +12,7 @@
  * 2. Filters  - industry (parent matches child), style (website or
  *               section), color, unknown values ignored, counts
  * 3. SEO      - noindex rules, canonical
+ * 4. Multi-select - OR inside a category, AND across, type in the query
  * ---------------------------------------------------------
  */
 
@@ -62,7 +63,7 @@ class PageBrowseTest extends TestCase
                 ->where('pages.items.1.id', $older->id)
                 ->where('pages.items.0.image.width', 640)
                 ->where('pages.items.0.image.height', 480)
-                ->where('filters.active.type', null));
+                ->where('filters.active.type', []));
     }
 
     public function test_the_page_type_route_lists_only_that_type(): void
@@ -78,7 +79,7 @@ class PageBrowseTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('pages.total', 1)
                 ->where('pages.items.0.id', $match->id)
-                ->where('filters.active.type.slug', 'pricing')
+                ->where('filters.active.type.0.slug', 'pricing')
                 ->where('seo.title', 'Pricing pages from real websites'));
     }
 
@@ -124,7 +125,7 @@ class PageBrowseTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('pages.total', 2)
-                ->where('filters.active.style.slug', 'minimal'));
+                ->where('filters.active.style.0.slug', 'minimal'));
     }
 
     public function test_color_matches_visible_sections(): void
@@ -151,7 +152,7 @@ class PageBrowseTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('pages.total', 1)
-                ->where('filters.active.industry', null)
+                ->where('filters.active.industry', [])
                 ->where('seo.noindex', true));
     }
 
@@ -190,5 +191,67 @@ class PageBrowseTest extends TestCase
 
         $this->publishedPage();
         $this->get('/pages')->assertInertia(fn (Assert $page) => $page->where('seo.noindex', false));
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. Multi-select
+    // ──────────────────────────────────────────────
+    // Spec 004: several values per category. Blue or Green, never both
+    // required; and still AND with the other categories.
+    public function test_several_values_in_one_category_widen_the_list(): void
+    {
+        // Arrange
+        $blue = ColorBucket::factory()->create(['kind' => ColorBucketKind::Hue, 'slug' => 'blue', 'name' => 'Blue']);
+        $green = ColorBucket::factory()->create(['kind' => ColorBucketKind::Hue, 'slug' => 'green', 'name' => 'Green']);
+        $bluePage = $this->publishedPage();
+        $this->publishedSection($bluePage)->colorBuckets()->attach($blue, ['role' => 'dominant']);
+        $greenPage = $this->publishedPage();
+        $this->publishedSection($greenPage)->colorBuckets()->attach($green, ['role' => 'dominant']);
+        $this->publishedPage();
+
+        // Act + Assert - comma list and array form both work
+        foreach (['/pages?color=blue,green', '/pages?color[]=blue&color[]=green'] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('pages.total', 2)
+                    ->has('filters.active.color', 2)
+                    ->where('seo.noindex', true));
+        }
+    }
+
+    public function test_categories_still_narrow_each_other(): void
+    {
+        // Arrange - only one page is both minimal and blue
+        $blue = ColorBucket::factory()->create(['kind' => ColorBucketKind::Hue, 'slug' => 'blue']);
+        $minimal = Style::factory()->create(['slug' => 'minimal']);
+        $both = $this->publishedPage();
+        $both->website->styles()->attach($minimal);
+        $this->publishedSection($both)->colorBuckets()->attach($blue, ['role' => 'dominant']);
+        $this->publishedPage()->website->styles()->attach($minimal);
+
+        // Act + Assert
+        $this->get('/pages?style=minimal&color=blue')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pages.total', 1)
+                ->where('pages.items.0.id', $both->id));
+    }
+
+    public function test_several_page_types_go_in_the_query(): void
+    {
+        // Arrange
+        $pricing = PageType::factory()->create(['slug' => 'pricing']);
+        $about = PageType::factory()->create(['slug' => 'about']);
+        $this->publishedPage(['page_type_id' => $pricing->id]);
+        $this->publishedPage(['page_type_id' => $about->id]);
+        $this->publishedPage();
+
+        // Act + Assert - the path type and a query type add up
+        $this->get('/pages?type=pricing,about')
+            ->assertInertia(fn (Assert $page) => $page->where('pages.total', 2));
+        $this->get('/pages/pricing?type=about')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pages.total', 2)
+                ->has('filters.active.type', 2));
     }
 }
