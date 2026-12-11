@@ -19,6 +19,9 @@
     $capture = $device ? $page?->capture($device) : null;
 @endphp
 
+{{-- Anchor for the master preview: clicking a box there scrolls here. --}}
+<span id="review-section-{{ $section?->id }}" style="display: block; scroll-margin-top: 6rem"></span>
+
 @if ($box === null || $capture === null)
     <p style="font-size: 0.875rem; opacity: 0.7">No preview for this section.</p>
 @else

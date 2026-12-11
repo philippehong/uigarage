@@ -5,7 +5,8 @@
  *
  * Everything an editor does on the review screen: save edits (keeping the
  * AI's original values for accuracy stats), reject single sections with
- * a reason, approve and reject pages, and approve a whole website.
+ * a reason, approve and reject pages, approve a whole website, and
+ * unpublish a page.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -15,6 +16,7 @@
  * 4. approve()        - in_review -> approved, then publishing starts
  * 5. reject()         - in_review -> rejected, with a reason
  * 6. approveWebsite() - approve every ready page of a website at once
+ * 7. unpublish()      - published -> in_review, off the public site
  * ---------------------------------------------------------
  *
  * @see App\Filament\Resources\Pages\Pages\ReviewPage - the screen
@@ -237,6 +239,28 @@ class PageReviewService
         }
 
         return ['approved' => $approved, 'skipped' => $skipped];
+    }
+
+    // ──────────────────────────────────────────────
+    // 7. unpublish()
+    // ──────────────────────────────────────────────
+    // Takes a published page off the public site and puts it back in
+    // review, so the editor can fix it and approve it again. Images are
+    // kept: the next publish simply rebuilds them. The website stays
+    // published; with no visible page left, its public page is a 404.
+    public function unpublish(Page $page): void
+    {
+        if ($page->status !== PageStatus::Published) {
+            throw new InvalidPageTransitionException("Only published pages can be unpublished. This page is {$page->status->label()}.");
+        }
+
+        DB::transaction(function () use ($page) {
+            $page->sections()->update(['published_at' => null]);
+
+            $page->status = PageStatus::InReview;
+            $page->published_at = null;
+            $page->save();
+        });
     }
 
     private function ensureInReview(Page $page): void

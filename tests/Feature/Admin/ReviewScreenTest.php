@@ -21,13 +21,16 @@ use App\Enums\Device;
 use App\Enums\PageStatus;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Filament\Resources\Pages\Pages\ReviewPage;
+use App\Filament\Resources\Pages\Schemas\PageReviewForm;
 use App\Jobs\PublishPageJob;
 use App\Models\Capture;
 use App\Models\Industry;
 use App\Models\Page;
 use App\Models\PageType;
 use App\Models\Section;
+use App\Models\Style;
 use App\Models\User;
+use App\Models\Website;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -166,6 +169,64 @@ class ReviewScreenTest extends TestCase
             ->assertActionHidden('approve')
             ->assertActionHidden('reject')
             ->assertFormFieldIsDisabled('page_type_id');
+    }
+
+    public function test_section_boxes_link_to_their_settings(): void
+    {
+        // Arrange - a section with a desktop box on a page with a capture
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+        $section = $page->sections()->first();
+        $section->forceFill(['boxes' => ['desktop' => ['x' => 0, 'y' => 0, 'width' => 100, 'height' => 50]]])->save();
+
+        // Act + Assert - the box calls jumpTo(id) and the card has the anchor
+        $this->get("/admin/pages/{$page->id}/review")
+            ->assertOk()
+            ->assertSee("jumpTo({$section->id})", false)
+            ->assertSee("id=\"review-section-{$section->id}\"", false);
+    }
+
+    public function test_a_published_page_can_be_unpublished_back_to_review(): void
+    {
+        // Arrange
+        $this->actingAs(User::factory()->editor()->create());
+        $page = Page::factory()->published()->create();
+        $section = Section::factory()->published()->for($page)->create();
+
+        // Act
+        Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
+            ->assertActionVisible('unpublish')
+            ->callAction('unpublish');
+
+        // Assert - off the public site, editable again
+        $page->refresh();
+        $this->assertSame(PageStatus::InReview, $page->status);
+        $this->assertNull($page->published_at);
+        $this->assertNull($section->refresh()->published_at);
+        $this->assertFalse(Page::query()->publiclyVisible()->whereKey($page->id)->exists());
+    }
+
+    public function test_view_public_page_shows_only_for_visible_pages(): void
+    {
+        // Arrange
+        $this->actingAs(User::factory()->editor()->create());
+        $published = Page::factory()->published()->for(Website::factory()->published())->create();
+
+        // Act + Assert
+        Livewire::test(ReviewPage::class, ['record' => $published->getRouteKey()])
+            ->assertActionVisible('viewPublic')
+            ->assertActionHasUrl('viewPublic', route('sites.page', ['website' => $published->website->slug, 'page' => $published->slug]));
+        Livewire::test(ReviewPage::class, ['record' => $this->pageInReview()->getRouteKey()])
+            ->assertActionHidden('viewPublic')
+            ->assertActionHidden('unpublish');
+    }
+
+    public function test_empty_section_styles_show_the_website_styles(): void
+    {
+        $styles = Style::factory()->count(2)->sequence(['name' => 'Modern'], ['name' => 'Tech'])->create();
+
+        $this->assertSame('Website styles: Modern, Tech', PageReviewForm::inheritedStyles($styles->pluck('id')->all()));
+        $this->assertSame('No website styles yet', PageReviewForm::inheritedStyles(null));
     }
 
     // ──────────────────────────────────────────────
