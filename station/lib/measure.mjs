@@ -264,6 +264,21 @@ export function findBlocks() {
             isBeforeFooter: index === raw.length - 2,
             text: text.slice(0, 1500),
             textLength: text.length,
+            // For text search (spec 006 R9): the full visible text, plus
+            // what images and icon-only buttons say to screen readers.
+            // station/lib/text.mjs tidies and caps it.
+            searchParts: [
+                text.slice(0, 6000),
+                ...images
+                    .map((image) => image.getAttribute('alt') ?? '')
+                    .filter(Boolean)
+                    .slice(0, 40),
+                ...buttons
+                    .filter((button) => textOf(button) === '')
+                    .map((button) => button.getAttribute('aria-label') ?? '')
+                    .filter(Boolean)
+                    .slice(0, 20),
+            ],
             headings: [...element.querySelectorAll('h1, h2, h3')]
                 .map(textOf)
                 .filter(Boolean)

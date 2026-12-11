@@ -13,15 +13,18 @@
  * 2. Relations  - page, type, styles, keywords, colour buckets
  * 3. Helpers    - box(), devices(), imagePath()
  * 4. Scopes     - publiclyVisible()
+ * 5. booted()   - keeps search_text in step with the words
  * ---------------------------------------------------------
  *
  * @see App\Services\Station\StationResultWriter - creates sections
  * @see App\Http\Presenters\SectionPresenter     - the only public view of it
+ * @see App\Support\SectionText                  - builds search_text
  */
 
 namespace App\Models;
 
 use App\Enums\Device;
+use App\Support\SectionText;
 use Carbon\CarbonImmutable;
 use Database\Factories\SectionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -43,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property array<string, array{x: int, y: int, width: int, height: int}> $boxes
  * @property list<array{hex: string, share: float}>|null $palette
  * @property array<string, mixed>|null $structured_data
+ * @property string|null $search_text every word it shows, for text search
  * @property string|null $landmark
  * @property list<string>|null $uncertain_fields
  * @property list<string>|null $low_confidence_fields
@@ -155,5 +159,20 @@ class Section extends Model
         // Qualified, because hub queries join pages and websites, which have
         // their own published_at column.
         $query->whereNotNull($query->qualifyColumn('published_at'))->where($query->qualifyColumn('is_hidden'), false);
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. booted()
+    // ──────────────────────────────────────────────
+    // Every place that writes a section (station result, review edits,
+    // the cut editor) saves through the model, so building search_text
+    // here keeps it right without each of them knowing about search.
+    protected static function booted(): void
+    {
+        static::saving(function (Section $section) {
+            if ($section->search_text === null || $section->isDirty(['title', 'description', 'structured_data'])) {
+                $section->search_text = SectionText::build($section);
+            }
+        });
     }
 }

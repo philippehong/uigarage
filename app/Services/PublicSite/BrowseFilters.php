@@ -245,10 +245,9 @@ class BrowseFilters
     }
 
     // The search on /sites looks at the website only. On /pages it also
-    // reads the words in the screenshots: the page title and each visible
-    // section's title, description and captured copy (structured_data).
-    // This is a plain LIKE for v1, enough for a library of a few thousand
-    // pages. TODO: move to a real text index when the library grows.
+    // reads the words in the screenshots (spec 006, US3): every word in
+    // one visible section, or in the page's own title and meta. The
+    // website match stays a plain phrase, as names are short.
     /**
      * @param  Builder<Page>  $query
      * @return Builder<Page>
@@ -268,14 +267,13 @@ class BrowseFilters
             return $query->whereHas('website', $onWebsite);
         }
 
+        $words = SectionTextSearch::words($search);
+
         return $query->where(fn (Builder $either) => $either
             ->whereHas('website', $onWebsite)
-            ->orWhere('pages.title', 'like', $like)
-            ->orWhereHas('sections', fn (Builder $section) => $section->publiclyVisible()
-                ->where(fn (Builder $words) => $words
-                    ->where('sections.title', 'like', $like)
-                    ->orWhere('sections.description', 'like', $like)
-                    ->orWhere('sections.structured_data', 'like', $like))));
+            ->when($words !== [], fn (Builder $text) => $text
+                ->orWhere(fn (Builder $page) => SectionTextSearch::wherePageText($page, $words))
+                ->orWhereHas('sections', fn (Builder $section) => SectionTextSearch::whereSections($section->publiclyVisible(), $words))));
     }
 
     // ──────────────────────────────────────────────

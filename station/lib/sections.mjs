@@ -36,6 +36,7 @@
 
 import { hueBucket, parseCssColor, toneOf } from './colors.mjs';
 import { structuredData } from './layout.mjs';
+import { joinText, sectionText } from './text.mjs';
 
 export const MAX_SECTIONS = 60;
 
@@ -242,6 +243,10 @@ function joinBlocks(upper, lower, keep = 'lower') {
         inputs: upper.inputs + lower.inputs,
         text: `${upper.text} ${lower.text}`,
         textLength: upper.textLength + lower.textLength + 1,
+        searchParts: [
+            ...(upper.searchParts ?? [upper.text]),
+            ...(lower.searchParts ?? [lower.text]),
+        ],
         // Every element the joined block came from, in page order, so
         // the structure reader can walk all of them as one section.
         paths: [
@@ -503,6 +508,9 @@ export function buildSections(blocks, sizes, lessons = {}, structures = {}) {
         hasContent = hasContent || type !== 'navbar';
         const { colors, palette } = colorsFor(block);
         const extra = structuredData(structures[blockKey(block)]);
+        // The words on screen, for text search. Blocks from an older
+        // measure step have only the short `text`.
+        const words = sectionText(block.searchParts ?? [block.text]);
         // No title from the page's own heading: "GitHub Platform" only
         // fits one site. A section is named by its generic type (Hero,
         // Logo cloud), which is also the filter. The headings stay in
@@ -543,6 +551,7 @@ export function buildSections(blocks, sizes, lessons = {}, structures = {}) {
                     buttons: block.buttons,
                     inputs: block.inputs,
                 },
+                ...(words !== '' ? { text: words } : {}),
                 ...(extra
                     ? {
                           layout: extra.layout,
@@ -619,6 +628,15 @@ export function mergeSameType(sections) {
                     buttons: count('buttons'),
                     inputs: count('inputs'),
                 },
+                ...(previous.structured_data.text ||
+                section.structured_data.text
+                    ? {
+                          text: joinText(
+                              previous.structured_data.text,
+                              section.structured_data.text,
+                          ),
+                      }
+                    : {}),
             },
             // Unsure if either half was unsure.
             uncertain_fields: [

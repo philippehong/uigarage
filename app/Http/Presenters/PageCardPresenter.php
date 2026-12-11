@@ -9,7 +9,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. present()  - one card
+ * 1. present()  - one card, with the text match when searching
  * 2. url()      - the page's public URL
  * 3. card()     - the card image with its size, for no layout shift
  * 4. label()    - "Acme pricing page" for alt text and descriptions
@@ -36,14 +36,20 @@ class PageCardPresenter
     // Expects page.website.industry and page.pageType loaded. `$device`
     // is the device picked in the search dialog: its card is shown when
     // the page has one.
-    /** @return array<string, mixed> */
-    public static function present(Page $page, ?Device $device = null): array
+    // `$match` comes from a word search (SectionTextSearch::firstMatches):
+    // the card then opens on that section and quotes its words.
+    /**
+     * @param  array{section: string, snippet: string}|null  $match
+     * @return array<string, mixed>
+     */
+    public static function present(Page $page, ?Device $device = null, ?array $match = null): array
     {
         $website = $page->website;
 
         return [
             'id' => $page->id,
-            'url' => self::url($page),
+            'url' => self::url($page).($match ? "#{$match['section']}" : ''),
+            'match' => $match,
             // The path on the live site ("/pricing"), shown on the website
             // page where every card has the same site name.
             'path' => $page->path ?: '/',

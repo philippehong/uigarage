@@ -53,7 +53,12 @@ export type PageCard = {
     industry: string | null;
     image: PublicImage | null;
     alt: string;
+    // Set when the list was searched by words (?q=): the first section
+    // that says them, which `url` opens on, and a quote of its words.
+    match?: PageMatch | null;
 };
+
+export type PageMatch = { section: string; snippet: string };
 
 // One website card on the home page (SiteCardPresenter).
 export type SiteCard = WebsiteRef & {

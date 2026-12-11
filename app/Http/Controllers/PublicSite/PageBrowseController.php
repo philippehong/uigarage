@@ -26,6 +26,7 @@ use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
 use App\Models\PageType;
 use App\Services\PublicSite\BrowseFilters;
+use App\Services\PublicSite\SectionTextSearch;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
@@ -53,9 +54,14 @@ class PageBrowseController extends Controller
             ->paginate((int) config('uigarage.public.per_page'))
             ->withQueryString();
 
+        // With ?q=, each card opens on the first section that says it.
+        $matches = $filters->search !== null
+            ? SectionTextSearch::firstMatches($paginator->getCollection()->modelKeys(), $filters->search)
+            : [];
+
         return Inertia::render('pages/index', [
             'pages' => [
-                'items' => $paginator->getCollection()->map(fn (Page $page) => PageCardPresenter::present($page, $device))->values()->all(),
+                'items' => $paginator->getCollection()->map(fn (Page $page) => PageCardPresenter::present($page, $device, $matches[$page->id] ?? null))->values()->all(),
                 'total' => $paginator->total(),
                 'currentPage' => $paginator->currentPage(),
                 'lastPage' => $paginator->lastPage(),

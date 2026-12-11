@@ -78,7 +78,7 @@ const typed = {
     ],
 };
 
-const preview = { total: 42, items: [] };
+let preview: { total: number; items: unknown[] } = { total: 42, items: [] };
 let failSuggest = false;
 const fetchMock = vi.fn(async (url: string) => {
     if (url.startsWith('/search/preview')) {
@@ -101,6 +101,7 @@ beforeEach(() => {
     fetchMock.mockClear();
     visit.mockReset();
     failSuggest = false;
+    preview = { total: 42, items: [] };
 });
 
 afterEach(() => vi.useRealTimers());
@@ -192,6 +193,39 @@ describe('typing', () => {
             document.querySelector('[data-token="type"]')?.textContent,
         ).toContain('Pricing');
         expect(input.value).toBe('');
+    });
+
+    it('quotes the words a page matched in the preview', async () => {
+        preview = {
+            total: 1,
+            items: [
+                {
+                    id: 7,
+                    url: '/sites/stripe/pricing#plans',
+                    path: '/pricing',
+                    title: 'Stripe pricing page',
+                    type: null,
+                    website: {
+                        name: 'Stripe',
+                        domain: 'stripe.com',
+                        url: '/sites/stripe',
+                        icon: null,
+                    },
+                    industry: null,
+                    image: null,
+                    alt: 'Stripe page',
+                    match: {
+                        section: 'plans',
+                        snippet: 'Usage based billing for teams',
+                    },
+                },
+            ],
+        };
+        const { input } = open();
+        fireEvent.change(input, { target: { value: 'billing' } });
+        await settle();
+
+        expect(screen.getByText('Usage based billing for teams')).toBeTruthy();
     });
 
     it('asks the server for one type when a rail entry is picked', async () => {
