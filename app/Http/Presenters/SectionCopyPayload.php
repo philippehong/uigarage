@@ -32,15 +32,19 @@ class SectionCopyPayload
     // ──────────────────────────────────────────────
     // 2. build()
     // ──────────────────────────────────────────────
-    // Expects section.page.website.industry, section.page.pageType,
+    // Expects section.page.website.industry and styles, section.page.pageType,
     // section.sectionType, styles and keywords loaded. Empty values are
     // null or [] so every field is always present for the reader's AI.
+    // Style belongs to the whole website (spec 004), so a section without
+    // its own styles carries the website's.
     /** @return array<string, mixed> */
     public static function build(Section $section, Device $device): array
     {
         $page = $section->page;
         $website = $page->website;
         $box = $section->box($device);
+        $websiteStyles = $website->styles->pluck('name')->values()->all();
+        $sectionStyles = $section->styles->pluck('name')->values()->all();
 
         return [
             'uigarage' => 'section',
@@ -49,6 +53,7 @@ class SectionCopyPayload
                 'name' => $website->name,
                 'domain' => $website->domain,
                 'industry' => $website->industry?->name,
+                'styles' => $websiteStyles,
             ],
             'page' => [
                 'title' => $page->title,
@@ -62,7 +67,7 @@ class SectionCopyPayload
                 'position' => $section->position,
                 'layout_notes' => $section->layout_notes,
                 'palette' => array_map(fn (array $color) => $color['hex'], $section->palette ?? []),
-                'styles' => $section->styles->pluck('name')->values()->all(),
+                'styles' => $sectionStyles !== [] ? $sectionStyles : $websiteStyles,
                 'keywords' => $section->keywords->pluck('name')->values()->all(),
                 'structured_data' => $section->structured_data,
             ],

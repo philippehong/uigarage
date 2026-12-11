@@ -17,7 +17,12 @@ import type { CopyPayload } from '@/types/public';
 const payload: CopyPayload = {
     uigarage: 'section',
     version: 1,
-    website: { name: 'Acme', domain: 'acme.test', industry: 'Fintech' },
+    website: {
+        name: 'Acme',
+        domain: 'acme.test',
+        industry: 'Fintech',
+        styles: ['Modern'],
+    },
     page: {
         title: 'Pricing',
         type: 'Pricing',

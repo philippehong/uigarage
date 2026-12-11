@@ -5,7 +5,8 @@
  *
  * Turns a publicly visible page into the page view payload (spec 002,
  * US2 and US3): the page tiles per device, every visible section with its
- * box, image, tags and the Copy to AI payload. Only public, watermarked
+ * box, image and the Copy to AI payload, the page's categories and its
+ * previous and next page. Only public
  * image URLs go out.
  *
  * Table of Contents:
@@ -13,8 +14,8 @@
  * 1. present()   - the whole page
  * 2. devices()   - devices that have tiles, desktop first
  * 3. section()   - one visible section
- * 4. tags()      - industry and style links into the browse list
- * 5. hues()      - color families used on the page
+ * 4. facets()    - titled category groups: page type, industry, style, colors
+ * 5. siblings()  - previous and next page of the same website
  * ---------------------------------------------------------
  *
  * @see App\Http\Presenters\SectionCopyPayload - the copied JSON
@@ -64,8 +65,8 @@ class PageDetailPresenter
                 'domain' => $website->domain,
                 'url' => route('sites.show', ['website' => $website->slug]),
             ],
-            'tags' => self::tags($page),
-            'hues' => self::hues($sections),
+            'facets' => self::facets($page, $sections),
+            'siblings' => self::siblings($page),
             'devices' => self::devices($page),
             'sections' => $sections->map(fn (Section $section) => self::section($section))->values()->all(),
         ];
@@ -137,48 +138,72 @@ class PageDetailPresenter
     }
 
     // ──────────────────────────────────────────────
-    // 4. tags()
+    // 4. facets()
     // ──────────────────────────────────────────────
-    // Each tag opens the browse list with that filter, so a person can
-    // jump to "more fintech pages".
-    /** @return list<array{label: string, href: string}> */
-    private static function tags(Page $page): array
+    // The page's categories, each under its own title ("Page type",
+    // "Industry", "Style", "Colors"), so a reader knows what each pill
+    // means (spec 004). Every value links to the browse list with that
+    // filter. Empty groups are left out. Style comes from the website: it
+    // applies to all its pages.
+    /**
+     * @param  Collection<int, Section>  $sections
+     * @return list<array{label: string, items: list<array{label: string, href: string, swatch: string|null}>}>
+     */
+    private static function facets(Page $page, Collection $sections): array
     {
         $website = $page->website;
-        $tags = [];
+        $item = fn (string $label, string $href, ?string $swatch = null) => ['label' => $label, 'href' => $href, 'swatch' => $swatch];
 
-        if ($page->pageType) {
-            $tags[] = ['label' => $page->pageType->name, 'href' => route('pages.type', ['pageType' => $page->pageType->slug])];
-        }
-        if ($website->industry) {
-            $tags[] = ['label' => $website->industry->name, 'href' => route('pages.index', ['industry' => $website->industry->slug])];
-        }
-        foreach ($website->styles as $style) {
-            $tags[] = ['label' => $style->name, 'href' => route('pages.index', ['style' => $style->slug])];
-        }
+        $groups = [
+            ['label' => 'Page type', 'items' => $page->pageType
+                ? [$item($page->pageType->name, route('pages.type', ['pageType' => $page->pageType->slug]))]
+                : []],
+            ['label' => 'Industry', 'items' => $website->industry
+                ? [$item($website->industry->name, route('pages.index', ['industry' => $website->industry->slug]))]
+                : []],
+            ['label' => 'Style', 'items' => array_values($website->styles
+                ->map(fn (Style $style) => $item($style->name, route('pages.index', ['style' => $style->slug])))
+                ->all())],
+            ['label' => 'Colors', 'items' => array_values($sections
+                ->flatMap(fn (Section $section) => $section->colorBuckets)
+                ->filter(fn (ColorBucket $bucket) => $bucket->kind === ColorBucketKind::Hue)
+                ->unique('id')
+                ->sortBy('position')
+                ->map(fn (ColorBucket $bucket) => $item($bucket->name, route('pages.index', ['color' => $bucket->slug]), $bucket->swatch))
+                ->all())],
+        ];
 
-        return $tags;
+        return array_values(array_filter($groups, fn (array $group) => $group['items'] !== []));
     }
 
     // ──────────────────────────────────────────────
-    // 5. hues()
+    // 5. siblings()
     // ──────────────────────────────────────────────
-    /**
-     * @param  Collection<int, Section>  $sections
-     * @return list<array{name: string, slug: string, swatch: string|null, href: string}>
-     */
-    private static function hues(Collection $sections): array
+    // The previous and next public page of the same website, in capture
+    // order (home first), each named by its title, so a reader can walk through a whole site
+    // without going back to the list. Two small queries on indexed columns.
+    /** @return array{previous: array{label: string, url: string}|null, next: array{label: string, url: string}|null} */
+    private static function siblings(Page $page): array
     {
-        return array_values($sections
-            ->flatMap(fn (Section $section) => $section->colorBuckets)
-            ->filter(fn (ColorBucket $bucket) => $bucket->kind === ColorBucketKind::Hue)
-            ->unique('id')
-            ->sortBy('position')
-            ->map(fn (ColorBucket $bucket) => [
-                'name' => $bucket->name,
-                'slug' => $bucket->slug,
-                'swatch' => $bucket->swatch,
-                'href' => route('pages.index', ['color' => $bucket->slug]),
-            ])->all());
+        $link = function (?Page $sibling) use ($page): ?array {
+            if ($sibling === null) {
+                return null;
+            }
+            $sibling->setRelation('website', $page->website);
+
+            return [
+                // The page title names the page best ("GitHub Features"); two
+                // pages can share a page type. The UI truncates long titles.
+                'label' => $sibling->title ?: ($sibling->pageType->name ?? $sibling->path),
+                'url' => PageCardPresenter::url($sibling),
+            ];
+        };
+
+        $visible = fn () => Page::query()->publiclyVisible()->where('pages.website_id', $page->website_id)->with('pageType');
+
+        return [
+            'previous' => $link($visible()->where('pages.id', '<', $page->id)->orderByDesc('pages.id')->first()),
+            'next' => $link($visible()->where('pages.id', '>', $page->id)->orderBy('pages.id')->first()),
+        ];
     }
 }

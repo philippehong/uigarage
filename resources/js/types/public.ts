@@ -112,6 +112,15 @@ export type PageSection = {
     copy: Partial<Record<DeviceKey, CopyPayload>>;
 };
 
+// A titled group of categories ("Style": Modern, Tech). Colors carry a
+// swatch token, the other groups null.
+export type PageFacet = {
+    label: string;
+    items: { label: string; href: string; swatch: string | null }[];
+};
+
+export type PageSibling = { label: string; url: string };
+
 export type PageDetail = {
     id: number;
     url: string;
@@ -121,8 +130,8 @@ export type PageDetail = {
     liveUrl: string;
     type: { name: string; slug: string } | null;
     website: { name: string; domain: string; url: string };
-    tags: { label: string; href: string }[];
-    hues: { name: string; slug: string; swatch: string | null; href: string }[];
+    facets: PageFacet[];
+    siblings: { previous: PageSibling | null; next: PageSibling | null };
     devices: PageDevice[];
     sections: PageSection[];
 };
@@ -133,7 +142,12 @@ export type PageDetail = {
 export type CopyPayload = {
     uigarage: 'section';
     version: number;
-    website: { name: string; domain: string; industry: string | null };
+    website: {
+        name: string;
+        domain: string;
+        industry: string | null;
+        styles: string[];
+    };
     page: { title: string | null; type: string | null; url: string };
     section: {
         type: string;

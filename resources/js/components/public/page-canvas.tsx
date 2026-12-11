@@ -1,7 +1,7 @@
 /**
  * PageCanvas
  *
- * The full captured page for one device: watermarked tiles stacked top
+ * The full captured page for one device: unmarked tiles stacked top
  * to bottom, with every visible section outlined and labeled at its
  * captured position (spec 002, US2). Positions are percentages of the
  * page size, so it works at any width with no measuring, and the
@@ -102,8 +102,9 @@ export default function PageCanvas({
 // 3. Outline
 // ──────────────────────────────────────────────
 // The id is the section slug, so /sites/acme/home#hero lands here. The
-// label sits inside the top-left corner, so stacked sections never
-// cover each other's labels. Copy to AI shows on hover or keyboard focus.
+// design shows clean: the border, label and Copy to AI fade in only on
+// hover or keyboard focus, or while the section is the #anchor target
+// (spec 004). Only opacity animates (DESIGN.md Motion), 150ms ease-out.
 function Outline({
     section,
     device,
@@ -118,6 +119,10 @@ function Outline({
     const image = section.images[device.device];
     const payload = section.copy[device.device];
     const name = section.title ?? section.type.name;
+    const reveal = cn(
+        'opacity-0 transition-opacity duration-150 ease-out group-focus-within:opacity-100 group-hover:opacity-100',
+        active && 'opacity-100',
+    );
 
     return (
         <div
@@ -125,15 +130,23 @@ function Outline({
             data-active={active || undefined}
             aria-label={`${section.type.name} section`}
             role="region"
-            className={cn(
-                'group absolute scroll-mt-24 border-2 transition-colors duration-150',
-                active
-                    ? 'border-brand bg-brand/10'
-                    : 'border-ink/30 focus-within:border-brand hover:border-brand',
-            )}
+            className="group absolute scroll-mt-24"
             style={outlineStyle(box, device)}
         >
-            <span className="absolute top-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-pill bg-inverse px-3 py-1 text-caption text-on-inverse">
+            <div
+                aria-hidden="true"
+                className={cn(
+                    'pointer-events-none absolute inset-0 border-2 border-brand',
+                    active && 'bg-brand/10',
+                    reveal,
+                )}
+            />
+            <span
+                className={cn(
+                    'absolute top-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-pill bg-inverse px-3 py-1 text-caption text-on-inverse',
+                    reveal,
+                )}
+            >
                 {section.position}. {section.type.name}
             </span>
             {image && payload ? (
@@ -141,7 +154,7 @@ function Outline({
                     imageUrl={image.src}
                     payload={payload}
                     label={name}
-                    className="absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[active]:opacity-100"
+                    className={cn('absolute top-2 right-2', reveal)}
                 />
             ) : null}
         </div>

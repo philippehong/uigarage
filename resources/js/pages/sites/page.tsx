@@ -11,8 +11,9 @@
  * 1. Types          - page props
  * 2. useAnchor()    - read the hash, scroll, highlight for 2 seconds
  * 3. PageView       - the page
- * 4. Header         - title, website link, tags, colors
- * 5. DeviceTabs     - only when the page has 2+ devices
+ * 4. Header         - title, website link, titled category groups
+ * 5. DeviceTabs     - icon + label, only when the page has 2+ devices
+ * 6. SiblingNav     - previous and next page of the same website
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*
@@ -20,6 +21,14 @@
  */
 
 import { Link } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    ArrowRight,
+    Monitor,
+    Smartphone,
+    Tablet,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ErrorBoundary from '@/components/error-boundary';
 import Crumbs from '@/components/public/crumbs';
@@ -28,7 +37,12 @@ import SectionList, { SectionSheet } from '@/components/public/section-list';
 import Seo from '@/components/public/seo';
 import { swatchStyle } from '@/lib/browse-url';
 import { cn } from '@/lib/utils';
-import type { DeviceKey, PageDetail, Seo as SeoData } from '@/types/public';
+import type {
+    DeviceKey,
+    PageDetail,
+    PageSibling,
+    Seo as SeoData,
+} from '@/types/public';
 
 // ──────────────────────────────────────────────
 // 1. Types
@@ -90,19 +104,22 @@ export default function PageView({ page, seo }: Props) {
             <Seo seo={seo} />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
                 <Header page={page} seo={seo} />
-                <div className="flex flex-wrap items-center gap-3">
-                    <DeviceTabs
-                        page={page}
-                        device={device}
-                        onChange={setDevice}
-                    />
-                    {onDevice.length > 0 ? (
-                        <SectionSheet
-                            sections={onDevice}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <DeviceTabs
+                            page={page}
                             device={device}
-                            activeSlug={activeSlug}
+                            onChange={setDevice}
                         />
-                    ) : null}
+                        {onDevice.length > 0 ? (
+                            <SectionSheet
+                                sections={onDevice}
+                                device={device}
+                                activeSlug={activeSlug}
+                            />
+                        ) : null}
+                    </div>
+                    <SiblingNav siblings={page.siblings} />
                 </div>
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
                     <ErrorBoundary message="This page did not load. Try again.">
@@ -120,7 +137,7 @@ export default function PageView({ page, seo }: Props) {
                             </p>
                         )}
                     </ErrorBoundary>
-                    <aside>
+                    <aside className="min-w-0">
                         {onDevice.length > 0 ? (
                             <SectionList
                                 sections={onDevice}
@@ -163,34 +180,39 @@ function Header({ page, seo }: Props) {
                     Visit live page
                 </a>
             </p>
-            {page.tags.length > 0 || page.hues.length > 0 ? (
-                <ul className="flex flex-wrap gap-2" aria-label="Tags">
-                    {page.tags.map((tag) => (
-                        <li key={tag.href}>
-                            <Link
-                                href={tag.href}
-                                className="inline-flex h-8 items-center rounded-pill border border-line bg-surface px-3 text-caption text-ink hover:bg-surface-muted"
-                            >
-                                {tag.label}
-                            </Link>
-                        </li>
+            {page.facets.length > 0 ? (
+                <dl className="flex flex-wrap gap-x-8 gap-y-3">
+                    {page.facets.map((facet) => (
+                        <div key={facet.label} className="grid gap-1.5">
+                            <dt className="text-caption text-ink-muted">
+                                {facet.label}
+                            </dt>
+                            <dd>
+                                <ul className="flex flex-wrap gap-2">
+                                    {facet.items.map((item) => (
+                                        <li key={item.href}>
+                                            <Link
+                                                href={item.href}
+                                                className="inline-flex h-8 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-ink transition-colors duration-150 hover:bg-surface-muted"
+                                            >
+                                                {item.swatch ? (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="size-3 rounded-pill border border-line"
+                                                        style={swatchStyle(
+                                                            item.swatch,
+                                                        )}
+                                                    />
+                                                ) : null}
+                                                {item.label}
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </dd>
+                        </div>
                     ))}
-                    {page.hues.map((hue) => (
-                        <li key={hue.slug}>
-                            <Link
-                                href={hue.href}
-                                className="inline-flex h-8 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-ink hover:bg-surface-muted"
-                            >
-                                <span
-                                    aria-hidden="true"
-                                    className="size-3 rounded-pill border border-line"
-                                    style={swatchStyle(hue.swatch)}
-                                />
-                                {hue.name}
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
+                </dl>
             ) : null}
         </div>
     );
@@ -199,7 +221,14 @@ function Header({ page, seo }: Props) {
 // ──────────────────────────────────────────────
 // 5. DeviceTabs
 // ──────────────────────────────────────────────
-// Segmented pills (DESIGN.md Tabs). Hidden for a single device.
+// Segmented pills (DESIGN.md Tabs), each with its device icon. Hidden for
+// a single device.
+const DEVICE_ICONS: Record<DeviceKey, LucideIcon> = {
+    desktop: Monitor,
+    tablet: Tablet,
+    mobile: Smartphone,
+};
+
 function DeviceTabs({
     page,
     device,
@@ -219,23 +248,76 @@ function DeviceTabs({
             aria-label="Device"
             className="inline-flex gap-1 overflow-x-auto rounded-pill bg-surface-muted p-1 whitespace-nowrap"
         >
-            {page.devices.map((item) => (
-                <button
-                    key={item.device}
-                    type="button"
-                    role="tab"
-                    aria-selected={item.device === device}
-                    onClick={() => onChange(item.device)}
-                    className={cn(
-                        'h-8 rounded-pill px-4 text-label',
-                        item.device === device
-                            ? 'bg-surface text-ink shadow-rest'
-                            : 'text-ink-muted hover:text-ink',
-                    )}
-                >
-                    {item.label}
-                </button>
-            ))}
+            {page.devices.map((item) => {
+                const Icon = DEVICE_ICONS[item.device];
+
+                return (
+                    <button
+                        key={item.device}
+                        type="button"
+                        role="tab"
+                        aria-selected={item.device === device}
+                        onClick={() => onChange(item.device)}
+                        className={cn(
+                            'inline-flex h-8 items-center gap-2 rounded-pill px-4 text-label',
+                            item.device === device
+                                ? 'bg-surface text-ink shadow-rest'
+                                : 'text-ink-muted hover:text-ink',
+                        )}
+                    >
+                        <Icon
+                            aria-hidden="true"
+                            strokeWidth={1.75}
+                            className="size-4"
+                        />
+                        {item.label}
+                    </button>
+                );
+            })}
         </div>
+    );
+}
+
+// ──────────────────────────────────────────────
+// 6. SiblingNav
+// ──────────────────────────────────────────────
+// Walk through a website page by page. Each side names its page, so the
+// reader knows where the arrow goes. Missing sides are left out.
+function SiblingNav({
+    siblings,
+}: {
+    siblings: { previous: PageSibling | null; next: PageSibling | null };
+}) {
+    if (!siblings.previous && !siblings.next) {
+        return null;
+    }
+
+    const linkClass =
+        'inline-flex h-10 max-w-60 items-center gap-2 rounded-pill border border-line bg-surface px-4 text-label text-ink transition-colors duration-150 hover:bg-surface-muted';
+
+    return (
+        <nav aria-label="Other pages of this website" className="flex gap-2">
+            {siblings.previous ? (
+                <Link
+                    href={siblings.previous.url}
+                    rel="prev"
+                    className={linkClass}
+                >
+                    <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
+                    <span className="sr-only">Previous page: </span>
+                    <span className="truncate">{siblings.previous.label}</span>
+                </Link>
+            ) : null}
+            {siblings.next ? (
+                <Link href={siblings.next.url} rel="next" className={linkClass}>
+                    <span className="sr-only">Next page: </span>
+                    <span className="truncate">{siblings.next.label}</span>
+                    <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 shrink-0"
+                    />
+                </Link>
+            ) : null}
+        </nav>
     );
 }
