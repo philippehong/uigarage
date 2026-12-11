@@ -302,8 +302,8 @@ describe('buildSections', () => {
         // Types alternate, so the same-type merge does not join them.
         const blocks = Array.from({ length: 80 }, (_, index) =>
             block({
-                top: index * 60,
-                height: 50,
+                top: index * 200,
+                height: 150,
                 images: 1,
                 headings: [index % 2 ? 'Odd' : 'Even'],
             }),
@@ -432,5 +432,49 @@ describe('mergeSameType', () => {
         ];
 
         expect(mergeSameType(sections)).toEqual(sections);
+    });
+});
+
+describe('tiny blocks', () => {
+    it('joins a title with a small search box to the block below', () => {
+        // Arrange - "Explore pricing for all products" with a filter input
+        const title = block({
+            top: 2383,
+            height: 36,
+            inputs: 1,
+            buttons: 1,
+            headings: ['Explore pricing for all products'],
+        });
+        const content = block({ top: 2419, height: 1500, images: 2 });
+
+        // Act
+        const merged = mergeIntroBlocks([
+            block({ top: 0, isFirst: true }),
+            title,
+            content,
+        ]);
+
+        // Assert - two blocks left, the second starts at the title
+        expect(merged).toHaveLength(2);
+        expect(merged[1].top).toBe(2383);
+        expect(merged[1].headings[0]).toBe('Explore pricing for all products');
+        expect(merged[1].inputs).toBe(1);
+    });
+
+    it('joins a tiny block above the footer to the block above it', () => {
+        const content = block({ top: 1000, height: 600, images: 1 });
+        const tiny = block({ top: 1600, height: 40, inputs: 1 });
+        const footer = block({ tag: 'footer', top: 1640, height: 400 });
+
+        const merged = mergeIntroBlocks([content, tiny, footer]);
+
+        expect(merged.map((item) => item.tag)).toEqual(['section', 'footer']);
+        expect(merged[0].height).toBe(640);
+        expect(merged[0].boxes.desktop).toEqual({
+            x: 0,
+            y: 1000,
+            width: 1440,
+            height: 640,
+        });
     });
 });

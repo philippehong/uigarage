@@ -14,7 +14,7 @@
  * 1. classifyBlock()  - section type slug from measured block features
  * 2. clampBox()       - full-width CSS px box that fits the master, or null
  * 3. colorsFor()      - background bucket, accent bucket and tone
- * 4. mergeIntroBlocks() - join heading-only strips to the block below
+ * 4. mergeIntroBlocks() - join heading-only and tiny strips to a neighbour
  * 5. buildSections()  - the final list for POST /pages/{page}/result,
  *                      with the lessons learned from review applied
  * 5b. mergeSameType() - join neighbours of the same type into one section
@@ -184,7 +184,14 @@ export function colorsFor(block) {
 // content ("Powering businesses of all sizes." then the cards). Alone it
 // would be a useless 70 px section, so a short block with no images is
 // joined to the block below it. Boxes are joined per device.
+// Any block under 120 px is joined too, even with a search box or tabs
+// ("Explore pricing for all products" plus a filter). Never into the
+// footer: a tiny block right above it joins the block above instead.
 const INTRO_MAX_HEIGHT = 200;
+// Below this height a block is never a section of its own, whatever it
+// holds: a title with a small search box or tab bar is still just the
+// heading of the content around it.
+const TINY_MAX_HEIGHT = 120;
 
 function unionRect(a, b) {
     const x = Math.min(a.x, b.x);
@@ -197,6 +204,30 @@ function unionRect(a, b) {
     };
 }
 
+// `upper` sits above `lower` on the page; the result covers both.
+function joinBlocks(upper, lower) {
+    const boxes = { ...upper.boxes };
+    for (const [device, rect] of Object.entries(lower.boxes)) {
+        boxes[device] = boxes[device] ? unionRect(boxes[device], rect) : rect;
+    }
+
+    return {
+        ...lower,
+        isFirst: upper.isFirst,
+        top: upper.top,
+        height: lower.top + lower.height - upper.top,
+        boxes,
+        headings: [...upper.headings, ...lower.headings],
+        buttonLabels: [...upper.buttonLabels, ...lower.buttonLabels],
+        buttons: upper.buttons + lower.buttons,
+        links: upper.links + lower.links,
+        images: upper.images + lower.images,
+        inputs: upper.inputs + lower.inputs,
+        text: `${upper.text} ${lower.text}`,
+        textLength: upper.textLength + lower.textLength + 1,
+    };
+}
+
 export function mergeIntroBlocks(blocks) {
     const merged = [];
 
@@ -204,39 +235,40 @@ export function mergeIntroBlocks(blocks) {
         const block = blocks[index];
         const next = blocks[index + 1];
         const isLandmark = ['header', 'footer', 'nav'].includes(block.tag);
+        const isTiny =
+            !block.isFirst && !isLandmark && block.height < TINY_MAX_HEIGHT;
+        const nextIsLandmark =
+            next && ['header', 'footer', 'nav'].includes(next.tag);
         const isIntro =
             !block.isFirst &&
             !isLandmark &&
             next &&
-            block.height < INTRO_MAX_HEIGHT &&
-            block.images === 0 &&
-            block.inputs === 0;
+            !nextIsLandmark &&
+            ((block.height < INTRO_MAX_HEIGHT &&
+                block.images === 0 &&
+                block.inputs === 0) ||
+                isTiny);
+
+        // A tiny block with no content block after it (last, or right
+        // above the footer) joins the block above it instead.
+        const previous = merged[merged.length - 1];
+        if (
+            !isIntro &&
+            isTiny &&
+            previous &&
+            !['header', 'footer', 'nav'].includes(previous.tag)
+        ) {
+            merged[merged.length - 1] = joinBlocks(previous, block);
+            continue;
+        }
 
         if (!isIntro) {
             merged.push(block);
             continue;
         }
 
-        const boxes = {};
-        for (const [device, rect] of Object.entries(next.boxes)) {
-            boxes[device] = block.boxes[device]
-                ? unionRect(block.boxes[device], rect)
-                : rect;
-        }
-
         // The joined block replaces `next`, so the loop handles it next.
-        blocks[index + 1] = {
-            ...next,
-            top: block.top,
-            height: next.top + next.height - block.top,
-            boxes,
-            headings: [...block.headings, ...next.headings],
-            buttonLabels: [...block.buttonLabels, ...next.buttonLabels],
-            buttons: block.buttons + next.buttons,
-            links: block.links + next.links,
-            text: `${block.text} ${next.text}`,
-            textLength: block.textLength + next.textLength + 1,
-        };
+        blocks[index + 1] = joinBlocks(block, next);
     }
 
     return merged;
