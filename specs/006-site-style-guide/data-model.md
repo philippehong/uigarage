@@ -43,6 +43,17 @@ Primary key (font_id, page_id, role). Index (font_id, page_id).
 
 Deleted when the website has no published page left.
 
+## pages (changed, US6)
+
+The meta title is already stored: the station sends `<title>` as `title`, saved in `pages.original_title`. No new column for it.
+
+| Column | Type | Notes |
+|---|---|---|
+| meta_description | string(500), null | `<meta name=description>` |
+| og_title | string(500), null | `og:title` |
+| og_description | string(500), null | `og:description` |
+| og_image | json, null | `{ path, width, height, source_url }` of the stored AVIF copy; `path` never sent publicly, a public URL is |
+
 ## sections (changed)
 
 | Column | Change |

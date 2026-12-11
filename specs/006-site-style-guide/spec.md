@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: Philippe (2026-12-11): "Let's do the page style guide first and leave the Figma for later. But I do want all the rest you mentioned." The rest: capture font family names and where each font comes from, add a Font filter, capture page text for keyword search, a style card per section with one-click copy as CSS variables or Tailwind, and "sites using this font or color". He called the style guide "like having a DESIGN.md file per site" and "a paid feature for sure". Copy to Figma is out of scope.
+**Input**: Philippe (2026-12-11): "I also want to capture the OG image, title and description of each page." And: "Let's do the page style guide first and leave the Figma for later. But I do want all the rest you mentioned." The rest: capture font family names and where each font comes from, add a Font filter, capture page text for keyword search, a style card per section with one-click copy as CSS variables or Tailwind, and "sites using this font or color". He called the style guide "like having a DESIGN.md file per site" and "a paid feature for sure". Copy to Figma is out of scope.
 
 ## Context
 
@@ -34,6 +34,8 @@ Philippe was away, so these use the recommended defaults. Each one is easy to ch
 - Q: Are the style card's copy buttons Pro? → A: Yes. Everyone sees the card's values. "Copy as CSS variables" and "Copy as Tailwind" are Pro. Copy to AI stays as it is.
 - Q: Does "Sites using this color" match exact hex codes? → A: No. It uses the existing colour buckets (hue and tone), so a slightly different purple still matches. Exact hex is shown on the guide.
 - Q: Is the AI style summary in scope? → A: No paid AI. The summary is written from the data with templates (like the TLDR descriptions). An AI-written "voice" summary can come later through the station's subscription drivers.
+- Q: Is the OG image stored or linked? → A: Stored. The station downloads it and the server keeps a resized AVIF copy, because sites change or delete OG images.
+- Q: Is the social preview Pro? → A: No, free for everyone. It is page context, like the screenshot.
 - Q: Is the style guide served over MCP? → A: Not in this spec. MCP is not built yet. The guide's JSON is versioned so the MCP spec can serve it as is.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -127,6 +129,23 @@ From a style guide, a font name or a colour links to every site using it. Each f
 3. **Given** a style guide, **When** the visitor clicks a font name, **Then** they go to its font page; **When** they click a colour, **Then** they go to the sites list filtered by that colour bucket.
 4. **Given** a font page with fewer than 3 sites, **When** it renders, **Then** it is noindex (thin content).
 
+### User Story 6 - Page meta and social preview (Priority: P2)
+
+Capture records each page's meta title, meta description, Open Graph title, description and image (plus the Twitter card image when there is no OG image). The page view shows a "Social preview" card: the OG image with its title and description, as a link would look when shared.
+
+**Why this priority**: Philippe asked for it (2026-12-11). OG images are designed assets designers like to study, and the meta text also feeds search. It is a small, separate PR, built right after the style guide.
+
+**Independent Test**: After capturing a page with an OG image, the page stores the 5 meta values and a copy of the image; the page view shows the social preview; a page without OG tags shows no card.
+
+**Acceptance Scenarios**:
+
+1. **Given** a capture, **When** the station reports results, **Then** each page carries `meta_title`, `meta_description`, `og_title`, `og_description` and the OG image (`og:image`, else `twitter:image`), with relative URLs made absolute.
+2. **Given** an OG image, **When** the station captures the page, **Then** it downloads the image (max 5 MB, image types only) and uploads it with the result. The server stores a resized copy (max 1,200 px wide, AVIF) so the card works even if the site changes its image.
+3. **Given** the page view, **When** the page has an OG image or OG text, **Then** a "Social preview" card shows them. **When** it has neither, **Then** no card.
+4. **Given** the review screen in Filament, **When** an editor reviews a page, **Then** the meta values and OG image are shown read-only.
+5. **Given** text search (US3), **When** it indexes a page, **Then** the meta title and description are searchable too.
+6. **Given** pages captured before this feature, **When** nothing is recaptured, **Then** they simply have no meta (no backfill possible without a capture).
+
 ### Edge Cases
 
 - A site loads a font that no text uses (icon fonts, unused weights): only families that render visible text are recorded. Icon fonts (Font Awesome, Material Icons, names with "icon") are ignored.
@@ -185,6 +204,12 @@ From a style guide, a font name or a colour links to every site using it. Each f
 - **FR-023**: Font pages with fewer than 3 websites MUST be noindex.
 - **FR-024**: Font names and colours in a style guide MUST link to the font page and to the sites list filtered by colour bucket.
 
+**Page meta**
+
+- **FR-028**: The station MUST report per page: meta title, meta description, OG title, OG description and OG image URL (fallback `twitter:image`), each optional, text capped at 500 characters.
+- **FR-029**: The station MUST download the OG image (max 5 MB, `image/*` only, 10 s timeout) and upload it with the result; the server MUST store a resized AVIF copy and never hotlink the site's image.
+- **FR-030**: The page view MUST show a Social preview card when OG image or text exists, free for everyone, and the review screen MUST show the same values read-only.
+
 **Release and access**
 
 - **FR-025**: Every route of this feature MUST sit behind the `style-guides` release flag (staff only until launch) and answer 404 when it is off. Search dialog groups and filters MUST hide when it is off.
@@ -197,6 +222,7 @@ From a style guide, a font name or a colour links to every site using it. Each f
 - **Page font**: a font used on a page. Role, weights, use count, host the files came from.
 - **Style guide**: one per website. Versioned JSON built from its published pages, when it was built, how many pages and sections fed it.
 - **Specimen**: an image cut from the published page image showing a real text sample for a type role or font.
+- **Page meta**: meta title, meta description, OG title, OG description and the stored OG image, on the page. The meta title reuses the existing `original_title`.
 - **Section search text**: the visible words of a section, indexed for search.
 
 ## Success Criteria *(mandatory)*

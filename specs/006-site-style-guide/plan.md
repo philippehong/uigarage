@@ -11,10 +11,11 @@ Build order = story order. Each story is one PR, merged before the next starts (
 | PR | Story | Ships |
 |---|---|---|
 | 1 | Foundation + US1 | flag, `isPro()`, fonts tables, station font read, `fonts:backfill`, style guide builder, page, downloads |
-| 2 | US2 | Font filter on `/pages` and `/sites`, Fonts group in the search dialog |
-| 3 | US3 | Section text from the station, Scout index, `sections:index-text`, spec 005's `q` placeholder swapped for the index |
-| 4 | US4 | Style card on the page view |
-| 5 | US5 | `/fonts/{font}`, links from the guide |
+| 2 | US6 | Page meta: station reads meta and OG tags, uploads the OG image, Social preview card, review screen |
+| 3 | US2 | Font filter on `/pages` and `/sites`, Fonts group in the search dialog |
+| 4 | US3 | Section text from the station, Scout index, `sections:index-text`, spec 005's `q` placeholder swapped for the index |
+| 5 | US4 | Style card on the page view |
+| 6 | US5 | `/fonts/{font}`, links from the guide |
 
 ## Technical Context
 
@@ -22,7 +23,7 @@ Build order = story order. Each story is one PR, merged before the next starts (
 
 **Primary Dependencies**: New: `laravel/scout` (database driver, no external service). Existing: Pennant (flag), sharp via `resources/node/publish-images.mjs` (specimen crops), Playwright (station), Lucide icons.
 
-**Storage**: New tables `fonts`, `font_page`, `website_style_guides`. New column `sections.search_text` (text, MySQL full-text index). Specimen images on the public disk under `sites/{website_id}/style-guide/`.
+**Storage**: New page columns `meta_description`, `og_title`, `og_description`, `og_image` (stored path). New tables `fonts`, `font_page`, `website_style_guides`. New column `sections.search_text` (text, MySQL full-text index). Specimen images on the public disk under `sites/{website_id}/style-guide/`.
 
 **Testing**: PHPUnit (builder maths on fixture sections, routes, flag on/off, Pro vs visitor, 403 downloads, visibility rules, Scout search, commands), Vitest (station font and text readers as pure functions, guide page, style card, exporters' output parses with `postcss`).
 
@@ -76,7 +77,8 @@ station/lib/fonts.mjs                     # new: in-page font read (families, ro
 station/lib/fonts-source.mjs              # new: pure: host/name -> source, name normalising
 station/lib/text.mjs                      # new: in-page visible text per section (US3)
 station/lib/sections.mjs                  # adds structured_data.text
-station/capture.mjs                       # calls the readers, posts page fonts
+station/lib/meta.mjs                      # new: meta + OG tags (US6)
+station/capture.mjs                       # calls the readers, posts page fonts and meta, uploads the OG image
 
 app/Features/StyleGuides.php              # release flag, staff only
 app/Http/Middleware/EnsurePro.php         # `pro` middleware

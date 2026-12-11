@@ -43,13 +43,22 @@
 - [ ] T024 [US1] Link "Style guide" from `sites/show.tsx` and the page view when the flag is on; update tests
 - [ ] T025 [US1] `demo:seed` gives demo sites fonts and a built guide
 
-## Phase 4: User Story 2 - Font filter (P2, PR 2, branch `feature/font-filter`)
+## Phase 3b: User Story 6 - Page meta and social preview (P2, PR 2, branch `feature/page-meta`)
+
+- [ ] T043 [US6] Migration: `pages.meta_description`, `og_title`, `og_description` (string 500), `og_image` (json); `Page` casts, not fillable
+- [ ] T044 [P] [US6] `station/lib/meta.mjs` (pure parse of head tags, absolute URLs, `twitter:image` fallback) + `meta.test.mjs`; capture.mjs downloads the OG image (5 MB, image types, 10 s) and sends it with the result
+- [ ] T045 [US6] `PageResultRequest` + `StationResultWriter`: validate and store meta; resize OG image to max 1,200 px AVIF on the public disk; test `tests/Feature/Station/PageResultMetaTest.php` (stored, bad file type rejected, old payload still passes)
+- [ ] T046 [US6] `PageDetailPresenter` adds `social` (public image URL, OG title, OG description; no paths); `components/public/social-preview-card.tsx` on the page view, hidden when empty; PHPUnit + Vitest
+- [ ] T047 [US6] Review screen shows the meta and OG image read-only; test in the review screen test
+- [ ] T048 [US6] US3 indexes `original_title` and meta description with the page's sections (add to T031)
+
+## Phase 4: User Story 2 - Font filter (P2, PR 3, branch `feature/font-filter`)
 
 - [ ] T026 [US2] Add `font` category to `BrowseFilters` (non-system fonts, counts, zero hidden; a system font only when it is a page's only font); test in `PageBrowseTest` and `SiteBrowseTest`
 - [ ] T027 [US2] Add the Fonts group to `/search/suggest` and the `font` type with Lucide `Type` to `global-search/filter-icon.tsx` and the type list; PHPUnit + Vitest
 - [ ] T028 [US2] Font pill and dropdown in the browse filter bar; Vitest
 
-## Phase 5: User Story 3 - Text search (P3, PR 3, branch `feature/text-search`)
+## Phase 5: User Story 3 - Text search (P3, PR 4, branch `feature/text-search`)
 
 - [ ] T029 [US3] `composer require laravel/scout`, `config/scout.php` (driver `database`), `.env.example`; migration `sections.search_text` + MySQL-only full-text index
 - [ ] T030 [P] [US3] `station/lib/text.mjs` (R9) + Vitest on fixture DOM; `sections.mjs` adds `structured_data.text`; request validation (max 5,000) + test
@@ -58,12 +67,12 @@
 - [ ] T033 [US3] `app/Services/PublicSite/SectionTextSearch.php`: replaces spec 005's LIKE `q` in `BrowseFilters`/suggest/preview, returns pages with snippet and first matching section slug; tests (heading text in top 5, hidden/unpublished never, filters respected)
 - [ ] T034 [US3] Dialog "Words in screenshots" rows show the snippet; result links to the section anchor; Vitest
 
-## Phase 6: User Story 4 - Style card (P4, PR 4, branch `feature/section-style-card`)
+## Phase 6: User Story 4 - Style card (P4, PR 5, branch `feature/section-style-card`)
 
 - [ ] T035 [US4] Section style payload in `PageDetailPresenter` (tokens only, no paths); `StyleGuideExporter::forSection()`; tests
 - [ ] T036 [US4] `components/public/section-style-card.tsx` (Style button beside Copy to AI, popover on desktop, sheet on mobile, Pro copy buttons, ProLock for others, hidden without data); Vitest
 
-## Phase 7: User Story 5 - Sites using a font or colour (P5, PR 5, branch `feature/font-pages`)
+## Phase 7: User Story 5 - Sites using a font or colour (P5, PR 6, branch `feature/font-pages`)
 
 - [ ] T037 [US5] `FontController` (`/fonts/{font}`, 404 rules, noindex under 3, 24 per page) + `pages/fonts/show.tsx`; tests
 - [ ] T038 [US5] Guide links: font names → `/fonts/{slug}`, colours → `/sites?color={bucket}`; Vitest
@@ -77,4 +86,4 @@
 
 ## Dependencies
 
-Phase 1-2 block everything. US1 needs fonts (Phase 2). US2 needs fonts. US3 is independent of fonts but needs spec 005. US4 needs T020. US5 needs US1 and US2.
+Phase 1-2 block everything. US1 needs fonts (Phase 2). US2 needs fonts. US3 is independent of fonts but needs spec 005. US4 needs T020. US5 needs US1 and US2. US6 needs only Phase 1.
