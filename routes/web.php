@@ -6,6 +6,8 @@ use App\Http\Controllers\PublicSite\PageBrowseController;
 use App\Http\Controllers\PublicSite\PageController;
 use App\Http\Controllers\PublicSite\SearchController;
 use App\Http\Controllers\PublicSite\SiteBrowseController;
+use App\Http\Controllers\PublicSite\StyleGuideController;
+use App\Http\Controllers\PublicSite\StyleGuideDownloadController;
 use App\Http\Controllers\PublicSite\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +18,16 @@ Route::get('pages', PageBrowseController::class)->name('pages.index');
 Route::get('pages/{pageType:slug}', PageBrowseController::class)->name('pages.type');
 Route::get('sites', SiteBrowseController::class)->name('sites.index');
 Route::get('sites/{website:slug}', WebsiteController::class)->name('sites.show');
+
+// Site style guide (spec 006). Declared before the page route, or
+// "style-guide" would be read as a page slug. Staff only until launch.
+Route::middleware('flag:style-guides')->group(function () {
+    Route::get('sites/{website:slug}/style-guide', StyleGuideController::class)->name('sites.style-guide');
+    Route::get('sites/{website:slug}/style-guide/{format}', StyleGuideDownloadController::class)
+        ->middleware('pro')
+        ->whereIn('format', ['design-md', 'tailwind', 'css', 'json'])
+        ->name('sites.style-guide.download');
+});
 Route::get('sites/{website:slug}/{page:slug}', PageController::class)
     ->scopeBindings()
     ->name('sites.page');

@@ -27,6 +27,7 @@ import {
     ArrowRight,
     ExternalLink,
     Monitor,
+    Palette,
     Smartphone,
     Tablet,
 } from 'lucide-react';
@@ -39,6 +40,7 @@ import SectionList, { SectionSheet } from '@/components/public/section-list';
 import Seo from '@/components/public/seo';
 import SiteIcon from '@/components/public/site-icon';
 import { swatchStyle } from '@/lib/browse-url';
+import { useFlag } from '@/lib/feature-flags';
 import { cn } from '@/lib/utils';
 import type {
     DeviceKey,
@@ -53,6 +55,8 @@ import type {
 type Props = {
     page: PageDetail;
     seo: SeoData;
+    /** Set when the site has a built style guide (spec 006). */
+    style_guide_href?: string | null;
 };
 
 // ──────────────────────────────────────────────
@@ -94,7 +98,7 @@ export function useAnchor(slugs: string[]): string | null {
 // ──────────────────────────────────────────────
 // 3. PageView
 // ──────────────────────────────────────────────
-export default function PageView({ page, seo }: Props) {
+export default function PageView({ page, seo, style_guide_href }: Props) {
     const [device, setDevice] = useState<DeviceKey>(
         page.devices[0]?.device ?? 'desktop',
     );
@@ -109,7 +113,11 @@ export default function PageView({ page, seo }: Props) {
         <>
             <Seo seo={seo} />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-                <Header page={page} seo={seo} />
+                <Header
+                    page={page}
+                    seo={seo}
+                    style_guide_href={style_guide_href}
+                />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-3">
                         <DeviceTabs
@@ -167,7 +175,11 @@ export default function PageView({ page, seo }: Props) {
 // ──────────────────────────────────────────────
 // 4. Header
 // ──────────────────────────────────────────────
-function Header({ page, seo }: Props) {
+function Header({ page, seo, style_guide_href }: Props) {
+    // The server already leaves the link out when the flag is off; the
+    // flag check here keeps a stale prop from showing it.
+    const showStyleGuide = useFlag('style-guides') && Boolean(style_guide_href);
+
     return (
         <div className="grid gap-3">
             <Crumbs items={seo.breadcrumbs} />
@@ -205,6 +217,15 @@ function Header({ page, seo }: Props) {
                         Visit live page (opens in a new tab)
                     </span>
                 </a>
+                {showStyleGuide && style_guide_href ? (
+                    <Link
+                        href={style_guide_href}
+                        className="inline-flex items-center gap-1.5 rounded-pill text-ink underline-offset-4 hover:underline"
+                    >
+                        <Palette aria-hidden="true" className="size-4" />
+                        Style guide
+                    </Link>
+                ) : null}
             </p>
             {page.facets.length > 0 ? (
                 <dl className="flex flex-wrap gap-x-8 gap-y-3">

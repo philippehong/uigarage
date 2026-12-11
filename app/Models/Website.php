@@ -8,7 +8,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Attributes        - fillable, casts
- * 2. Relations         - pages, industries, styles, claiming station
+ * 2. Relations         - pages, industries, styles, claiming station, style guide
  * 3. queueFromDomain() - how editors add a website (clean domain, slug, name)
  * 4. Scopes            - published()
  * ---------------------------------------------------------
@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /**
@@ -105,6 +106,14 @@ class Website extends Model
     public function claimedBy(): BelongsTo
     {
         return $this->belongsTo(Station::class, 'claimed_by_station_id');
+    }
+
+    // Built from the site's published pages (spec 006). Missing until the
+    // first page is published, and removed when the last one goes.
+    /** @return HasOne<WebsiteStyleGuide, $this> */
+    public function styleGuide(): HasOne
+    {
+        return $this->hasOne(WebsiteStyleGuide::class);
     }
 
     // ──────────────────────────────────────────────

@@ -22,6 +22,13 @@ import type { PageDetail, PageSection, Seo } from '@/types/public';
 
 vi.mock('@/components/public/seo', () => ({ default: () => null }));
 
+// Release flags read Inertia's shared props, which a unit test has none
+// of. `flags.styleGuides` turns the style-guides flag on per test.
+const flags = vi.hoisted(() => ({ styleGuides: false }));
+vi.mock('@/lib/feature-flags', () => ({
+    useFlag: () => flags.styleGuides,
+}));
+
 // ──────────────────────────────────────────────
 // 1. Fixtures
 // ──────────────────────────────────────────────

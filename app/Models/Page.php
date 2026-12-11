@@ -9,7 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Attributes - fillable, casts
- * 2. Relations  - website, page type, captures, sections, reviewer, cutEdits
+ * 2. Relations  - website, page type, captures, sections, reviewer, cutEdits, fonts
  * 3. Helpers    - capture(), isFirstPageOfWebsite(), visibleSections(), imagesFor()
  * 4. Scopes     - published(), inReview(), publiclyVisible()
  * ---------------------------------------------------------
@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -130,6 +131,13 @@ class Page extends Model
     public function cutEdits(): HasMany
     {
         return $this->hasMany(SectionCutEdit::class);
+    }
+
+    // Fonts the page uses, with role, weights and uses (spec 006).
+    /** @return BelongsToMany<Font, $this> */
+    public function fonts(): BelongsToMany
+    {
+        return $this->belongsToMany(Font::class)->withPivot(['role', 'weights', 'uses', 'file_host', 'is_uncertain']);
     }
 
     // ──────────────────────────────────────────────

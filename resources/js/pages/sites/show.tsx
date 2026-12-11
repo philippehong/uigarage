@@ -20,12 +20,13 @@
  */
 
 import { Link } from '@inertiajs/react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Palette } from 'lucide-react';
 import { useState } from 'react';
 import Crumbs from '@/components/public/crumbs';
 import PageCard, { PageCardGrid } from '@/components/public/page-card';
 import Seo from '@/components/public/seo';
 import SiteIcon from '@/components/public/site-icon';
+import { useFlag } from '@/lib/feature-flags';
 import { cn } from '@/lib/utils';
 import type {
     PageCard as PageCardData,
@@ -48,6 +49,8 @@ type Props = {
     pages: (PageCardData & { category: string })[];
     categories: PageCategory[];
     seo: SeoData;
+    /** Set when the site has a built style guide (spec 006). */
+    style_guide_href?: string | null;
 };
 
 // ──────────────────────────────────────────────
@@ -58,7 +61,9 @@ export default function WebsiteShow({
     pages,
     categories,
     seo,
+    style_guide_href,
 }: Props) {
+    const showStyleGuide = useFlag('style-guides') && Boolean(style_guide_href);
     // null means "All". Local state, not the URL: the page is short and
     // every card is already loaded, so switching is instant.
     const [picked, setPicked] = useState<string | null>(null);
@@ -105,6 +110,15 @@ export default function WebsiteShow({
                         <p className="max-w-prose text-body-l text-ink-muted">
                             {website.description}
                         </p>
+                    ) : null}
+                    {showStyleGuide && style_guide_href ? (
+                        <Link
+                            href={style_guide_href}
+                            className="inline-flex h-10 w-fit items-center gap-2 rounded-pill border border-line bg-surface px-4 text-label text-ink hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+                        >
+                            <Palette aria-hidden="true" className="size-4" />
+                            Style guide
+                        </Link>
                     ) : null}
                     {tags.length > 0 ? (
                         <ul className="flex flex-wrap gap-2" aria-label="Tags">

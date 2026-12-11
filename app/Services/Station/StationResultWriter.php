@@ -9,7 +9,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. write()            - the transaction: page fields, sections, counts
+ * 1. write()            - the transaction: page fields, sections, fonts, counts
  * 2. writeSection()     - one section row plus its pivots
  * 3. syncKeywords()     - every keyword attaches, approved (spec 007)
  * 4. syncColors()       - background, accent and tone buckets
@@ -32,6 +32,7 @@ use App\Models\PageType;
 use App\Models\Section;
 use App\Models\SectionType;
 use App\Models\Style;
+use App\Services\Fonts\PageFonts;
 use App\Support\ConfidenceRules;
 use App\Support\PageTitle;
 use App\Support\SectionBoxes;
@@ -42,6 +43,8 @@ use Illuminate\Support\Str;
 
 class StationResultWriter
 {
+    public function __construct(private readonly PageFonts $pageFonts) {}
+
     /** @var Collection<string, SectionType> */
     private Collection $types;
 
@@ -58,7 +61,7 @@ class StationResultWriter
     // 1. write()
     // ──────────────────────────────────────────────
     /**
-     * @param  array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}}  $result  from PageResultRequest::result()
+     * @param  array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}, fonts?: list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool}>|null}  $result  from PageResultRequest::result()
      * @return array{sections: int, low_confidence: int}
      */
     public function write(Page $page, array $result): array
@@ -107,6 +110,13 @@ class StationResultWriter
             $page->failure_reason = null;
             $page->failure_message = null;
             $page->save();
+
+            // Fonts (spec 006): the station's list when it sent one, else
+            // worked out from the sections just saved (older stations).
+            $this->pageFonts->save(
+                $page,
+                $result['fonts'] ?? $this->pageFonts->fromSections($page->sections()->get()),
+            );
 
             return ['sections' => $sections->count(), 'low_confidence' => $lowConfidence];
         });

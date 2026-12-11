@@ -14,6 +14,8 @@ export type User = {
 
 export type Auth = {
     user: User;
+    // Pro unlocks style guide parts and copies (spec 006).
+    is_pro?: boolean;
 };
 
 /* @chisel-passkeys */

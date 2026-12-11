@@ -11,7 +11,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Settings  - queue, tries, backoff
- * 2. handle()  - guard, build images, publish in one transaction
+ * 2. handle()  - guard, build images, publish in one transaction, then rebuild the style guide
  * 3. failed()  - keep the page approved and save the reason
  * ---------------------------------------------------------
  *
@@ -101,6 +101,10 @@ class PublishPageJob implements ShouldQueue
             $website->status = WebsiteStatus::Published;
             $website->save();
         });
+
+        // The site's style guide reads every published page, so it is
+        // rebuilt once this one is live (spec 006).
+        BuildStyleGuideJob::dispatch($page->website_id);
     }
 
     // ──────────────────────────────────────────────

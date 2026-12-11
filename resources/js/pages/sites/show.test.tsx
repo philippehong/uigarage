@@ -18,6 +18,13 @@ import type { PageCard, Seo } from '@/types/public';
 // ──────────────────────────────────────────────
 vi.mock('@/components/public/seo', () => ({ default: () => null }));
 
+// Release flags read Inertia's shared props, which a unit test has none
+// of. `flags.styleGuides` turns the style-guides flag on per test.
+const flags = vi.hoisted(() => ({ styleGuides: false }));
+vi.mock('@/lib/feature-flags', () => ({
+    useFlag: () => flags.styleGuides,
+}));
+
 const seo: Seo = {
     title: 'GitHub website pages',
     description: 'Pages of GitHub',
@@ -78,6 +85,33 @@ const props = {
 // 2. WebsiteShow
 // ──────────────────────────────────────────────
 describe('WebsiteShow', () => {
+    it('links the style guide only with the flag on and a guide built', () => {
+        const { rerender } = render(
+            <WebsiteShow
+                {...props}
+                style_guide_href="/sites/github/style-guide"
+            />,
+        );
+        expect(screen.queryByRole('link', { name: 'Style guide' })).toBeNull();
+
+        flags.styleGuides = true;
+        rerender(
+            <WebsiteShow
+                {...props}
+                style_guide_href="/sites/github/style-guide"
+            />,
+        );
+        expect(
+            screen
+                .getByRole('link', { name: 'Style guide' })
+                .getAttribute('href'),
+        ).toBe('/sites/github/style-guide');
+
+        rerender(<WebsiteShow {...props} style_guide_href={null} />);
+        expect(screen.queryByRole('link', { name: 'Style guide' })).toBeNull();
+        flags.styleGuides = false;
+    });
+
     it('shows the URL path on each card and groups pages by category', () => {
         render(<WebsiteShow {...props} />);
 
