@@ -3,7 +3,9 @@
  *
  * The public list at /sites (spec 004): the same filter bar
  * as /pages, a grid of site cards and Previous / Next links. Handles
- * loading (skeletons), empty and full states.
+ * loading (skeletons), empty and full states. There is no search box
+ * here (Philippe, 2026-12-11): the top bar's global search finds sites.
+ * A ?q= link still narrows the list, and FilterBar keeps it.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -25,7 +27,6 @@ import Pagination from '@/components/public/pagination';
 import Seo from '@/components/public/seo';
 import SiteCard from '@/components/public/site-card';
 import { useNavigating } from '@/hooks/use-navigating';
-import SiteSearch from '@/components/public/site-search';
 import { clearHref } from '@/lib/browse-url';
 import type {
     BrowseFilters,
@@ -55,19 +56,10 @@ export default function SitesIndex({ sites, filters, search, seo }: Props) {
                     <Crumbs items={seo.breadcrumbs} />
                     <h1 className="text-h1">Sites</h1>
                     <p className="max-w-prose text-body-l text-ink-muted">
-                        Real websites in the library. Search by name or
-                        industry, or filter by style and color.
+                        Real websites in the library. Filter by page type,
+                        industry, style, color and font.
                     </p>
                 </div>
-                {/* The top bar now opens the global search, so the site
-                    name search lives on this list (spec 005). */}
-                <SiteSearch
-                    key={search ?? ''}
-                    id="site-search-list"
-                    search={search}
-                    filters={filters.active}
-                    className="max-w-xl"
-                />
                 <FilterBar
                     filters={filters}
                     total={sites.total}

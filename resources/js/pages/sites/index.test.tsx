@@ -5,7 +5,7 @@
  * ---------------------------------------------------------
  * 1. Fixtures  - props, one site card, router mock
  * 2. SitesIndex - cards, count, empty states
- * 3. SearchBox  - submits a clean URL that keeps the filters
+ * 3. No search  - the list has no search box of its own
  * ---------------------------------------------------------
  */
 
@@ -113,14 +113,13 @@ describe('SitesIndex', () => {
 });
 
 // ──────────────────────────────────────────────
-// 3. SearchBox
+// 3. No search
 // ──────────────────────────────────────────────
-describe('SearchBox', () => {
-    it('has its own name search, because the top bar opens the global search', () => {
+describe('No search box', () => {
+    it('leaves search to the top bar and keeps the filters', () => {
         render(<SitesIndex {...props([site])} />);
 
-        expect(screen.getByRole('search').getAttribute('action')).toBe(
-            '/sites',
-        );
+        expect(screen.queryByRole('search')).toBeNull();
+        expect(screen.queryByPlaceholderText(/Search sites/)).toBeNull();
     });
 });
