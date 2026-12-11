@@ -15,6 +15,7 @@
  *
  * @see App\Enums\UserRole - roles and what they allow
  * @see Laravel\Cashier\Billable - Stripe customer and subscriptions
+ * @see Laravel\Passport\HasApiTokens - OAuth tokens for MCP clients (spec 009, US4)
  */
 
 namespace App\Models;
@@ -36,6 +37,8 @@ use Laravel\Cashier\Billable;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\HasApiTokens;
 
 /**
  * @property int $id
@@ -54,7 +57,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser, MustVerifyEmail, PasskeyUser
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail, OAuthenticatable, PasskeyUser
 {
     // ──────────────────────────────────────────────
     // 1. Attributes
@@ -63,7 +66,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
     // to make someone an editor or admin.
 
     /** @use HasFactory<UserFactory> */
-    use Billable, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use Billable, HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
      * Get the attributes that should be cast.

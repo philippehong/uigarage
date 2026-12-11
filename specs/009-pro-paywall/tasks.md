@@ -26,12 +26,12 @@ One PR per phase, merged before the next starts. [P] = can run in parallel insid
 - [x] T017 Deleters remove saved items. Test.
 
 ## Phase 4: US4 MCP (PR 4)
-- [ ] T018 `Mcp` flag. `api` guard (passport), `HasApiTokens` + `OAuthenticatable`, Passport authorization view (styled), `routes/ai.php`.
-- [ ] T019 `UiGarageServer` + 4 tools reusing `BrowseFilters`, `SectionTextSearch`, `StyleGuideExporter`. Test each tool, published only.
-- [ ] T020 `ProGate` "needs Pro" answer; flag check per token owner. Test.
-- [ ] T021 `McpImageLinks` + `McpImageController` signed 24 h. Test: expiry, bad signature.
-- [ ] T022 `throttle:mcp` 120/min. Test.
-- [ ] T023 `pages/mcp/setup.tsx` + Connected apps + Disconnect. Test: revoke.
+- [x] T018 `Mcp` flag. `api` guard (passport), `HasApiTokens` + `OAuthenticatable`, Passport authorization view (styled), `routes/ai.php`.
+- [x] T019 `UiGarageServer` + 4 tools reusing `BrowseFilters`, `SectionTextSearch`, `StyleGuideExporter`. Test each tool, published only.
+- [x] T020 `ProGate` "needs Pro" answer; flag check per token owner. Test.
+- [x] T021 `McpImageLinks` + `McpImageController` signed 24 h. Test: expiry, bad signature.
+- [x] T022 `throttle:mcp` 120/min. Test.
+- [x] T023 `pages/mcp/setup.tsx` + Connected apps + Disconnect. Test: revoke.
 
 ## Phase 5: US5 clean downloads (PR 5)
 - [ ] T024 `CleanDownload`: Pro gets HD, no footer; others unchanged; clean URL never in non-Pro props. Test.

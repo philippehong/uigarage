@@ -26,8 +26,8 @@ const NEXT_STEPS = [
     {
         icon: Bot,
         title: 'Connect your agent',
-        text: 'Add UI Garage to Claude, Cursor or VS Code. MCP setup is coming next.',
-        href: null,
+        text: 'Add UI Garage to Claude, Claude Code or Cursor. Sign in once, no key to paste.',
+        href: '/mcp-setup',
     },
     {
         icon: FileCode2,

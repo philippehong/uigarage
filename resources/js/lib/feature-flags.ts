@@ -20,7 +20,12 @@ import { usePage } from '@inertiajs/react';
 // ──────────────────────────────────────────────
 // 1. FLAG_NAMES
 // ──────────────────────────────────────────────
-export const FLAG_NAMES = ['style-guides', 'pro-billing', 'saves'] as const;
+export const FLAG_NAMES = [
+    'style-guides',
+    'pro-billing',
+    'saves',
+    'mcp',
+] as const;
 
 export type FlagName = (typeof FLAG_NAMES)[number];
 
