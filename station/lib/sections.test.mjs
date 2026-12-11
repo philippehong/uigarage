@@ -10,6 +10,9 @@
  * 4. buildSections()  - the result list the server validates
  * 5. mergeIntroBlocks() and blockKey() - merged parts keep their paths
  * 6. Structures       - layout, tokens and copy added, never renamed
+ * 7. tidyBlocks()     - no section is only a small title: taller
+ *                      titles and spacers join a neighbour
+ * 8. Rule order       - title merge on blocks, then mergeSameType()
  * ---------------------------------------------------------
  */
 
@@ -21,8 +24,12 @@ import {
     headingKey,
     classifyBlock,
     MAX_SECTIONS,
+    groupBlocks,
+    isTitleOnly,
     mergeIntroBlocks,
     mergeSameType,
+    tidyBlocks,
+    titleOnlyLeft,
 } from './sections.mjs';
 
 // ──────────────────────────────────────────────
@@ -405,34 +412,35 @@ describe('mergeIntroBlocks', () => {
 // ──────────────────────────────────────────────
 // 6. Structures
 // ──────────────────────────────────────────────
-describe('buildSections with structures', () => {
-    const structure = {
-        size: { width: 1440, height: 600 },
-        background: { color: '#0a2540', image: null },
-        tree: {
-            type: 'box',
-            tag: 'section',
-            box: { x: 0, y: 0, w: 1440, h: 600 },
-            layout: { display: 'flex', gap: '24' },
-            children: [
-                {
-                    type: 'heading',
-                    level: 1,
-                    text: 'Financial infrastructure',
-                    lines: 2,
-                    box: { x: 80, y: 100, w: 700, h: 140 },
-                    style: {
-                        font: 'Sohne',
-                        size: 64,
-                        weight: 500,
-                        color: '#ffffff',
-                    },
+// What structure.mjs reads for one section (shared by the tests below).
+const structure = {
+    size: { width: 1440, height: 600 },
+    background: { color: '#0a2540', image: null },
+    tree: {
+        type: 'box',
+        tag: 'section',
+        box: { x: 0, y: 0, w: 1440, h: 600 },
+        layout: { display: 'flex', gap: '24' },
+        children: [
+            {
+                type: 'heading',
+                level: 1,
+                text: 'Financial infrastructure',
+                lines: 2,
+                box: { x: 80, y: 100, w: 700, h: 140 },
+                style: {
+                    font: 'Sohne',
+                    size: 64,
+                    weight: 500,
+                    color: '#ffffff',
                 },
-            ],
-        },
-        stats: { nodes: 2, truncated: false },
-    };
+            },
+        ],
+    },
+    stats: { nodes: 2, truncated: false },
+};
 
+describe('buildSections with structures', () => {
     it('adds layout, tokens and copy next to the station fields', () => {
         // Arrange
         const hero = block({ top: 0, isFirst: true, buttonLabels: ['Start'] });
@@ -636,5 +644,280 @@ describe('tiny blocks', () => {
             width: 1440,
             height: 640,
         });
+    });
+});
+
+// ──────────────────────────────────────────────
+// 7. tidyBlocks()
+// ──────────────────────────────────────────────
+// A short title: a heading and one line, no pictures, 120 px tall.
+const title = (top, overrides = {}) =>
+    block({
+        top,
+        height: 120,
+        headings: ['Explore pricing for all products'],
+        text: 'Explore pricing for all products',
+        textLength: 32,
+        ...overrides,
+    });
+const content = (top, overrides = {}) =>
+    block({ top, height: 900, images: 4, textLength: 1200, ...overrides });
+const tops = (list) => list.map((item) => [item.top, item.height]);
+
+describe('isTitleOnly', () => {
+    it('knows a heading with a short line, and an eyebrow label', () => {
+        expect(isTitleOnly(title(1000))).toBe(true);
+        expect(
+            isTitleOnly(
+                title(1000, { headings: [], text: 'COMPANIES', textLength: 9 }),
+            ),
+        ).toBe(true);
+    });
+
+    it('does not count blocks with pictures, forms, many buttons or much text', () => {
+        expect(isTitleOnly(title(1000, { images: 1 }))).toBe(false);
+        expect(isTitleOnly(title(1000, { inputs: 1 }))).toBe(false);
+        expect(isTitleOnly(title(1000, { buttons: 3 }))).toBe(false);
+        expect(isTitleOnly(title(1000, { textLength: 400 }))).toBe(false);
+        expect(isTitleOnly(title(1000, { height: 500 }))).toBe(false);
+        expect(isTitleOnly(title(1000, { isFirst: true }))).toBe(false);
+        expect(isTitleOnly(title(1000, { tag: 'footer' }))).toBe(false);
+        // stripe.com/pricing "More ways to get started" with its options.
+        expect(
+            isTitleOnly(
+                title(1000, {
+                    headings: ['More ways to get started', 'Custom pricing'],
+                }),
+            ),
+        ).toBe(false);
+    });
+});
+
+describe('tidyBlocks', () => {
+    it('joins a title to the content below it', () => {
+        // Arrange: stripe.com/pricing, "Explore pricing for all products"
+        // above the payments section.
+        const blocks = [content(0), title(1000), content(1200)];
+
+        // Act
+        const tidy = tidyBlocks(blocks);
+
+        // Assert
+        expect(tops(tidy)).toEqual([
+            [0, 900],
+            [1000, 1100],
+        ]);
+        expect(tidy[1].headings[0]).toBe('Explore pricing for all products');
+        expect(tidy[1].images).toBe(4);
+    });
+
+    it('joins a title above the footer to the section above instead', () => {
+        const blocks = [
+            content(0),
+            title(1000),
+            block({ top: 1200, height: 400, tag: 'footer' }),
+        ];
+
+        const tidy = tidyBlocks(blocks);
+
+        expect(tops(tidy)).toEqual([
+            [0, 1120],
+            [1200, 400],
+        ]);
+        expect(tidy[1].tag).toBe('footer');
+    });
+
+    it('keeps a closing call to action above the footer', () => {
+        const blocks = [
+            content(0),
+            title(1000, { buttons: 1, buttonLabels: ['Start now'] }),
+            block({ top: 1200, height: 400, tag: 'footer' }),
+        ];
+
+        expect(tidyBlocks(blocks)).toHaveLength(3);
+    });
+
+    it('joins two titles in a row and the content under them', () => {
+        const blocks = [content(0), title(1000), title(1150), content(1300)];
+
+        expect(tops(tidyBlocks(blocks))).toEqual([
+            [0, 900],
+            [1000, 1200],
+        ]);
+    });
+
+    it('joins an empty spacer to the section above', () => {
+        const spacer = block({
+            top: 900,
+            height: 300,
+            headings: [],
+            text: '',
+            textLength: 0,
+        });
+
+        expect(tops(tidyBlocks([content(0), spacer, content(1200)]))).toEqual([
+            [0, 1200],
+            [1200, 900],
+        ]);
+    });
+
+    it('keeps real sections and the first block alone', () => {
+        const blocks = [
+            title(0, { isFirst: true }),
+            content(120),
+            content(1020),
+        ];
+
+        expect(tidyBlocks(blocks)).toHaveLength(3);
+    });
+});
+
+describe('buildSections never returns a title-only section', () => {
+    it('merges titles on every device, full width', () => {
+        // Arrange: the title is measured on desktop and mobile.
+        const blocks = [
+            content(0),
+            title(1000, {
+                boxes: {
+                    desktop: { x: 200, y: 1000, width: 900, height: 120 },
+                    mobile: { x: 16, y: 1500, width: 300, height: 160 },
+                },
+            }),
+            content(1200, {
+                boxes: {
+                    desktop: { x: 0, y: 1200, width: 1440, height: 900 },
+                    mobile: { x: 0, y: 1700, width: 390, height: 1400 },
+                },
+            }),
+        ];
+
+        // Act
+        const sections = buildSections(blocks, SIZES);
+
+        // Assert: one section from the title down, on both devices.
+        expect(sections).toHaveLength(2);
+        expect(sections[1].boxes).toEqual({
+            desktop: { x: 0, y: 1000, width: 1440, height: 1100 },
+            mobile: { x: 0, y: 1500, width: 390, height: 1600 },
+        });
+        expect(sections[1].structured_data.copy.headings[0]).toBe(
+            'Explore pricing for all products',
+        );
+    });
+
+    it('applies a learned type to the content, not the title above it', () => {
+        // The title is 300 px, too tall for mergeIntroBlocks(), so it is
+        // joined by tidyBlocks(), after the lesson key is fixed.
+        const blocks = [
+            content(0),
+            title(900, { height: 300 }),
+            content(1200, { headings: ['What our customers say'] }),
+        ];
+        const lessons = {
+            type_by_heading: { 'what our customers say': 'testimonials' },
+        };
+
+        const sections = buildSections(blocks, SIZES, lessons);
+
+        expect(sections[1].section_type).toBe('testimonials');
+    });
+
+    it('leaves no title-only group behind (the final check)', () => {
+        const blocks = [content(0), title(1000), content(1200), title(2200)];
+
+        expect(titleOnlyLeft(blocks)).toBe(0);
+        expect(
+            tidyBlocks(blocks.map((item) => ({ ...item }))).filter(isTitleOnly),
+        ).toHaveLength(0);
+    });
+
+    it('groups blocks the same way for structures', () => {
+        const blocks = [content(0), title(1000), content(1200)];
+
+        const keys = groupBlocks(blocks).map(blockKey);
+
+        expect(keys[1]).toBe(`${blocks[1].path} + ${blocks[2].path}`);
+    });
+});
+
+describe('mergeIntroBlocks and the footer', () => {
+    it('does not join a heading strip to the footer', () => {
+        const blocks = [
+            content(0),
+            block({ top: 1000, height: 150, headings: ['Still here?'] }),
+            block({ top: 1150, height: 400, tag: 'footer' }),
+        ];
+
+        expect(mergeIntroBlocks(blocks)).toHaveLength(3);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 8. Rule order
+// ──────────────────────────────────────────────
+// Two blocks the rules both call "testimonials" (they hold quotes).
+const quotes = (top, overrides = {}) =>
+    block({ top, height: 800, quotes: 3, images: 3, ...overrides });
+
+describe('title merge, then same-type merge', () => {
+    it('joins a title to its content once, then the same-type neighbour', () => {
+        // Arrange: hero, a 300 px title, two testimonial blocks, footer.
+        // The title is too tall for mergeIntroBlocks(), so tidyBlocks()
+        // joins it; mergeSameType() then joins the two testimonials.
+        const blocks = [
+            content(0, { isFirst: true }),
+            title(900, { height: 300, headings: ['Loved by teams'] }),
+            quotes(1200, { headings: ['What our customers say'] }),
+            quotes(2000, { headings: [] }),
+            block({ tag: 'footer', top: 2800, height: 400, isLast: true }),
+        ];
+
+        // Act
+        const sections = buildSections(blocks, SIZES);
+
+        // Assert: one testimonials section from the title down, headings
+        // listed once each, and positions renumbered.
+        expect(
+            sections.map((section) => [section.position, section.section_type]),
+        ).toEqual([
+            [1, 'hero'],
+            [2, 'testimonials'],
+            [3, 'footer'],
+        ]);
+        expect(sections[1].boxes.desktop).toEqual({
+            x: 0,
+            y: 900,
+            width: 1440,
+            height: 1900,
+        });
+        expect(sections[1].structured_data.copy.headings).toEqual([
+            'Loved by teams',
+            'What our customers say',
+        ]);
+        expect(titleOnlyLeft(blocks)).toBe(0);
+    });
+
+    it('keeps the first half richer copy when same-type sections join', () => {
+        const first = quotes(900, { headings: ['What our customers say'] });
+        const blocks = [
+            content(0, { isFirst: true }),
+            first,
+            quotes(1700, { headings: [] }),
+        ];
+
+        const sections = buildSections(
+            blocks,
+            SIZES,
+            {},
+            {
+                [blockKey(first)]: structure,
+            },
+        );
+
+        expect(sections).toHaveLength(2);
+        expect(sections[1].structured_data.copy.headline).toBe(
+            'Financial infrastructure',
+        );
+        expect(sections[1].structured_data.layout).toBeDefined();
     });
 });

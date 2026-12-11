@@ -53,7 +53,12 @@ import {
 } from './lib/measure.mjs';
 import { blockingOverlays } from './lib/overlays.mjs';
 import { isAllowed, parseRobots } from './lib/robots.mjs';
-import { blockKey, buildSections, mergeIntroBlocks } from './lib/sections.mjs';
+import {
+    blockKey,
+    buildSections,
+    groupBlocks,
+    titleOnlyLeft,
+} from './lib/sections.mjs';
 import { rowProfile, snapBoxes } from './lib/snap.mjs';
 import { extractSection } from './lib/structure.mjs';
 import { captureTiles, heightMoved } from './lib/tiles.mjs';
@@ -490,7 +495,12 @@ async function capturePage(
                             'No sections found on the page.',
                         );
                     }
-                    structures = await readStructures(page, blocks, url);
+                    structures = await readStructures(
+                        page,
+                        blocks,
+                        url,
+                        input.lessons ?? {},
+                    );
                 } else {
                     const rects = await page.evaluate(
                         measurePaths,
@@ -538,6 +548,11 @@ async function capturePage(
         input.lessons ?? {},
         structures,
     );
+    // Final check: a section that is only a small title is rejected in
+    // review, so the log says how many are left (it should be 0).
+    log(
+        `${url}: ${sections.length} section(s), ${titleOnlyLeft(blocks, input.lessons ?? {})} title-only`,
+    );
     if (sections.length === 0) {
         throw new CaptureFailure(
             'segment',
@@ -564,11 +579,11 @@ async function capturePage(
 // Reads the layout tree of every desktop section, merged the same way
 // buildSections() merges them. Only adds detail, so a section that cannot
 // be read keeps the station's basic structured_data.
-async function readStructures(page, blocks, url) {
+async function readStructures(page, blocks, url, lessons) {
     const structures = {};
-    const groups = mergeIntroBlocks(
-        blocks.map((block) => ({ ...block, boxes: { ...block.boxes } })),
-    );
+    // The same grouping as buildSections(), so every section finds its
+    // structure under blockKey().
+    const groups = groupBlocks(blocks, lessons);
     for (const group of groups) {
         try {
             structures[blockKey(group)] = await page.evaluate(extractSection, {
