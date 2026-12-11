@@ -675,7 +675,7 @@ async function main() {
 
     // Google Chrome when installed, so H.264 product videos can be drawn
     // (see lib/browser.mjs). browser_version records which one ran.
-    const { browser, channel } = await launchBrowser(chromium, log);
+    const { browser, channel } = await launchBrowser(chromium, log, DENSITY);
     const output = [];
     const blocker = await loadBlocker(CACHE_DIR).catch((error) => {
         log(`ad blocking off: ${error.message}`);
