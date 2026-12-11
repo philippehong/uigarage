@@ -7,7 +7,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Types       - page props
+ * 1. Types       - page props (search and device come from spec 005)
  * 2. PagesIndex  - the page
  * 3. Results     - loading, empty or full grid
  * ---------------------------------------------------------
@@ -31,6 +31,7 @@ import { clearHref } from '@/lib/browse-url';
 import type {
     BrowseFilters,
     BrowsePages,
+    Device,
     Seo as SeoData,
 } from '@/types/public';
 
@@ -41,12 +42,21 @@ type Props = {
     pages: BrowsePages;
     filters: BrowseFilters;
     seo: SeoData;
+    // Set by the global search dialog (spec 005).
+    search?: string | null;
+    device?: Device | null;
 };
 
 // ──────────────────────────────────────────────
 // 2. PagesIndex
 // ──────────────────────────────────────────────
-export default function PagesIndex({ pages, filters, seo }: Props) {
+export default function PagesIndex({
+    pages,
+    filters,
+    seo,
+    search = null,
+    device = null,
+}: Props) {
     // One page type is a landing page ("Pricing pages"); several are a
     // filtered view of all pages.
     const type =
@@ -67,9 +77,19 @@ export default function PagesIndex({ pages, filters, seo }: Props) {
                         {lede}
                     </p>
                 </div>
-                <FilterBar filters={filters} total={pages.total} />
+                <FilterBar
+                    filters={filters}
+                    total={pages.total}
+                    search={search}
+                    device={device}
+                />
                 <ErrorBoundary message="The results did not load. Try again.">
-                    <Results pages={pages} filters={filters} />
+                    <Results
+                        pages={pages}
+                        filters={filters}
+                        filtered={Boolean(search)}
+                        device={device}
+                    />
                 </ErrorBoundary>
                 <Pagination page={pages} />
             </div>
@@ -85,14 +105,21 @@ export default function PagesIndex({ pages, filters, seo }: Props) {
 function Results({
     pages,
     filters,
+    filtered,
+    device,
 }: {
     pages: BrowsePages;
     filters: BrowseFilters;
+    // True when a word search narrows the list too.
+    filtered: boolean;
+    device: Device | null;
 }) {
     const navigating = useNavigating();
-    const hasFilters = Object.values(filters.active).some(
-        (values) => values.length > 0,
-    );
+    const hasFilters =
+        filtered ||
+        Object.values(filters.active).some(
+            (values) => (values ?? []).length > 0,
+        );
 
     if (navigating) {
         return <SkeletonGrid count={Math.min(9, pages.items.length || 9)} />;
@@ -108,7 +135,7 @@ function Results({
                 </p>
                 {hasFilters ? (
                     <Link
-                        href={clearHref('pages')}
+                        href={clearHref('pages', null, device)}
                         className="inline-flex h-10 items-center rounded-pill bg-brand px-4 text-label text-on-brand hover:bg-brand-hover"
                     >
                         Clear filters

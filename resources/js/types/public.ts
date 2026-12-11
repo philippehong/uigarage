@@ -78,11 +78,18 @@ export type FilterOption = {
 };
 
 // Every category can hold several values (spec 004). An empty list means
-// the category is not filtered.
-export type ActiveFilters = Record<
-    FilterKey | 'type',
-    { slug: string; name: string }[]
->;
+// the category is not filtered. Website, section type and keyword come
+// from the global search (spec 005) and are optional, so older fixtures
+// and the /sites list still type-check.
+export type ActiveValue = { slug: string; name: string };
+
+export type SearchFilterKey = 'site' | 'section' | 'keyword';
+
+export type ActiveFilters = Record<FilterKey | 'type', ActiveValue[]> &
+    Partial<Record<SearchFilterKey, ActiveValue[]>>;
+
+// The capture device a list shows. Null means each page's default.
+export type Device = 'desktop' | 'tablet' | 'mobile';
 
 // Which list a filter link points at: /pages or /sites.
 export type BrowseTarget = 'pages' | 'sites';

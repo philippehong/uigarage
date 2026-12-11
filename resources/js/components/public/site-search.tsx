@@ -2,24 +2,23 @@
  * SiteSearch
  *
  * The site search box: a search icon, the field, a "/" key hint and a
- * Search button, all in one pill (DESIGN.md search fields). Used big in
- * the home hero and small in the top bar of every other page. It always
- * searches /sites (name, domain, description, industry), keeping any
- * filters picked on /sites.
+ * Search button, all in one pill (DESIGN.md search fields). Used on the
+ * /sites list (the top bar and home hero open the global search dialog
+ * instead, spec 005). It always searches /sites (name, domain,
+ * description, industry), keeping any filters picked on /sites.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Sizes      - nav (40 px), normal (48 px) and hero (68 px)
  * 2. SiteSearch - the GET form, Inertia visit on submit
- * 3. NavSearch  - the top bar version, fed from the current page
- * 4. useSlashToFocus() - "/" anywhere focuses the field
+ * 3. useSlashToFocus() - "/" anywhere focuses the field
  * ---------------------------------------------------------
  *
  * Dependencies: lib/browse-url, lucide-react
- * Used by: pages/home.tsx, layouts/public-layout.tsx
+ * Used by: pages/sites/index.tsx
  */
 
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
@@ -150,44 +149,7 @@ export default function SiteSearch({
 }
 
 // ──────────────────────────────────────────────
-// 3. NavSearch
-// ──────────────────────────────────────────────
-// On /sites the bar shows the current search and keeps the picked
-// filters. Anywhere else it starts empty. The key resets the field when
-// the search changes, for example after "Clear all".
-type SearchPageProps = {
-    filters?: { active?: ActiveFilters };
-    search?: string | null;
-};
-
-export function NavSearch({
-    placement,
-    className,
-}: {
-    placement: 'bar' | 'row';
-    className?: string;
-}) {
-    const { url, props } = usePage<SearchPageProps>();
-    const onSites = /^\/sites(\?|$)/.test(url);
-    const search = onSites ? (props.search ?? null) : null;
-
-    return (
-        <SiteSearch
-            key={search ?? ''}
-            size="nav"
-            id={`site-search-${placement}`}
-            slashToFocus={placement === 'bar'}
-            search={search}
-            filters={
-                onSites ? (props.filters?.active ?? NO_FILTERS) : NO_FILTERS
-            }
-            className={className}
-        />
-    );
-}
-
-// ──────────────────────────────────────────────
-// 4. useSlashToFocus()
+// 3. useSlashToFocus()
 // ──────────────────────────────────────────────
 // Like GitHub: "/" jumps to search. Ignored while typing in another
 // field, so a "/" in a form still types a slash.

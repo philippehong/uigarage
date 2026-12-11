@@ -4,16 +4,48 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Fixtures - seo and one site card
- * 2. Home     - search, newest sites, total link, empty state
+ * 2. Home     - search trigger, newest sites, total link, empty state
  * ---------------------------------------------------------
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import {
+    fireEvent,
+    render as baseRender,
+    screen,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import GlobalSearchProvider from '@/components/public/global-search/search-provider';
 import Home from '@/pages/home';
 import type { Seo, SiteCard } from '@/types/public';
 
 vi.mock('@/components/public/seo', () => ({ default: () => null }));
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: () => ({ url: '/', props: {} }),
+    router: { visit: vi.fn(), on: () => () => undefined },
+}));
+
+// The hero trigger opens the dialog owned by the public layout's
+// provider, so the page renders inside it, as in the app.
+function render(ui: ReactElement) {
+    return baseRender(<GlobalSearchProvider>{ui}</GlobalSearchProvider>);
+}
+
+beforeEach(() => {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+            ok: true,
+            json: async () => ({
+                groups: [],
+                browse: null,
+                total: 0,
+                items: [],
+            }),
+        })),
+    );
+});
 
 // ──────────────────────────────────────────────
 // 1. Fixtures
@@ -64,27 +96,30 @@ describe('Home', () => {
         ).toBe('/sites');
     });
 
-    it('leads with a site search that goes to /sites', () => {
+    it('leads with a search that opens the global search', () => {
         render(<Home sites={[site]} total={1} pageTotal={2} seo={seo} />);
 
-        const form = screen.getByRole('search');
-        expect(form.getAttribute('action')).toBe('/sites');
-        expect(screen.getByLabelText('Search sites')).toBeTruthy();
         expect(
             screen
                 .getByRole('link', { name: 'browse all pages' })
                 .getAttribute('href'),
         ).toBe('/pages');
+
+        fireEvent.click(
+            document.querySelector(
+                '[data-search-trigger="hero"]',
+            ) as HTMLElement,
+        );
+
+        expect(screen.getByRole('dialog')).toBeTruthy();
     });
 
-    it('focuses the search when "/" is pressed', () => {
+    it('opens the search when "/" is pressed', () => {
         render(<Home sites={[site]} total={1} pageTotal={2} seo={seo} />);
 
         fireEvent.keyDown(window, { key: '/' });
 
-        expect(document.activeElement).toBe(
-            screen.getByLabelText('Search sites'),
-        );
+        expect(screen.getByRole('dialog')).toBeTruthy();
     });
 
     it('explains an empty library', () => {

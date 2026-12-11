@@ -1,9 +1,9 @@
 /**
  * Home
  *
- * The public home page: a centered headline, a big site search bar, a
- * quiet link into the page list, and the newest published websites as
- * cards (spec 004; spec 002 listed pages).
+ * The public home page: a centered headline, a big search trigger that
+ * opens the global search dialog (spec 005), a quiet link into the page
+ * list, and the newest published websites as cards (spec 004).
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -19,7 +19,7 @@ import { Link } from '@inertiajs/react';
 import { PageCardGrid } from '@/components/public/page-card';
 import Seo from '@/components/public/seo';
 import SiteCard from '@/components/public/site-card';
-import SiteSearch from '@/components/public/site-search';
+import { SearchTrigger } from '@/components/public/global-search/search-provider';
 import type { Seo as SeoData, SiteCard as SiteCardData } from '@/types/public';
 
 // ──────────────────────────────────────────────
@@ -50,7 +50,7 @@ export default function Home({ sites, total, seo }: Props) {
                         Open any page to see every section outlined. Copy a
                         section to your AI tool as an image with its details.
                     </p>
-                    <SiteSearch size="hero" className="mt-3 max-w-2xl" />
+                    <SearchTrigger size="hero" className="mt-3 max-w-2xl" />
                     <p className="text-small text-ink-muted">
                         or{' '}
                         <Link

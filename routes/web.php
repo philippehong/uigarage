@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\MasterImageController;
 use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
 use App\Http\Controllers\PublicSite\PageController;
+use App\Http\Controllers\PublicSite\SearchController;
 use App\Http\Controllers\PublicSite\SiteBrowseController;
 use App\Http\Controllers\PublicSite\WebsiteController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,13 @@ Route::get('sites/{website:slug}', WebsiteController::class)->name('sites.show')
 Route::get('sites/{website:slug}/{page:slug}', PageController::class)
     ->scopeBindings()
     ->name('sites.page');
+
+// Global search dialog (spec 005): JSON the dialog calls while a person
+// types. Rate limited because every keystroke can call it.
+Route::middleware('throttle:120,1')->prefix('search')->name('search.')->group(function () {
+    Route::get('suggest', [SearchController::class, 'suggest'])->name('suggest');
+    Route::get('preview', [SearchController::class, 'preview'])->name('preview');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

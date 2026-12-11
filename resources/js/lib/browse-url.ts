@@ -8,7 +8,9 @@
  *
  * On /pages a single page type lives in the path (/pages/pricing), which
  * is a real landing page; two or more go in the query. /sites always
- * keeps the type in the query, and also keeps the search text.
+ * keeps the type in the query. Both lists keep the search text: on
+ * /sites it searches websites, on /pages the words in screenshots
+ * (spec 005). /pages also keeps the device the global search picked.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -23,25 +25,46 @@
  * pages/sites/index.tsx
  */
 
-import type { ActiveFilters, BrowseTarget, FilterKey } from '@/types/public';
+import type {
+    ActiveFilters,
+    BrowseTarget,
+    Device,
+    FilterKey,
+    SearchFilterKey,
+} from '@/types/public';
 
 // ──────────────────────────────────────────────
 // 1. Types
 // ──────────────────────────────────────────────
-export type FilterName = FilterKey | 'type';
+export type FilterName = FilterKey | 'type' | SearchFilterKey;
 
-const ORDER: FilterName[] = ['type', 'industry', 'style', 'color'];
+export const FILTER_ORDER: FilterName[] = [
+    'type',
+    'industry',
+    'style',
+    'color',
+    'site',
+    'section',
+    'keyword',
+];
 
-export type LinkState = Record<FilterName, string[]> & { q?: string | null };
+export type LinkState = Partial<Record<FilterName, string[]>> & {
+    q?: string | null;
+    device?: Device | null;
+};
 
-export function stateOf(active: ActiveFilters, q?: string | null): LinkState {
-    return {
-        type: active.type.map((item) => item.slug),
-        industry: active.industry.map((item) => item.slug),
-        style: active.style.map((item) => item.slug),
-        color: active.color.map((item) => item.slug),
-        q: q ?? null,
-    };
+export function stateOf(
+    active: ActiveFilters,
+    q?: string | null,
+    device?: Device | null,
+): LinkState {
+    const state: LinkState = { q: q ?? null, device: device ?? null };
+
+    for (const name of FILTER_ORDER) {
+        state[name] = (active[name] ?? []).map((item) => item.slug);
+    }
+
+    return state;
 }
 
 // ──────────────────────────────────────────────
@@ -51,15 +74,15 @@ export function stateOf(active: ActiveFilters, q?: string | null): LinkState {
 // whatever order a person clicked in. The page number is dropped on
 // purpose: a new filter starts at page 1.
 export function buildHref(target: BrowseTarget, state: LinkState): string {
-    const types = [...state.type].sort();
+    const types = [...(state.type ?? [])].sort();
     const typeInPath = target === 'pages' && types.length === 1;
     const base = typeInPath
         ? `/pages/${encodeURIComponent(types[0])}`
         : `/${target}`;
     const parts: string[] = [];
 
-    for (const name of ORDER) {
-        const values = [...state[name]].sort();
+    for (const name of FILTER_ORDER) {
+        const values = [...(state[name] ?? [])].sort();
 
         if (values.length === 0 || (name === 'type' && typeInPath)) {
             continue;
@@ -68,8 +91,13 @@ export function buildHref(target: BrowseTarget, state: LinkState): string {
         parts.push(`${name}=${values.map(encodeURIComponent).join(',')}`);
     }
 
-    if (target === 'sites' && state.q) {
+    if (state.q) {
         parts.push(`q=${encodeURIComponent(state.q)}`);
+    }
+
+    // Only /pages shows screenshots, so only it knows a device.
+    if (target === 'pages' && state.device) {
+        parts.push(`device=${state.device}`);
     }
 
     return parts.length > 0 ? `${base}?${parts.join('&')}` : base;
@@ -86,9 +114,10 @@ export function toggleHref(
     name: FilterName,
     slug: string,
     q?: string | null,
+    device?: Device | null,
 ): string {
-    const state = stateOf(active, q);
-    const values = state[name];
+    const state = stateOf(active, q, device);
+    const values = state[name] ?? [];
 
     state[name] = values.includes(slug)
         ? values.filter((value) => value !== slug)
@@ -100,19 +129,15 @@ export function toggleHref(
 // ──────────────────────────────────────────────
 // 4. clearHref()
 // ──────────────────────────────────────────────
-// Clears the filters. On /sites the search stays unless asked otherwise,
-// because a person who typed "stripe" rarely means to lose it.
+// Clears the filters. The caller decides whether the search text stays:
+// on /sites it does, because a person who typed "stripe" rarely means to
+// lose it. The device always stays, it is a view setting, not a filter.
 export function clearHref(
     target: BrowseTarget = 'pages',
     q?: string | null,
+    device?: Device | null,
 ): string {
-    return buildHref(target, {
-        type: [],
-        industry: [],
-        style: [],
-        color: [],
-        q: q ?? null,
-    });
+    return buildHref(target, { q: q ?? null, device: device ?? null });
 }
 
 // ──────────────────────────────────────────────
