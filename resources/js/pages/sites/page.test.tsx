@@ -4,7 +4,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Fixtures      - a page with two sections
- * 2. outlineStyle  - box to percentages
+ * 2. outlineStyle  - box to percentages, outlineCorners for rounding
  * 3. PageView      - outlines, list, device tabs, empty and preparing states
  * 4. Anchor        - #slug highlights the section
  * 5. Categories    - each group under its title
@@ -15,7 +15,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { outlineStyle } from '@/components/public/page-canvas';
+import { outlineCorners, outlineStyle } from '@/components/public/page-canvas';
 import PageView from '@/pages/sites/page';
 import type { PageDetail, PageSection, Seo } from '@/types/public';
 
@@ -129,6 +129,31 @@ describe('outlineStyle', () => {
             width: '50.0000%',
             height: '25.0000%',
         });
+    });
+});
+
+describe('outlineCorners', () => {
+    const page = { width: 1440, height: 4000 };
+
+    it('rounds the top corners of a full-width first section', () => {
+        expect(
+            outlineCorners({ x: 0, y: 0, width: 1440, height: 80 }, page),
+        ).toBe('rounded-tl-lg rounded-tr-lg');
+    });
+
+    it('rounds the bottom corners of a full-width last section', () => {
+        expect(
+            outlineCorners({ x: 0, y: 3600, width: 1440, height: 400 }, page),
+        ).toBe('rounded-bl-lg rounded-br-lg');
+    });
+
+    it('leaves a section in the middle or inset square', () => {
+        expect(
+            outlineCorners({ x: 0, y: 900, width: 1440, height: 600 }, page),
+        ).toBe('');
+        expect(
+            outlineCorners({ x: 120, y: 0, width: 1200, height: 80 }, page),
+        ).toBe('');
     });
 });
 

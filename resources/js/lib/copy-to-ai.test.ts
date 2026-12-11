@@ -6,11 +6,16 @@
  * 1. Clipboard path   - image and JSON in one item
  * 2. Fallbacks        - no ClipboardItem, permission denied
  * 3. fileBaseName()   - names from the source URL
+ * 4. downloadSectionImage() - PNG, or the WebP when the canvas fails
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { copySectionToAi, fileBaseName } from '@/lib/copy-to-ai';
+import {
+    copySectionToAi,
+    downloadSectionImage,
+    fileBaseName,
+} from '@/lib/copy-to-ai';
 import type { CopyEnv } from '@/lib/copy-to-ai';
 import type { CopyPayload } from '@/types/public';
 
@@ -116,5 +121,35 @@ describe('copySectionToAi', () => {
 describe('fileBaseName', () => {
     it('joins website, page and section slugs', () => {
         expect(fileBaseName(payload)).toBe('acme-pricing-pricing-table');
+    });
+});
+
+// ──────────────────────────────────────────────
+// 4. downloadSectionImage()
+// ──────────────────────────────────────────────
+describe('downloadSectionImage', () => {
+    it('saves only the PNG, named after the section', async () => {
+        const env = makeEnv();
+
+        await downloadSectionImage('/img.webp', payload, env);
+
+        expect(env.downloads).toEqual(['acme-pricing-pricing-table.png']);
+    });
+
+    it('saves the WebP as served when the PNG cannot be made', async () => {
+        const env = makeEnv({
+            toPng: async () => {
+                throw new Error('tainted canvas');
+            },
+        });
+        const fetchMock = vi
+            .spyOn(globalThis, 'fetch')
+            .mockResolvedValue(new Response('webp'));
+
+        await downloadSectionImage('/img.webp', payload, env);
+
+        expect(fetchMock).toHaveBeenCalledWith('/img.webp');
+        expect(env.downloads).toEqual(['acme-pricing-pricing-table.webp']);
+        fetchMock.mockRestore();
     });
 });
