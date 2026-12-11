@@ -14,7 +14,7 @@
  * 1. present()   - the whole page
  * 1b. summary()  - two-sentence TLDR (Summaries), also the meta description
  * 2. devices()   - devices that have tiles, desktop first
- * 3. section()   - one visible section
+ * 3. section()   - one visible section, with its Style card (spec 006 US4)
  * 4. facets()    - titled category groups: page type, industry, style, colors
  * 5. siblings()  - previous and next page of the same website
  * 6. social()    - the Social preview card: OG image copy, title, text (spec 006 US6)
@@ -28,12 +28,16 @@ namespace App\Http\Presenters;
 
 use App\Enums\ColorBucketKind;
 use App\Enums\Device;
+use App\Features\StyleGuides;
 use App\Models\ColorBucket;
 use App\Models\Keyword;
 use App\Models\Page;
 use App\Models\Section;
 use App\Models\Style;
+use App\Models\User;
+use App\Services\StyleGuides\SectionStyle;
 use App\Support\PageTitle;
+use App\Support\ReleaseFlags;
 use App\Support\Summaries;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -42,9 +46,14 @@ class PageDetailPresenter
     // ──────────────────────────────────────────────
     // 1. present()
     // ──────────────────────────────────────────────
+    // `$viewer` decides the Style card: it shows only with the
+    // style-guides flag on for them, and its copy texts only for Pro.
     /** @return array<string, mixed> */
-    public static function present(Page $page): array
+    public static function present(Page $page, ?User $viewer = null): array
     {
+        $styleCards = ReleaseFlags::active(StyleGuides::NAME, $viewer);
+        $isPro = (bool) $viewer?->isPro();
+
         $page->loadMissing([
             'website.industry', 'website.styles', 'pageType',
             'sections.sectionType', 'sections.styles', 'sections.keywords', 'sections.colorBuckets',
@@ -71,7 +80,7 @@ class PageDetailPresenter
             'siblings' => self::siblings($page),
             'social' => self::social($page),
             'devices' => self::devices($page),
-            'sections' => $sections->map(fn (Section $section) => self::section($section))->values()->all(),
+            'sections' => $sections->map(fn (Section $section) => self::section($section, $styleCards, $isPro))->values()->all(),
         ];
     }
 
@@ -123,7 +132,7 @@ class PageDetailPresenter
     // Boxes, images and copy payloads are keyed by device, so switching
     // the device tab needs no new request.
     /** @return array<string, mixed> */
-    private static function section(Section $section): array
+    private static function section(Section $section, bool $styleCards = false, bool $isPro = false): array
     {
         $boxes = [];
         $images = [];
@@ -147,6 +156,8 @@ class PageDetailPresenter
             'boxes' => $boxes,
             'images' => $images,
             'copy' => $copy,
+            // Null hides the Style button (no measured tokens, or flag off).
+            'style' => $styleCards ? SectionStyle::present($section, $isPro) : null,
         ];
     }
 

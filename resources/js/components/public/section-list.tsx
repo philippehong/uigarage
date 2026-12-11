@@ -25,6 +25,7 @@ import { useState } from 'react';
 import CopyToAiButton from '@/components/public/copy-to-ai-button';
 import DownloadImageButton from '@/components/public/download-image-button';
 import FullPageDownloadButton from '@/components/public/full-page-download-button';
+import SectionStyleButton from '@/components/public/section-style-card';
 import {
     Sheet,
     SheetContent,
@@ -91,6 +92,14 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
                                     label={name}
                                     className="h-7 w-7"
                                 />
+                                {section.style ? (
+                                    <SectionStyleButton
+                                        style={section.style}
+                                        label={name}
+                                        compact
+                                        className="h-7 w-7"
+                                    />
+                                ) : null}
                                 <CopyToAiButton
                                     imageUrl={image.src}
                                     payload={payload}

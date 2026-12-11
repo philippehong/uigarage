@@ -160,6 +160,23 @@ export type PageSection = {
     boxes: Partial<Record<DeviceKey, Box>>;
     images: Partial<Record<DeviceKey, PublicImage | null>>;
     copy: Partial<Record<DeviceKey, CopyPayload>>;
+    // The Style card (spec 006, US4). Null: no measured style, or the
+    // style-guides flag is off for this person.
+    style?: SectionStyle | null;
+};
+
+// Values measured on the live section, most used first. `exports` only
+// reaches Pro members; for others it is null and the card shows Get Pro.
+export type SectionStyle = {
+    fonts: string[];
+    sizes: number[];
+    weights: number[];
+    colors: string[];
+    surfaces: string[];
+    gaps: number[];
+    radii: number[];
+    shadows: string[];
+    exports: { css: string; tailwind: string } | null;
 };
 
 // A titled group of categories ("Style": Modern, Tech). Colors carry a

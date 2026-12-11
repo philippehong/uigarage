@@ -46,7 +46,7 @@ class PageController extends Controller
         $page->setRelation('website', $website);
 
         return Inertia::render('sites/page', [
-            'page' => PageDetailPresenter::present($page),
+            'page' => PageDetailPresenter::present($page, $request->user()),
             'seo' => $this->seo($page),
             // Shown only with a built guide and the flag on (spec 006).
             'style_guide_href' => StyleGuideLink::for($website, $request->user()),

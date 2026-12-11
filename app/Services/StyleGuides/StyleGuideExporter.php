@@ -16,6 +16,8 @@
  * 5. css()        - :root { ... }
  * 6. json()       - DTCG tokens ($value, $type) grouped by kind
  * 7. Helpers      - font stack, colour names
+ * 8. forSection() - one section's values as tokens (Style card, US4)
+ *    sectionCss(), sectionTailwind() - the card's two copy formats
  * ---------------------------------------------------------
  *
  * @see specs/006-site-style-guide/research.md R10
@@ -227,18 +229,8 @@ class StyleGuideExporter
     private function block(string $selector, array $guide): string
     {
         $name = (string) ($guide['website']['name'] ?? 'site');
-        $lines = ["/* {$name} style guide by UI Garage. Measured from the live site. */", "{$selector} {"];
-        $group = null;
-        foreach ($this->tokens($guide) as $token) {
-            if ($group !== null && $group !== $token['group']) {
-                $lines[] = '';
-            }
-            $group = $token['group'];
-            $lines[] = "  --{$token['name']}: {$token['value']};";
-        }
-        $lines[] = '}';
 
-        return implode("\n", $lines)."\n";
+        return $this->tokenBlock($selector, $this->tokens($guide), "{$name} style guide by UI Garage. Measured from the live site.");
     }
 
     // ──────────────────────────────────────────────
@@ -269,5 +261,67 @@ class StyleGuideExporter
     private function rem(int $px): string
     {
         return rtrim(rtrim(number_format($px / 16, 4, '.', ''), '0'), '.').'rem';
+    }
+
+    // ──────────────────────────────────────────────
+    // 8. forSection()
+    // ──────────────────────────────────────────────
+    // A section has no roles (we cannot tell its heading font from its
+    // body font for sure), so values are numbered by how much they are
+    // used: font-1 is the main font, text-1 the largest size. Same token
+    // kinds and units as the site guide, so the two paste together.
+    /**
+     * @param  array<string, mixed>  $style  from SectionStyle::present()
+     * @return list<array{group: string, name: string, type: string, value: string|int|float}>
+     */
+    public function forSection(array $style): array
+    {
+        $tokens = [];
+        $add = function (string $group, string $prefix, string $type, array $values, callable $format) use (&$tokens) {
+            foreach (array_values($values) as $index => $value) {
+                $tokens[] = ['group' => $group, 'name' => "{$prefix}-".($index + 1), 'type' => $type, 'value' => $format($value)];
+            }
+        };
+
+        $add('font', 'font', 'fontFamily', (array) ($style['fonts'] ?? []), fn (string $name) => $this->fontStack($name, 'body'));
+        $add('text', 'text', 'dimension', (array) ($style['sizes'] ?? []), fn (int $px) => $this->rem($px));
+        $add('weight', 'font-weight', 'fontWeight', (array) ($style['weights'] ?? []), fn (int $weight) => $weight);
+        $add('color', 'color-text', 'color', (array) ($style['colors'] ?? []), fn (string $hex) => $hex);
+        $add('color', 'color-surface', 'color', (array) ($style['surfaces'] ?? []), fn (string $hex) => $hex);
+        $add('spacing', 'spacing', 'dimension', (array) ($style['gaps'] ?? []), fn (int $px) => $this->rem($px));
+        $add('radius', 'radius', 'dimension', (array) ($style['radii'] ?? []), fn (int $px) => $px >= 999 ? '9999px' : "{$px}px");
+        $add('shadow', 'shadow', 'shadow', (array) ($style['shadows'] ?? []), fn (string $shadow) => $shadow);
+
+        return $tokens;
+    }
+
+    /** @param array<string, mixed> $style */
+    public function sectionCss(array $style): string
+    {
+        return $this->tokenBlock(':root', $this->forSection($style), 'Section style by UI Garage. Measured from the live site.');
+    }
+
+    /** @param array<string, mixed> $style */
+    public function sectionTailwind(array $style): string
+    {
+        return $this->tokenBlock('@theme', $this->forSection($style), 'Section style by UI Garage. Measured from the live site.');
+    }
+
+    // One custom property per line, a blank line between groups.
+    /** @param list<array{group: string, name: string, type: string, value: string|int|float}> $tokens */
+    private function tokenBlock(string $selector, array $tokens, string $comment): string
+    {
+        $lines = ["/* {$comment} */", "{$selector} {"];
+        $group = null;
+        foreach ($tokens as $token) {
+            if ($group !== null && $group !== $token['group']) {
+                $lines[] = '';
+            }
+            $group = $token['group'];
+            $lines[] = "  --{$token['name']}: {$token['value']};";
+        }
+        $lines[] = '}';
+
+        return implode("\n", $lines)."\n";
     }
 }
