@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\Billing\BillingStatus;
 use App\Support\ReleaseFlags;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -47,6 +48,9 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user,
                 // Pro unlocks style guide parts and copies (spec 006).
                 'is_pro' => $user?->isPro() ?? false,
+                // "staff", "pro" or "free" (null for visitors): the top bar
+                // shows a Pro badge or a Pricing link from it (spec 009).
+                'plan' => BillingStatus::plan($user),
             ],
             // Release flags that are on for this person. React only uses
             // them to hide links; routes enforce them on the server.

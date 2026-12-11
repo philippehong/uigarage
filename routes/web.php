@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\MasterImageController;
+use App\Http\Controllers\Billing\CheckoutController;
+use App\Http\Controllers\Billing\PricingController;
+use App\Http\Controllers\Billing\WelcomeController;
 use App\Http\Controllers\PublicSite\FontController;
 use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
@@ -35,6 +38,16 @@ Route::middleware('flag:style-guides')->group(function () {
 Route::get('sites/{website:slug}/{page:slug}', PageController::class)
     ->scopeBindings()
     ->name('sites.page');
+
+// Pro (spec 009, US1). Pricing is public once the flag is on. Buying
+// needs a verified account; Checkout itself is hosted by Stripe.
+Route::middleware('flag:pro-billing')->group(function () {
+    Route::get('pricing', PricingController::class)->name('pricing');
+    Route::middleware(['auth', 'verified'])->group(function () {
+        Route::post('pro/checkout', CheckoutController::class)->name('pro.checkout');
+        Route::get('pro/welcome', WelcomeController::class)->name('pro.welcome');
+    });
+});
 
 // Global search dialog (spec 005): JSON the dialog calls while a person
 // types. Rate limited because every keystroke can call it.

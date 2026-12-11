@@ -19,6 +19,7 @@
 
 namespace App\Support;
 
+use App\Features\ProBilling;
 use App\Features\StyleGuides;
 use App\Models\User;
 use InvalidArgumentException;
@@ -32,6 +33,7 @@ class ReleaseFlags
     /** @var array<string, class-string> */
     public const FLAGS = [
         StyleGuides::NAME => StyleGuides::class,
+        ProBilling::NAME => ProBilling::class,
     ];
 
     // ──────────────────────────────────────────────

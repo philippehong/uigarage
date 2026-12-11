@@ -13,6 +13,7 @@
  * 3b. autofill  - AI driver for industry, style and page type suggestions
  * 3c. type_check - AI section type check after capture (spec 008)
  * 4. public     - public page settings (page size, noindex threshold)
+ * 5. preview_flags - open unreleased features to everyone outside production
  * ---------------------------------------------------------
  *
  * @see specs/001-first-real-slice/contracts/station-api.md
@@ -118,5 +119,15 @@ return [
         'per_page' => 24,
         'index_threshold' => 12,
     ],
+
+    // ──────────────────────────────────────────────
+    // 5. Preview flags (spec 009)
+    // ──────────────────────────────────────────────
+    // Flags that opt in (Pro billing, saves, MCP) are on for every visitor
+    // and member when this is true, so checkout can be tested with a normal
+    // account. Staff are already Pro and would never see Checkout. Off in
+    // production by default, and off in tests (phpunit.xml) so tests see
+    // what production sees unless they turn it on.
+    'preview_flags' => (bool) env('UIGARAGE_PREVIEW_FLAGS', env('APP_ENV', 'production') !== 'production'),
 
 ];

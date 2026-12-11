@@ -16,6 +16,8 @@ void createInertiaApp({
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name === 'home' ||
+                name === 'pricing' ||
+                name.startsWith('pro/') ||
                 name.startsWith('pages/') ||
                 name.startsWith('sites/'):
                 return PublicLayout;
