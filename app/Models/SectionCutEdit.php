@@ -3,13 +3,16 @@
 /**
  * SectionCutEdit
  *
- * One logged change an editor made to the cut lines of a page on the
- * review screen: a line moved, a section split in two, or two sections
- * merged. `review:lessons` reads these rows (spec 007).
+ * One logged fix an editor made on the review screen: a cut line moved,
+ * a section split, merged, added or removed (spec 007), and since spec
+ * 008 a type change, a rejection or a restore too. Each row keeps a small
+ * context snapshot of the block, so the fix can teach later captures
+ * (PageMemory) and the AI type check (SectionTypeChecker) even after the
+ * section itself is gone. `review:lessons` reads these rows.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Constants  - the three actions
+ * 1. Constants  - the actions
  * 2. Attributes - fillable, casts
  * 3. Relations  - page(), user()
  * ---------------------------------------------------------
@@ -28,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property int $id
  * @property int $page_id
+ * @property int|null $website_id
  * @property int|null $user_id
  * @property int|null $section_id
  * @property string $device
@@ -35,11 +39,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $heading
  * @property array{y: int, height: int}|null $box_before
  * @property array{y: int, height: int}|null $box_after
+ * @property string|null $type_before section type slug before a retype
+ * @property string|null $type_after section type slug after a retype
+ * @property array<string, mixed>|null $context see ReviewFixLog::context()
  * @property CarbonImmutable $created_at
  * @property-read Page $page
  * @property-read User|null $user
  */
-#[Fillable(['section_id', 'device', 'action', 'heading', 'box_before', 'box_after'])]
+#[Fillable(['section_id', 'device', 'action', 'heading', 'box_before', 'box_after', 'type_before', 'type_after', 'context'])]
 class SectionCutEdit extends Model
 {
     // ──────────────────────────────────────────────
@@ -57,15 +64,28 @@ class SectionCutEdit extends Model
     // A block removed on purpose: not a section, its area left uncovered.
     public const REMOVE = 'remove';
 
+    // Spec 008: the editor picked another section type.
+    public const RETYPE = 'retype';
+
+    // Spec 008: a section rejected with a reason, or restored.
+    public const REJECT = 'reject';
+
+    public const RESTORE = 'restore';
+
+    // The actions that change boxes (the cut editor), as opposed to tags.
+    public const CUT_ACTIONS = [self::MOVE, self::SPLIT, self::MERGE, self::ADD, self::REMOVE];
+
     // ──────────────────────────────────────────────
     // 2. Attributes
     // ──────────────────────────────────────────────
-    // page_id and user_id are set by the service, never mass assigned.
+    // page_id, website_id and user_id are set by ReviewFixLog, never mass
+    // assigned.
     protected function casts(): array
     {
         return [
             'box_before' => 'array',
             'box_after' => 'array',
+            'context' => 'array',
         ];
     }
 

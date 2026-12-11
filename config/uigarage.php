@@ -11,6 +11,7 @@
  * 2. station    - station client settings (Mac mini) and API claim rules
  * 3. publishing - disks, image sizes and the image script
  * 3b. autofill  - AI driver for industry, style and page type suggestions
+ * 3c. type_check - AI section type check after capture (spec 008)
  * 4. public     - public page settings (page size, noindex threshold)
  * ---------------------------------------------------------
  *
@@ -89,6 +90,16 @@ return [
         // Under the job's 85 s and the queue's 90 s retry_after, so a slow
         // answer is cut off rather than started twice.
         'timeout' => (int) env('UIGARAGE_AUTOFILL_TIMEOUT', 75),
+    ],
+
+    // ──────────────────────────────────────────────
+    // 3c. AI type check (spec 008)
+    // ──────────────────────────────────────────────
+    // After each capture, the autofill driver's AI checks section types
+    // with the editor's closest past fixes as examples. On by default when
+    // that driver is set; false turns it off without touching auto-fill.
+    'type_check' => [
+        'enabled' => (bool) env('UIGARAGE_TYPE_CHECK', true),
     ],
 
     // ──────────────────────────────────────────────

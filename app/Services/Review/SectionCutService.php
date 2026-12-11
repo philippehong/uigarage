@@ -27,7 +27,7 @@
  * 8. saveMerges()    - drop the merged and removed boxes, delete empty sections
  * 8b. deleteSection() - delete one section on every device (section card)
  * 9. renumber()      - positions and slugs in page order
- * 10. log()          - one section_cut_edits row per change
+ * 10. log()          - one fix log row per change (ReviewFixLog)
  * ---------------------------------------------------------
  *
  * Used by: App\Filament\Resources\Pages\Pages\ReviewPage::saveCuts()
@@ -46,13 +46,15 @@ use App\Models\Section;
 use App\Models\SectionCutEdit;
 use App\Models\SectionType;
 use App\Models\User;
-use App\Services\Station\CaptureLessons;
+use App\Services\Learning\ReviewFixLog;
 use App\Support\SlugAllocator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class SectionCutService
 {
+    public function __construct(private readonly ReviewFixLog $fixLog) {}
+
     // ──────────────────────────────────────────────
     // 1. Settings
     // ──────────────────────────────────────────────
@@ -404,10 +406,11 @@ class SectionCutService
     // ──────────────────────────────────────────────
     // 9. renumber()
     // ──────────────────────────────────────────────
+    // Public: PageMemory renumbers after it replays fixes (spec 008).
     // Sections are ordered by where they start, as a share of the page
     // height, on the first device each one has. Slugs are unique per page,
     // and so are positions, so both are cleared to temporary values first.
-    private function renumber(Page $page): void
+    public function renumber(Page $page): void
     {
         $heights = [];
         foreach ($page->captures()->get() as $capture) {
@@ -453,23 +456,14 @@ class SectionCutService
     // ──────────────────────────────────────────────
     // 10. log()
     // ──────────────────────────────────────────────
-    // The heading is the one CaptureLessons compares, so these rows can
-    // later teach the station the same way type corrections do.
+    // One fix log row with the block's context (spec 008): PageMemory
+    // replays these cuts when the page is captured again.
     /**
      * @param  array<string, int>|null  $before
      * @param  array<string, int>|null  $after
      */
     private function log(Page $page, ?User $editor, Device $device, string $action, Section $section, ?array $before, ?array $after, ?int $sectionId = null): void
     {
-        $edit = $page->cutEdits()->make([
-            'section_id' => $sectionId ?? $section->id,
-            'device' => $device->value,
-            'action' => $action,
-            'heading' => CaptureLessons::headingKey($section) ?: null,
-            'box_before' => $before === null ? null : ['y' => $before['y'], 'height' => $before['height']],
-            'box_after' => $after === null ? null : ['y' => $after['y'], 'height' => $after['height']],
-        ]);
-        $edit->user_id = $editor?->id;
-        $edit->save();
+        $this->fixLog->record($page, $editor, $action, $section, $device, $before, $after, sectionId: $sectionId);
     }
 }
