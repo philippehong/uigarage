@@ -20,7 +20,8 @@
  * 3. findBands()    - runs of flat rows
  * 4. snapLine()     - the best line near a y, or the y itself
  * 5. Segment maths  - linesOf(), moveLine(), splitAt(), mergeAt()
- * 5b. Gaps          - withGaps(), addSection(), removeSegment(), removedIds()
+ * 5b. Gaps          - withGaps(), joinGaps(), gapAt(), addSection(),
+ *                     removeSegment(), removedIds()
  * 6. toPayload()    - the list ReviewPage::saveCuts() receives
  * 7. cutEditor()    - the Alpine component
  * ---------------------------------------------------------
@@ -236,7 +237,11 @@ export function mergeAt(segments, index) {
         ? { ...lower, top: upper.top }
         : { ...upper, bottom: lower.bottom };
 
-    return [...segments.slice(0, index), kept, ...segments.slice(index + 2)];
+    return joinGaps([
+        ...segments.slice(0, index),
+        kept,
+        ...segments.slice(index + 2),
+    ]);
 }
 
 // ──────────────────────────────────────────────
@@ -270,6 +275,44 @@ export function withGaps(segments, pageHeight) {
     return result;
 }
 
+// Two gaps next to each other (a section removed beside a gap) are one
+// uncovered area. Kept apart, their labels stacked on top of each other
+// with a cut line over the buttons, and nothing could be clicked.
+export function joinGaps(segments) {
+    const result = [];
+
+    for (const segment of segments) {
+        const previous = result[result.length - 1];
+        if (
+            previous &&
+            kindOf(previous) === 'gap' &&
+            kindOf(segment) === 'gap'
+        ) {
+            result[result.length - 1] = {
+                ...previous,
+                bottom: segment.bottom,
+                removedIds: [
+                    ...(previous.removedIds ?? []),
+                    ...(segment.removedIds ?? []),
+                ],
+            };
+            continue;
+        }
+        result.push(segment);
+    }
+
+    return result;
+}
+
+// The index of the gap under y, or -1. A click in a gap adds a section
+// there instead of cutting it.
+export function gapAt(segments, y) {
+    return segments.findIndex(
+        (segment) =>
+            kindOf(segment) === 'gap' && y >= segment.top && y < segment.bottom,
+    );
+}
+
 export function addSection(segments, index, typeId, label) {
     if (kindOf(segments[index] ?? {}) !== 'gap') return segments;
 
@@ -280,25 +323,30 @@ export function addSection(segments, index, typeId, label) {
     );
 }
 
-// Remove: any section becomes a gap. A saved one keeps its id as
-// removedId, so the server knows it was deleted on purpose and not lost.
-// An added section simply goes back to being a gap.
+// Remove: any section becomes a gap. A saved one adds its id to
+// removedIds, so the server knows it was deleted on purpose and not lost.
+// An added section simply goes back to being a gap. Gaps next to it join.
 export function removeSegment(segments, index) {
     const segment = segments[index];
     if (!segment || kindOf(segment) === 'gap') return segments;
 
-    return segments.map((item, position) =>
-        position === index
-            ? {
-                  ...item,
-                  id: null,
-                  splitFrom: null,
-                  kind: 'gap',
-                  typeId: null,
-                  label: 'Not in any section',
-                  removedId: item.removedId ?? item.id ?? null,
-              }
-            : item,
+    return joinGaps(
+        segments.map((item, position) =>
+            position === index
+                ? {
+                      ...item,
+                      id: null,
+                      splitFrom: null,
+                      kind: 'gap',
+                      typeId: null,
+                      label: 'Not in any section',
+                      removedIds: [
+                          ...(item.removedIds ?? []),
+                          ...(item.id ? [item.id] : []),
+                      ],
+                  }
+                : item,
+        ),
     );
 }
 
@@ -306,8 +354,8 @@ export function removeSegment(segments, index) {
 // section added over it still counts: the new one has its own row.
 export function removedIds(segments) {
     return segments
-        .filter((segment) => kindOf(segment) !== 'section' && segment.removedId)
-        .map((segment) => segment.removedId);
+        .filter((segment) => kindOf(segment) !== 'section')
+        .flatMap((segment) => segment.removedIds ?? []);
 }
 
 // ──────────────────────────────────────────────
@@ -440,6 +488,7 @@ export default function cutEditor(config) {
         },
 
         remove(index) {
+            this.guide = null;
             this.segments = removeSegment(this.segments, index);
         },
 
@@ -527,7 +576,9 @@ export default function cutEditor(config) {
                 );
                 return;
             }
-            this.guide = this.cutPoint(y, event);
+            // No cut guide over a gap: a click there adds a section.
+            this.guide =
+                gapAt(this.segments, y) === -1 ? this.cutPoint(y, event) : null;
         },
 
         drop() {
@@ -544,9 +595,15 @@ export default function cutEditor(config) {
             return splitAt(this.segments, y) ? Math.round(y) : null;
         },
 
-        // A click on the image (not on a line) adds a cut there.
+        // A click on the image (not on a line) adds a cut there. In a
+        // striped gap it adds a section over the gap instead.
         split(event) {
             if (this.dragging !== null) return;
+            const gap = gapAt(this.segments, this.pageY(event));
+            if (gap !== -1) {
+                this.add(gap);
+                return;
+            }
             const cut = this.cutPoint(this.pageY(event), event);
             if (cut !== null) this.segments = splitAt(this.segments, cut);
         },
