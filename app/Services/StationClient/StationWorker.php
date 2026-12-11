@@ -5,12 +5,14 @@
  *
  * One station cycle: claim a website, run the capture script, send every
  * page's masters and result (or failure) to the server, then finish.
+ * Then the AI steps, when this Mac has an AI driver (STATION_AI_DRIVER).
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. runOnce()      - one website end to end; false when there was no work
  * 2. sendPage()     - register, upload masters, post result or failure
  * 3. failAll()      - the script crashed: report every known page failed
+ * 4. runAiSteps()   - ask the server's AI questions with Claude Code, post answers
  * ---------------------------------------------------------
  *
  * @see App\Console\Commands\StationWorkCommand - the loop around it
@@ -18,8 +20,10 @@
 
 namespace App\Services\StationClient;
 
+use App\Exceptions\AutofillException;
 use App\Exceptions\CaptureRunnerException;
 use App\Exceptions\StationApiException;
+use App\Services\Autofill\CliModel;
 use Illuminate\Support\Facades\Log;
 
 class StationWorker
@@ -27,6 +31,7 @@ class StationWorker
     public function __construct(
         private readonly ServerApi $api,
         private readonly CaptureRunner $runner,
+        private readonly CliModel $model,
     ) {}
 
     // ──────────────────────────────────────────────
@@ -69,6 +74,7 @@ class StationWorker
         }
 
         $this->api->finish($website['id']);
+        $this->runAiSteps($website['id']);
 
         return true;
     }
@@ -123,5 +129,43 @@ class StationWorker
                 'message' => mb_substr($message, 0, 1000),
             ]);
         }
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. runAiSteps()
+    // ──────────────────────────────────────────────
+    // After the website is finished, so its pages are already in review
+    // while the AI thinks. One failed question is logged and skipped: the
+    // editor still reviews as before, and the rest still get answered.
+    // Returns how many answers were sent.
+    public function runAiSteps(int $websiteId): int
+    {
+        $model = $this->model->withDriver((string) config('uigarage.station.ai_driver', 'none'));
+        if (! $model->isConfigured()) {
+            return 0;
+        }
+
+        try {
+            $tasks = $this->api->aiTasks($websiteId);
+        } catch (StationApiException $e) {
+            Log::warning('Station could not get the AI steps', ['website_id' => $websiteId, 'error' => $e->getMessage()]);
+
+            return 0;
+        }
+
+        $sent = 0;
+        foreach ($tasks as $task) {
+            try {
+                $answer = $model->complete((string) $task['system'], (string) $task['user'], (array) $task['schema']);
+                $this->api->postAiAnswer((string) $task['kind'], (int) $task['id'], $answer, $model->driver());
+                $sent++;
+            } catch (AutofillException|StationApiException $e) {
+                Log::warning('Station AI step failed', ['kind' => $task['kind'], 'id' => $task['id'], 'error' => $e->getMessage()]);
+            }
+        }
+
+        Log::info('Station AI steps', ['website_id' => $websiteId, 'tasks' => count($tasks), 'answered' => $sent, 'driver' => $model->driver()]);
+
+        return $sent;
     }
 }

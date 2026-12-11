@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -59,6 +60,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $failure_message
  * @property string|null $rejection_reason
  * @property bool $is_truncated
+ * @property Carbon|null $type_checked_at
  * @property int $low_confidence_count
  * @property string|null $tagger_driver
  * @property string|null $tagger_model
@@ -92,6 +94,7 @@ class Page extends Model
             'failed_step' => CaptureStep::class,
             'failure_reason' => FailureReason::class,
             'is_truncated' => 'boolean',
+            'type_checked_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'submitted_at' => 'datetime',
             'published_at' => 'datetime',

@@ -19,6 +19,8 @@
  * 1. Settings     - prompt and limits
  * 2. isEnabled()  - driver set and the check not turned off
  * 3. check()      - one page: ask, then apply sure answers
+ * 3b. aiRequest() / applyAnswer() - the same split in two, for the
+ *     station's own Claude Code (StationAiController)
  * 4. candidates() - sections the AI may retype
  * 5. prompt()     - the facts, the type list and the examples
  * 6. schema()     - the JSON the answer must match
@@ -82,28 +84,67 @@ class SectionTypeChecker
     // the station's guesses stay and the editor reviews as before.
     public function check(Page $page): int
     {
-        if (! $this->isEnabled() || $page->status !== PageStatus::InReview) {
+        if (! $this->isEnabled()) {
             return 0;
         }
 
-        $sections = $this->candidates($page);
-        if ($sections->isEmpty()) {
+        $request = $this->aiRequest($page);
+        if ($request === null) {
             return 0;
         }
-
-        $types = SectionType::query()->with('group')->orderBy('id')->get();
-        $blocks = array_values($sections->map(fn (Section $section) => $this->fixLog->context($page, $section, Device::Desktop))->all());
-        $examples = $this->examples->closest($blocks);
 
         try {
-            $answer = $this->model->complete(self::SYSTEM, $this->prompt($page, $sections, $blocks, $types, $examples), $this->schema($types));
+            $answer = $this->model->complete($request['system'], $request['user'], $request['schema']);
         } catch (AutofillException $exception) {
             Log::warning('Section type check failed', ['page_id' => $page->id, 'error' => $exception->getMessage()]);
 
             return 0;
         }
 
-        $typeIds = $types->pluck('id', 'slug');
+        return $this->applyAnswer($page, $answer, $this->model->driver());
+    }
+
+    // ──────────────────────────────────────────────
+    // 3b. aiRequest() / applyAnswer()
+    // ──────────────────────────────────────────────
+    // Null when there is nothing to ask: the check is off, the page is not
+    // in review, or every section was typed by an editor. Such a page is
+    // marked checked, so the station is not offered it again.
+    /** @return array{system: string, user: string, schema: array<string, mixed>}|null */
+    public function aiRequest(Page $page): ?array
+    {
+        if (! (bool) config('uigarage.type_check.enabled', true) || $page->status !== PageStatus::InReview) {
+            return null;
+        }
+
+        $sections = $this->candidates($page);
+        if ($sections->isEmpty()) {
+            $page->forceFill(['type_checked_at' => now()])->save();
+
+            return null;
+        }
+
+        $types = SectionType::query()->with('group')->orderBy('id')->get();
+        $blocks = array_values($sections->map(fn (Section $section) => $this->fixLog->context($page, $section, Device::Desktop))->all());
+
+        return [
+            'system' => self::SYSTEM,
+            'user' => $this->prompt($page, $sections, $blocks, $types, $this->examples->closest($blocks)),
+            'schema' => $this->schema($types),
+        ];
+    }
+
+    // Candidates are read again here: an editor may have retyped a section
+    // while the AI was thinking, and that choice wins.
+    /** @param array<string, mixed> $answer the AI's JSON, matching schema() */
+    public function applyAnswer(Page $page, array $answer, string $driver): int
+    {
+        if ($page->status !== PageStatus::InReview) {
+            return 0;
+        }
+
+        $sections = $this->candidates($page);
+        $typeIds = SectionType::query()->pluck('id', 'slug');
         $changed = 0;
         foreach ((array) ($answer['sections'] ?? []) as $item) {
             $section = $sections->get((int) ($item['id'] ?? 0));
@@ -124,12 +165,13 @@ class SectionTypeChecker
             $this->cuts->renumber($page);
         }
 
+        $page->forceFill(['type_checked_at' => now()])->save();
+
         Log::info('Section type check', [
             'page_id' => $page->id,
             'checked' => $sections->count(),
             'changed' => $changed,
-            'examples' => count($examples),
-            'driver' => $this->model->driver(),
+            'driver' => $driver,
             'prompt_version' => self::PROMPT_VERSION,
         ]);
 

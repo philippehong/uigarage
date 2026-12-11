@@ -13,6 +13,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. isConfigured() - false when the driver is "none" or unknown
+ *    withDriver()   - a copy that uses another driver (the station's own)
  * 2. complete()     - pick the driver, run it, return the JSON
  * 3. claude()       - claude -p --output-format json --json-schema
  * 4. codex()        - codex exec --output-schema --output-last-message
@@ -32,6 +33,11 @@ class CliModel
 {
     private const DRIVERS = ['claude-cli', 'codex-cli'];
 
+    // Set by withDriver(). The station uses its own driver setting
+    // (STATION_AI_DRIVER), so the server can keep the AI off while the
+    // station, which has Claude Code installed, runs it.
+    private ?string $driverOverride = null;
+
     // ──────────────────────────────────────────────
     // 1. isConfigured()
     // ──────────────────────────────────────────────
@@ -42,7 +48,16 @@ class CliModel
 
     public function driver(): string
     {
-        return (string) config('uigarage.autofill.driver', 'none');
+        return $this->driverOverride ?? (string) config('uigarage.autofill.driver', 'none');
+    }
+
+    // Example: app(CliModel::class)->withDriver('claude-cli')->isConfigured() is true.
+    public function withDriver(string $driver): static
+    {
+        $copy = clone $this;
+        $copy->driverOverride = $driver;
+
+        return $copy;
     }
 
     // ──────────────────────────────────────────────

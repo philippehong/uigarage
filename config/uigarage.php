@@ -45,6 +45,12 @@ return [
         'max_pages' => (int) env('STATION_MAX_PAGES', 25),
         'claim_timeout_minutes' => (int) env('STATION_CLAIM_TIMEOUT_MINUTES', 120),
         'max_master_kilobytes' => 204800,
+        // The station's own AI driver: after each website it asks the
+        // server for the AI steps (auto-fill, section type check), runs
+        // them with Claude Code on this Mac and sends the answers back.
+        // Separate from autofill.driver because the server, in Docker,
+        // has no Claude Code. none, claude-cli or codex-cli.
+        'ai_driver' => env('STATION_AI_DRIVER', 'none'),
     ],
 
     // ──────────────────────────────────────────────
