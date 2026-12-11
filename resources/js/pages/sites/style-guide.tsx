@@ -13,7 +13,7 @@
  * 1. Types        - page props
  * 2. StyleGuide   - header card, page nav, then one block per part
  * 3. Locked       - ProLock with the wording for one part
- * 4. MissingData  - notice when some or all pages have no style data
+ * 4. NoStyleData  - notice when no page has style data yet
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/style-guide/parts, components/public/pro-lock
@@ -127,10 +127,9 @@ export default function StyleGuidePage({
                                     ? ` · Updated ${formatDate(built_at)}`
                                     : ''}
                             </p>
-                            <MissingData
-                                styled={styledPages}
-                                total={built.pages}
-                            />
+                            {hasData ? null : (
+                                <NoStyleData total={built.pages} />
+                            )}
                         </div>
                         {hasData && downloads.length > 0 ? (
                             <DownloadPanel downloads={downloads} />
@@ -255,28 +254,21 @@ function Locked({ part }: { part: string }) {
 }
 
 // ──────────────────────────────────────────────
-// 4. MissingData
+// 4. NoStyleData
 // ──────────────────────────────────────────────
-// Pages captured before the station read styles (fonts, colours, layout)
-// add nothing to the guide. Say so, instead of showing empty blocks.
-function MissingData({ styled, total }: { styled: number; total: number }) {
-    if (styled >= total) {
-        return null;
-    }
-    const missing = total - styled;
-
+// When no page has style data (all captured before the station read
+// fonts, colours and layout), the guide would be empty. Say why.
+// A guide with some styled pages shows no notice: Philippe asked to
+// drop the "Built from X of Y pages" card (2026-12-11).
+function NoStyleData({ total }: { total: number }) {
     return (
         <div
             role="status"
             className="grid max-w-prose gap-1 rounded-lg border border-line bg-surface p-5"
         >
-            <p className="text-label text-ink">
-                {styled === 0
-                    ? 'No style data yet'
-                    : `Built from ${styled} of ${total} pages`}
-            </p>
+            <p className="text-label text-ink">No style data yet</p>
             <p className="text-body text-ink-muted">
-                {missing} {missing === 1 ? 'page was' : 'pages were'} captured
+                {total} {total === 1 ? 'page was' : 'pages were'} captured
                 before we recorded fonts, colours and layout. Approve newer
                 captures, or use Reject and retake on these pages, and the guide
                 rebuilds on its own.

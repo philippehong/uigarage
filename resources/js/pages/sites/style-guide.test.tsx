@@ -236,7 +236,7 @@ describe('StyleGuidePage', () => {
         expect(screen.queryByRole('list', { name: 'Downloads' })).toBeNull();
     });
 
-    it('says how many pages the guide used when some lack style data', () => {
+    it('shows no notice when only some pages lack style data', () => {
         render(
             <StyleGuidePage
                 {...base}
@@ -255,7 +255,8 @@ describe('StyleGuidePage', () => {
             />,
         );
 
-        expect(screen.getByText('Built from 2 of 9 pages')).toBeTruthy();
+        expect(screen.queryByText(/Built from/)).toBeNull();
+        expect(screen.queryByText('No style data yet')).toBeNull();
         expect(screen.getByRole('heading', { name: 'Fonts' })).toBeTruthy();
     });
 
