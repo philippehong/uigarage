@@ -4,7 +4,7 @@
  * PageCardPresenter
  *
  * Turns a publicly visible page into the small array a page card needs:
- * the 4:3 card image, the website and the page type (spec 002, US1).
+ * the 4:3 card image, the website, the path and the page type (spec 002).
  * Only public image URLs go out.
  *
  * Table of Contents:
@@ -40,6 +40,9 @@ class PageCardPresenter
         return [
             'id' => $page->id,
             'url' => self::url($page),
+            // The path on the live site ("/pricing"), shown on the website
+            // page where every card has the same site name.
+            'path' => $page->path ?: '/',
             'title' => $page->title ?: self::label($page),
             'type' => $page->pageType ? ['name' => $page->pageType->name, 'slug' => $page->pageType->slug] : null,
             'website' => self::website($website),

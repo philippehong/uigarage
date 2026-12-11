@@ -45,6 +45,8 @@ export type WebsiteRef = {
 export type PageCard = {
     id: number;
     url: string;
+    // Path on the live site, "/" for the home page.
+    path: string;
     title: string;
     type: { name: string; slug: string } | null;
     website: WebsiteRef;
@@ -196,3 +198,6 @@ export type CopyPayload = {
     source: string;
     image: { device: DeviceKey; width: number | null; height: number | null };
 };
+
+// A page category on the website page (App\Support\PageCategories).
+export type PageCategory = { slug: string; name: string; count: number };

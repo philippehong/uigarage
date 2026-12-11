@@ -119,6 +119,29 @@ class HomeAndWebsiteTest extends TestCase
                 ->has('pages', 2));
     }
 
+    public function test_the_website_page_groups_pages_into_categories_with_their_paths(): void
+    {
+        // Arrange - two landing pages, one blog page, one page with no type
+        $home = PageType::factory()->create(['slug' => 'home']);
+        $product = PageType::factory()->create(['slug' => 'product-and-features']);
+        $blog = PageType::factory()->create(['slug' => 'blog-index']);
+        $website = Website::factory()->published()->create();
+        $this->publishedPage(['path' => '/', 'page_type_id' => $home->id], $website);
+        $this->publishedPage(['path' => '/features', 'page_type_id' => $product->id], $website);
+        $this->publishedPage(['path' => '/blog', 'page_type_id' => $blog->id], $website);
+
+        // Act + Assert - categories follow the fixed order, with counts
+        $this->get("/sites/{$website->slug}")
+            ->assertInertia(fn (Assert $inertia) => $inertia
+                ->where('categories', [
+                    ['slug' => 'landing', 'name' => 'Landing pages', 'count' => 2],
+                    ['slug' => 'blog', 'name' => 'Blog', 'count' => 1],
+                ])
+                ->where('pages.0.path', '/')
+                ->where('pages.0.category', 'landing')
+                ->where('pages.2.category', 'blog'));
+    }
+
     public function test_unpublished_or_empty_websites_are_a_404(): void
     {
         $unpublished = Website::factory()->create();

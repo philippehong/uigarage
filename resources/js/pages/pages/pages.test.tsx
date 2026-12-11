@@ -37,6 +37,7 @@ const seo: Seo = {
 const card: PageCard = {
     id: 1,
     url: '/sites/linear/home',
+    path: '/',
     title: 'Linear home page',
     type: { name: 'Home', slug: 'home' },
     website: {

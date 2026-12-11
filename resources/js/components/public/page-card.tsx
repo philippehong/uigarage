@@ -3,7 +3,8 @@
  *
  * One page card: the top of the page in a fixed 4:3 well,
  * the website and the page type. The whole card is one link to the page
- * view (spec 002, US1).
+ * view (spec 002, US1). On a website's own page every card is the same
+ * site, so the "path" variant shows the URL path ("/pricing") instead.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -29,9 +30,11 @@ import type { PageCard as PageCardData } from '@/types/public';
 export default function PageCard({
     page,
     priority = false,
+    variant = 'site',
 }: {
     page: PageCardData;
     priority?: boolean;
+    variant?: 'site' | 'path';
 }) {
     const subtitle = page.industry
         ? `${page.type?.name ?? 'Page'} in ${page.industry}`
@@ -61,20 +64,31 @@ export default function PageCard({
                         </span>
                     )}
                 </div>
-                <figcaption className="flex items-center gap-3 px-1 pt-3">
-                    <SiteIcon
-                        name={page.website.name}
-                        icon={page.website.icon}
-                    />
-                    <span className="min-w-0">
+                {variant === 'path' ? (
+                    <figcaption className="grid gap-0.5 px-1 pt-3">
                         <span className="block truncate text-label text-ink">
-                            {page.website.name}
+                            {page.path}
                         </span>
                         <span className="block truncate text-small text-ink-muted">
-                            {subtitle}
+                            {page.type?.name ?? 'Page'}
                         </span>
-                    </span>
-                </figcaption>
+                    </figcaption>
+                ) : (
+                    <figcaption className="flex items-center gap-3 px-1 pt-3">
+                        <SiteIcon
+                            name={page.website.name}
+                            icon={page.website.icon}
+                        />
+                        <span className="min-w-0">
+                            <span className="block truncate text-label text-ink">
+                                {page.website.name}
+                            </span>
+                            <span className="block truncate text-small text-ink-muted">
+                                {subtitle}
+                            </span>
+                        </span>
+                    </figcaption>
+                )}
             </figure>
         </Link>
     );
