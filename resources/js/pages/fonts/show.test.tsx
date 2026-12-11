@@ -4,7 +4,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Fixtures - a font, one site, seo
- * 2. FontShow - name, count, source link, pages link, specimen, sites
+ * 2. FontShow - name, count, source link, pages link, live samples, sites
  * ---------------------------------------------------------
  */
 
@@ -15,6 +15,12 @@ import type { FontPageData } from '@/pages/fonts/show';
 import type { BrowseSites, Seo } from '@/types/public';
 
 vi.mock('@/components/public/seo', () => ({ default: () => null }));
+// Head renders its children in place, so a test can find the font
+// stylesheet. Link stays real.
+vi.mock('@inertiajs/react', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@inertiajs/react')>()),
+    Head: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 
 // ──────────────────────────────────────────────
 // 1. Fixtures
@@ -36,8 +42,23 @@ const font: FontPageData = {
     name: 'Inter',
     slug: 'inter',
     source: 'Google Fonts',
+    sourceKey: 'google',
     sourceUrl: 'https://fonts.google.com/specimen/Inter',
-    specimen: { src: '/storage/specimen.avif', website: 'Linear' },
+    specimen: {
+        website: 'Linear',
+        weights: [400, 600],
+        roles: [
+            {
+                role: 'h1',
+                size: 56,
+                weight: 600,
+                line_height: 1.1,
+                letter_spacing: -0.02,
+                case: null,
+                sample: 'Plan and build products',
+            },
+        ],
+    },
     pagesHref: '/pages?font=inter',
 };
 
@@ -85,7 +106,15 @@ describe('FontShow', () => {
                 .getByRole('link', { name: 'See pages using Inter' })
                 .getAttribute('href'),
         ).toBe('/pages?font=inter');
-        expect(screen.getByAltText('Inter as used on Linear')).toBeTruthy();
+        // Live text, not an image crop.
+        expect(screen.getByText('Plan and build products')).toBeTruthy();
+        expect(screen.getByText('Heading 1 · 56px · 600')).toBeTruthy();
+        expect(
+            document.querySelector(
+                'link[href="https://fonts.bunny.net/css?family=inter:400,600&display=swap"]',
+            ),
+        ).toBeTruthy();
+        expect(screen.queryByText(/close system font/)).toBeNull();
         expect(screen.getByText('Linear')).toBeTruthy();
     });
 
@@ -99,6 +128,19 @@ describe('FontShow', () => {
         );
 
         expect(screen.queryByRole('link', { name: /Get the font/ })).toBeNull();
-        expect(screen.queryByRole('img')).toBeNull();
+        expect(screen.queryByText('Inter on Linear')).toBeNull();
+    });
+
+    it('notes the fallback for a self-hosted font', () => {
+        render(
+            <FontShow
+                font={{ ...font, sourceKey: 'self_hosted' }}
+                sites={sites}
+                seo={seo}
+            />,
+        );
+
+        expect(screen.getByText(/close system font/)).toBeTruthy();
+        expect(document.querySelector('link[rel="stylesheet"]')).toBeNull();
     });
 });
