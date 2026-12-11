@@ -236,24 +236,99 @@ class PageViewTest extends TestCase
     // ──────────────────────────────────────────────
     public function test_it_links_the_previous_and_next_public_page(): void
     {
-        // Arrange - a hidden page in the middle must be skipped
-        $website = Website::factory()->published()->create();
-        $first = $this->publishedPage(['title' => 'Home page'], $website);
+        // Arrange - a hidden page in the middle must be skipped. The site's
+        // own titles never show: prev/next use the generated title.
+        $website = Website::factory()->published()->create(['name' => 'Acme']);
+        $first = $this->publishedPage(['title' => 'Welcome · Acme'], $website);
         Page::factory()->inReview()->for($website)->create();
         $middle = $this->publishedPage(['title' => null], $website);
         $middle->forceFill(['page_type_id' => PageType::factory()->create(['name' => 'Pricing'])->id])->save();
-        $last = $this->publishedPage(['title' => 'About us'], $website);
+        $last = $this->publishedPage(['title' => 'About us · Acme'], $website);
+        $last->forceFill(['page_type_id' => PageType::factory()->create(['name' => 'About'])->id])->save();
         $this->publishedPage([], Website::factory()->published()->create());
 
         // Act + Assert
         $this->get($this->urlOf($middle))->assertInertia(fn (Assert $inertia) => $inertia
-            ->where('page.siblings.previous.label', 'Home page')
+            ->where('page.siblings.previous.label', 'Acme page')
             ->where('page.siblings.previous.url', url($this->urlOf($first)))
-            ->where('page.siblings.next.label', 'About us')
+            ->where('page.siblings.next.label', 'Acme about page')
             ->where('page.siblings.next.url', url($this->urlOf($last))));
 
         $this->get($this->urlOf($first))->assertInertia(fn (Assert $inertia) => $inertia
             ->where('page.siblings.previous', null)
-            ->where('page.siblings.next.label', 'Pricing'));
+            ->where('page.siblings.next.label', 'Acme pricing page'));
+    }
+
+    // ──────────────────────────────────────────────
+    // 8. Generated titles
+    // ──────────────────────────────────────────────
+    public function test_the_heading_and_seo_title_are_generated_not_the_site_title(): void
+    {
+        // Arrange
+        $website = Website::factory()->published()->create(['name' => 'GitHub']);
+        $page = $this->publishedPage(['title' => 'Pricing · Plans for every developer · GitHub', 'path' => '/pricing'], $website);
+        $page->forceFill(['page_type_id' => PageType::factory()->create(['name' => 'Pricing'])->id])->save();
+        $this->publishedSection($page);
+        $this->publishedSection($page);
+
+        // Act + Assert
+        $this->get($this->urlOf($page))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.title', 'GitHub pricing page')
+            ->where('page.path', '/pricing')
+            ->where('seo.title', 'GitHub pricing page design: 2 sections')
+            ->where('seo.breadcrumbs.3.label', 'Pricing'));
+    }
+
+    public function test_pages_sharing_a_type_get_their_path_part(): void
+    {
+        // Arrange - /features is the main features page, /features/copilot
+        // is a second one, so only the second gets a suffix.
+        $website = Website::factory()->published()->create(['name' => 'GitHub']);
+        $type = PageType::factory()->create(['name' => 'Features']);
+        $main = $this->publishedPage(['path' => '/features'], $website);
+        $copilot = $this->publishedPage(['path' => '/features/copilot'], $website);
+        foreach ([$main, $copilot] as $page) {
+            $page->forceFill(['page_type_id' => $type->id])->save();
+        }
+
+        // Act + Assert
+        $this->get($this->urlOf($main))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.title', 'GitHub features page')
+            ->where('page.siblings.next.label', 'GitHub features page: Copilot'));
+
+        $this->get($this->urlOf($copilot))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.title', 'GitHub features page: Copilot')
+            ->where('seo.breadcrumbs.3.label', 'Features: Copilot'));
+    }
+
+    public function test_pages_at_the_same_depth_all_get_a_suffix(): void
+    {
+        // Arrange - two blog posts and no /blog page
+        $website = Website::factory()->published()->create(['name' => 'Acme']);
+        $type = PageType::factory()->create(['name' => 'Blog']);
+        $launch = $this->publishedPage(['path' => '/blog/our-big-launch.html'], $website);
+        $recap = $this->publishedPage(['path' => '/blog/year-recap'], $website);
+        foreach ([$launch, $recap] as $page) {
+            $page->forceFill(['page_type_id' => $type->id])->save();
+        }
+
+        // Act + Assert
+        $this->get($this->urlOf($launch))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.title', 'Acme blog page: Our Big Launch')
+            ->where('page.siblings.next.label', 'Acme blog page: Year Recap'));
+    }
+
+    public function test_a_hidden_page_of_the_same_type_adds_no_suffix(): void
+    {
+        // Arrange - the second pricing page is still in review
+        $website = Website::factory()->published()->create(['name' => 'Acme']);
+        $type = PageType::factory()->create(['name' => 'Pricing']);
+        $page = $this->publishedPage(['path' => '/pricing/teams'], $website);
+        $page->forceFill(['page_type_id' => $type->id])->save();
+        Page::factory()->inReview()->for($website)->create(['path' => '/pricing', 'page_type_id' => $type->id]);
+
+        // Act + Assert
+        $this->get($this->urlOf($page))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.title', 'Acme pricing page'));
     }
 }

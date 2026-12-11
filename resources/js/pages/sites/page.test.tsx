@@ -17,7 +17,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { outlineCorners, outlineStyle } from '@/components/public/page-canvas';
-import PageView from '@/pages/sites/page';
+import PageView, { livePath } from '@/pages/sites/page';
 import type { PageDetail, PageSection, Seo } from '@/types/public';
 
 vi.mock('@/components/public/seo', () => ({ default: () => null }));
@@ -62,6 +62,7 @@ function page(overrides: Partial<PageDetail> = {}): PageDetail {
         url: '/sites/acme/home',
         title: 'Acme home page',
         label: 'Acme home page',
+        path: '/',
         description: null,
         liveUrl: 'https://acme.test',
         type: { name: 'Home', slug: 'home' },
@@ -397,5 +398,21 @@ describe('Header', () => {
         const live = screen.getByRole('link', { name: /Visit live page/ });
         expect(live.getAttribute('target')).toBe('_blank');
         expect(live.querySelector('svg')).toBeTruthy();
+    });
+
+    it('names the live link by its address, not the site title', () => {
+        render(<PageView page={{ ...page(), path: '/pricing' }} seo={seo} />);
+
+        const live = screen.getByRole('link', { name: /Visit live page/ });
+        expect(live.textContent).toContain('acme.test/pricing');
+    });
+});
+
+describe('livePath', () => {
+    it('shows only the domain for the home page', () => {
+        expect(livePath('acme.test', '/')).toBe('acme.test');
+        expect(livePath('acme.test', '/features/copilot')).toBe(
+            'acme.test/features/copilot',
+        );
     });
 });

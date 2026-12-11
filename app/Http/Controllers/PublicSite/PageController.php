@@ -25,6 +25,7 @@ use App\Http\Presenters\PageCardPresenter;
 use App\Http\Presenters\PageDetailPresenter;
 use App\Models\Page;
 use App\Models\Website;
+use App\Support\PageTitles;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,10 +56,12 @@ class PageController extends Controller
     private function seo(Page $page): array
     {
         $label = PageCardPresenter::label($page);
-        $sections = $page->visibleSections()->map(fn ($section) => Str::lower($section->sectionType->name))->unique()->take(4)->implode(', ');
+        $visible = $page->visibleSections();
+        $sections = $visible->map(fn ($section) => Str::lower($section->sectionType->name))->unique()->take(4)->implode(', ');
 
         return [
-            'title' => Str::ucfirst($label),
+            // "GitHub pricing page design: 8 sections" (PageTitles).
+            'title' => app(PageTitles::class)->seoTitle($page, $visible->count()),
             'description' => Str::limit($page->description ?: "The {$label}, captured from the live site and split into sections".($sections !== '' ? ": {$sections}." : '.'), 155),
             'canonical' => PageCardPresenter::url($page),
             'noindex' => false,
@@ -67,7 +70,8 @@ class PageController extends Controller
                 ['label' => 'Home', 'href' => route('home')],
                 ['label' => 'Pages', 'href' => route('pages.index')],
                 ['label' => $page->website->name, 'href' => route('sites.show', ['website' => $page->website->slug])],
-                ['label' => $page->pageType->name ?? ($page->title ?: $page->slug), 'href' => null],
+                // "Features" or, for a second features page, "Features: Copilot".
+                ['label' => ($page->pageType->name ?? $page->slug).(($suffix = app(PageTitles::class)->suffix($page)) !== null ? ": {$suffix}" : ''), 'href' => null],
             ],
         ];
     }
