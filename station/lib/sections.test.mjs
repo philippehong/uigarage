@@ -8,11 +8,14 @@
  * 2. classifyBlock()  - landmark and content rules
  * 3. clampBox()       - boxes always fit the master
  * 4. buildSections()  - the result list the server validates
+ * 5. mergeIntroBlocks() and blockKey() - merged parts keep their paths
+ * 6. Structures       - layout, tokens and copy added, never renamed
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it } from 'vitest';
 import {
+    blockKey,
     buildSections,
     clampBox,
     headingKey,
@@ -343,6 +346,94 @@ describe('mergeIntroBlocks', () => {
             width: 1440,
             height: 1000,
         });
+        expect(merged.paths).toEqual([intro.path, content.path]);
+        expect(blockKey(merged)).toBe(`${intro.path} + ${content.path}`);
+    });
+
+    it('keys an unmerged block by its own path', () => {
+        const single = block({ top: 500 });
+
+        expect(blockKey(single)).toBe(single.path);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 6. Structures
+// ──────────────────────────────────────────────
+describe('buildSections with structures', () => {
+    const structure = {
+        size: { width: 1440, height: 600 },
+        background: { color: '#0a2540', image: null },
+        tree: {
+            type: 'box',
+            tag: 'section',
+            box: { x: 0, y: 0, w: 1440, h: 600 },
+            layout: { display: 'flex', gap: '24' },
+            children: [
+                {
+                    type: 'heading',
+                    level: 1,
+                    text: 'Financial infrastructure',
+                    lines: 2,
+                    box: { x: 80, y: 100, w: 700, h: 140 },
+                    style: {
+                        font: 'Sohne',
+                        size: 64,
+                        weight: 500,
+                        color: '#ffffff',
+                    },
+                },
+            ],
+        },
+        stats: { nodes: 2, truncated: false },
+    };
+
+    it('adds layout, tokens and copy next to the station fields', () => {
+        // Arrange
+        const hero = block({ top: 0, isFirst: true, buttonLabels: ['Start'] });
+
+        // Act
+        const [section] = buildSections(
+            [hero],
+            SIZES,
+            {},
+            {
+                [blockKey(hero)]: structure,
+            },
+        );
+
+        // Assert
+        const data = section.structured_data;
+        expect(data.copy.headings).toEqual(['A heading']);
+        expect(data.copy.buttons).toEqual(['Start']);
+        expect(data.copy.headline).toBe('Financial infrastructure');
+        expect(data.counts).toBeDefined();
+        expect(data.layout.tree.children[0].lines).toBe(2);
+        expect(data.tokens.sizes).toEqual([{ value: 64, uses: 1 }]);
+        expect(data.background.color).toBe('#0a2540');
+    });
+
+    it('keeps the station fields alone when there is no structure', () => {
+        const [section] = buildSections([block({ top: 0 })], SIZES, {}, {});
+
+        expect(Object.keys(section.structured_data)).toEqual([
+            'copy',
+            'counts',
+        ]);
+    });
+
+    it('ignores a structure the page could not read', () => {
+        const hero = block({ top: 0 });
+        const [section] = buildSections(
+            [hero],
+            SIZES,
+            {},
+            {
+                [blockKey(hero)]: { error: 'section_not_found' },
+            },
+        );
+
+        expect(section.structured_data.layout).toBeUndefined();
     });
 });
 

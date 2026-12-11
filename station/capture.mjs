@@ -18,6 +18,7 @@
  * 5. screenshotTall()  - full-page PNG built from tiles (no size limit)
  * 6. discoverPages()   - main-navigation links (menus opened by hover) and all links
  * 7. capturePage()     - one URL on every device, then the result body
+ *    readStructures()   - layout tree, tokens and copy per section
  *    snapToWhitespace() - move section lines into the blank space between
  * 8. main()            - read input, run, print output
  * ---------------------------------------------------------
@@ -46,8 +47,9 @@ import {
 } from './lib/measure.mjs';
 import { blockingOverlays } from './lib/overlays.mjs';
 import { isAllowed, parseRobots } from './lib/robots.mjs';
-import { buildSections } from './lib/sections.mjs';
+import { blockKey, buildSections, mergeIntroBlocks } from './lib/sections.mjs';
 import { rowProfile, snapBoxes } from './lib/snap.mjs';
+import { extractSection } from './lib/structure.mjs';
 import {
     cleanPageUrl,
     localePrefix,
@@ -407,6 +409,7 @@ async function capturePage(
     const masters = {};
     const sizes = {};
     let blocks = [];
+    let structures = {};
     let title = null;
     let isTruncated = false;
 
@@ -453,6 +456,7 @@ async function capturePage(
                         'No sections found on the page.',
                     );
                 }
+                structures = await readStructures(page, blocks, url);
             } else {
                 const rects = await page.evaluate(
                     measurePaths,
@@ -484,7 +488,12 @@ async function capturePage(
         }
     }
 
-    const sections = buildSections(blocks, sizes, input.lessons ?? {});
+    const sections = buildSections(
+        blocks,
+        sizes,
+        input.lessons ?? {},
+        structures,
+    );
     if (sections.length === 0) {
         throw new CaptureFailure(
             'segment',
@@ -506,6 +515,28 @@ async function capturePage(
             sections,
         },
     };
+}
+
+// Reads the layout tree of every desktop section, merged the same way
+// buildSections() merges them. Only adds detail, so a section that cannot
+// be read keeps the station's basic structured_data.
+async function readStructures(page, blocks, url) {
+    const structures = {};
+    const groups = mergeIntroBlocks(
+        blocks.map((block) => ({ ...block, boxes: { ...block.boxes } })),
+    );
+    for (const group of groups) {
+        try {
+            structures[blockKey(group)] = await page.evaluate(extractSection, {
+                selectors: group.paths ?? [group.path],
+            });
+        } catch (error) {
+            log(
+                `${url}: structure of ${group.path} skipped (${error.message})`,
+            );
+        }
+    }
+    return structures;
 }
 
 // The DOM boxes often stop short of the blank space between sections.

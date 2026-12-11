@@ -15,6 +15,7 @@
  * 2. clampBox()       - full-width CSS px box that fits the master, or null
  * 3. colorsFor()      - background bucket, accent bucket and tone
  * 4. mergeIntroBlocks() - join heading-only and tiny strips to a neighbour
+ *    blockKey()       - one id per (merged) block, for structures
  * 5. buildSections()  - the final list for POST /pages/{page}/result,
  *                      with the lessons learned from review applied
  * 5b. mergeSameType() - join neighbours of the same type into one section
@@ -27,6 +28,7 @@
  */
 
 import { hueBucket, parseCssColor, toneOf } from './colors.mjs';
+import { structuredData } from './layout.mjs';
 
 export const MAX_SECTIONS = 60;
 
@@ -225,6 +227,12 @@ function joinBlocks(upper, lower) {
         inputs: upper.inputs + lower.inputs,
         text: `${upper.text} ${lower.text}`,
         textLength: upper.textLength + lower.textLength + 1,
+        // Every element the joined block came from, in page order, so
+        // the structure reader can walk all of them as one section.
+        paths: [
+            ...(upper.paths ?? [upper.path]),
+            ...(lower.paths ?? [lower.path]),
+        ],
     };
 }
 
@@ -274,6 +282,12 @@ export function mergeIntroBlocks(blocks) {
     return merged;
 }
 
+// The same id whether a block was merged or not: capture.mjs keys the
+// structure it reads with it, and buildSections() looks it up the same way.
+export function blockKey(block) {
+    return (block.paths ?? [block.path]).join(' + ');
+}
+
 // ──────────────────────────────────────────────
 // 5. buildSections()
 // ──────────────────────────────────────────────
@@ -284,7 +298,9 @@ export function mergeIntroBlocks(blocks) {
 // headings editors rejected are skipped, and headings whose type an
 // editor corrected get that type. Both stay marked uncertain, so an
 // editor still checks them.
-export function buildSections(blocks, sizes, lessons = {}) {
+// `structures` (optional) maps blockKey() to what structure.mjs read on
+// desktop; it adds layout, tokens and richer copy to structured_data.
+export function buildSections(blocks, sizes, lessons = {}, structures = {}) {
     const skip = new Set(lessons.skip_headings ?? []);
     const learnedTypes = lessons.type_by_heading ?? {};
     const sections = [];
@@ -327,6 +343,7 @@ export function buildSections(blocks, sizes, lessons = {}) {
         const certain = classified.certain;
         hasContent = hasContent || type !== 'navbar';
         const { colors, palette } = colorsFor(block);
+        const extra = structuredData(structures[blockKey(block)]);
         // No title from the page's own heading: "GitHub Platform" only
         // fits one site. A section is named by its generic type (Hero,
         // Logo cloud), which is also the filter. The headings stay in
@@ -359,6 +376,7 @@ export function buildSections(blocks, sizes, lessons = {}) {
                 copy: {
                     headings: block.headings.slice(0, 6),
                     buttons: block.buttonLabels.slice(0, 6),
+                    ...extra?.copy,
                 },
                 counts: {
                     links: block.links,
@@ -366,6 +384,13 @@ export function buildSections(blocks, sizes, lessons = {}) {
                     buttons: block.buttons,
                     inputs: block.inputs,
                 },
+                ...(extra
+                    ? {
+                          layout: extra.layout,
+                          tokens: extra.tokens,
+                          background: extra.background,
+                      }
+                    : {}),
             },
             uncertain_fields: [
                 ...(certain ? [] : ['section_type']),
