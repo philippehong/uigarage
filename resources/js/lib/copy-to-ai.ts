@@ -10,6 +10,7 @@
  * ---------------------------------------------------------
  * 1. Types            - result and the browser pieces it needs
  * 2. copySectionToAi() - clipboard first, download as the fallback
+ * 2b. downloadSectionImage() - just the image, PNG or the WebP as served
  * 3. fileBaseName()   - "acme-pricing-pricing-table"
  * 4. browserEnv()     - the real browser pieces
  * 5. toPng()          - footer-marked WebP to PNG through a canvas
@@ -95,6 +96,30 @@ async function downloadBoth(
         new Blob([json], { type: 'application/json' }),
         `${base}.json`,
     );
+}
+
+// ──────────────────────────────────────────────
+// 2b. downloadSectionImage()
+// ──────────────────────────────────────────────
+// The Download button. Same file name and PNG as Copy to AI, without the
+// JSON. If the PNG cannot be made (canvas blocked by CORS), the WebP is
+// saved as served, so the person always gets a file.
+export async function downloadSectionImage(
+    imageUrl: string,
+    payload: CopyPayload,
+    env: Pick<CopyEnv, 'toPng' | 'download'> = browserEnv(),
+): Promise<void> {
+    const base = fileBaseName(payload);
+
+    try {
+        env.download(await env.toPng(imageUrl), `${base}.png`);
+    } catch {
+        const response = await fetch(imageUrl);
+        if (!response.ok) {
+            throw new Error(`Image request failed: ${response.status}`);
+        }
+        env.download(await response.blob(), `${base}.webp`);
+    }
 }
 
 // ──────────────────────────────────────────────

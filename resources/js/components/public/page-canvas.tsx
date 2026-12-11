@@ -10,8 +10,9 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. outlineStyle() - box to percentage position
+ * 1b. outlineCorners() - round the corners that meet the frame's corners
  * 2. PageCanvas     - tiles and outlines
- * 3. Outline        - one section: label, Copy to AI, highlight
+ * 3. Outline        - one section: label, Download, Copy to AI, highlight
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/copy-to-ai-button
@@ -19,6 +20,7 @@
  */
 
 import CopyToAiButton from '@/components/public/copy-to-ai-button';
+import DownloadImageButton from '@/components/public/download-image-button';
 import { cn } from '@/lib/utils';
 import type { Box, PageDevice, PageSection } from '@/types/public';
 
@@ -38,6 +40,32 @@ export function outlineStyle(
         width: percent(box.width, page.width),
         height: percent(box.height, page.height),
     };
+}
+
+// ──────────────────────────────────────────────
+// 1b. outlineCorners()
+// ──────────────────────────────────────────────
+// The frame is a rounded-lg card that clips its content. A square
+// outline in a rounded corner gets its corner cut off, so each corner of
+// the outline that sits on a corner of the frame takes the same radius.
+// Boxes are in CSS px; 2 px of slack absorbs rounding in the capture.
+const EDGE_SLACK = 2;
+
+export function outlineCorners(
+    box: Box,
+    page: { width: number; height: number },
+): string {
+    const top = box.y <= EDGE_SLACK;
+    const bottom = box.y + box.height >= page.height - EDGE_SLACK;
+    const left = box.x <= EDGE_SLACK;
+    const right = box.x + box.width >= page.width - EDGE_SLACK;
+
+    return cn(
+        top && left && 'rounded-tl-lg',
+        top && right && 'rounded-tr-lg',
+        bottom && left && 'rounded-bl-lg',
+        bottom && right && 'rounded-br-lg',
+    );
 }
 
 // ──────────────────────────────────────────────
@@ -119,6 +147,7 @@ function Outline({
     const image = section.images[device.device];
     const payload = section.copy[device.device];
     const name = section.title ?? section.type.name;
+    const corners = outlineCorners(box, device);
     const reveal = cn(
         'opacity-0 transition-opacity duration-150 ease-out group-focus-within:opacity-100 group-hover:opacity-100',
         active && 'opacity-100',
@@ -137,25 +166,37 @@ function Outline({
                 aria-hidden="true"
                 className={cn(
                     'pointer-events-none absolute inset-0 border-2 border-brand',
+                    corners,
                     active && 'bg-brand/10',
                     reveal,
                 )}
             />
             <span
                 className={cn(
-                    'absolute top-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-pill bg-inverse px-3 py-1 text-caption text-on-inverse',
+                    'absolute top-3 left-3 max-w-[calc(100%-1.5rem)] truncate rounded-pill bg-inverse px-3 py-1 text-caption text-on-inverse',
                     reveal,
                 )}
             >
                 {section.position}. {section.type.name}
             </span>
             {image && payload ? (
-                <CopyToAiButton
-                    imageUrl={image.src}
-                    payload={payload}
-                    label={name}
-                    className={cn('absolute top-2 right-2', reveal)}
-                />
+                <div
+                    className={cn(
+                        'absolute top-3 right-3 flex items-center gap-2',
+                        reveal,
+                    )}
+                >
+                    <DownloadImageButton
+                        imageUrl={image.src}
+                        payload={payload}
+                        label={name}
+                    />
+                    <CopyToAiButton
+                        imageUrl={image.src}
+                        payload={payload}
+                        label={name}
+                    />
+                </div>
             ) : null}
         </div>
     );
