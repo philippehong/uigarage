@@ -17,16 +17,20 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+    addSection,
     findBands,
     isDirty,
     linesOf,
     mergeAt,
     moveLine,
     profileRows,
+    removedIds,
+    removeSegment,
     SNAP,
     snapLine,
     splitAt,
     toPayload,
+    withGaps,
 } from './cut-editor.js';
 
 // ──────────────────────────────────────────────
@@ -217,5 +221,129 @@ describe('segment maths', () => {
     it('knows when there is something to save', () => {
         expect(isDirty(segments, segments)).toBe(false);
         expect(isDirty(segments, moveLine(segments, 0, 150))).toBe(true);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 6. Gaps
+// ──────────────────────────────────────────────
+describe('gaps', () => {
+    // The station missed the menu bar (0-60) and left 4 px between
+    // features and footer, which is not a real miss.
+    const missed = [
+        { ...segments[0], top: 60 },
+        { ...segments[1], bottom: 296 },
+        segments[2],
+    ];
+
+    it('shows a missed area at the top and bottom but not a sliver', () => {
+        const result = withGaps(missed, 500);
+
+        expect(result.map((segment) => segment.kind ?? 'section')).toEqual([
+            'gap',
+            'section',
+            'section',
+            'section',
+            'gap',
+        ]);
+        expect([result[0].top, result[0].bottom]).toEqual([0, 60]);
+        expect([result[4].top, result[4].bottom]).toEqual([400, 500]);
+    });
+
+    it('turns a gap into an added section and back', () => {
+        const gapped = withGaps(missed, 400);
+
+        const added = addSection(gapped, 0, 7, 'Navbar');
+        expect(added[0]).toMatchObject({
+            kind: 'added',
+            typeId: 7,
+            label: 'Navbar',
+        });
+        expect(addSection(gapped, 1, 7, 'Navbar')).toBe(gapped);
+
+        expect(removeSegment(added, 0)[0].kind).toBe('gap');
+        expect(removedIds(removeSegment(added, 0))).toEqual([]);
+    });
+
+    it('sends added sections with their type and leaves gaps out', () => {
+        const gapped = withGaps(missed, 500);
+        const added = addSection(gapped, 0, 7, 'Navbar');
+
+        const payload = toPayload(added);
+
+        expect(payload).toHaveLength(4);
+        expect(payload[0]).toEqual({
+            id: null,
+            split_from: null,
+            section_type_id: 7,
+            top: 0,
+            bottom: 60,
+        });
+        expect(isDirty(missed, gapped)).toBe(false);
+        expect(isDirty(missed, added)).toBe(true);
+    });
+
+    it('lets the section grow over a gap when merged, from either side', () => {
+        const gapped = withGaps(missed, 500);
+
+        const top = mergeAt(gapped, 0);
+        expect(top[0]).toMatchObject({ id: 1, top: 0, bottom: 100 });
+
+        const bottom = mergeAt(gapped, 3);
+        expect(bottom[3]).toMatchObject({ id: 3, top: 300, bottom: 500 });
+    });
+
+    it('cuts a gap into two gaps and an added section into two of its type', () => {
+        const gapped = withGaps(
+            [{ ...segments[0], top: 100, bottom: 200 }],
+            200,
+        );
+
+        const twoGaps = splitAt(gapped, 50);
+        expect(twoGaps?.map((segment) => segment.kind)).toEqual([
+            'gap',
+            'gap',
+            undefined,
+        ]);
+
+        const added = addSection(gapped, 0, 7, 'Navbar');
+        const twoAdded = splitAt(added, 50);
+        expect(toPayload(twoAdded ?? []).slice(0, 2)).toEqual([
+            {
+                id: null,
+                split_from: null,
+                section_type_id: 7,
+                top: 0,
+                bottom: 50,
+            },
+            {
+                id: null,
+                split_from: null,
+                section_type_id: 7,
+                top: 50,
+                bottom: 100,
+            },
+        ]);
+    });
+
+    it('removes a saved section, leaving a gap and its id to delete', () => {
+        const removed = removeSegment(segments, 1);
+
+        expect(removed[1]).toMatchObject({
+            kind: 'gap',
+            id: null,
+            removedId: 2,
+        });
+        expect(removedIds(removed)).toEqual([2]);
+        expect(
+            toPayload(removed).map((row: { id: number | null }) => row.id),
+        ).toEqual([1, 3]);
+
+        const refilled = addSection(removed, 1, 7, 'Features');
+        expect(removedIds(refilled)).toEqual([2]);
+        expect(toPayload(refilled)[1]).toMatchObject({
+            id: null,
+            section_type_id: 7,
+        });
     });
 });

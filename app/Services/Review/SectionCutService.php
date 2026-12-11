@@ -8,7 +8,9 @@
  * to bottom, each with its top and bottom in CSS px. Existing sections
  * keep their id, new ones (from a split) name the section they were cut
  * from, and existing sections that are missing were merged into the one
- * that now covers them.
+ * that now covers them, unless the editor removed them on purpose: those
+ * leave their area uncovered. A section the editor added over an area no
+ * section covered names neither: it carries its type instead.
  *
  * Sections are positions on the master image, so saving only rewrites
  * boxes. No screenshot is taken again and no image is built here.
@@ -21,8 +23,9 @@
  * 4. validateRows()  - ids, order, bounds and heights
  * 5. mergeTargets()  - which kept row covers each removed section
  * 6. saveMoves()     - new boxes for kept sections
- * 7. saveSplits()    - create the new sections
- * 8. saveMerges()    - drop the merged boxes, delete empty sections
+ * 7. saveSplits()    - create the new sections (split or added)
+ * 8. saveMerges()    - drop the merged and removed boxes, delete empty sections
+ * 8b. deleteSection() - delete one section on every device (section card)
  * 9. renumber()      - positions and slugs in page order
  * 10. log()          - one section_cut_edits row per change
  * ---------------------------------------------------------
@@ -41,6 +44,7 @@ use App\Exceptions\InvalidSectionCutsException;
 use App\Models\Page;
 use App\Models\Section;
 use App\Models\SectionCutEdit;
+use App\Models\SectionType;
 use App\Models\User;
 use App\Services\Station\CaptureLessons;
 use App\Support\SlugAllocator;
@@ -64,9 +68,10 @@ class SectionCutService
     // ──────────────────────────────────────────────
     /**
      * @param  array<mixed>  $rawRows  the list sent by the screen
-     * @return array{moved: int, split: int, merged: int}
+     * @param  array<mixed>  $rawRemoved  ids the editor removed on purpose
+     * @return array{moved: int, split: int, added: int, merged: int, removed: int}
      */
-    public function apply(Page $page, Device $device, array $rawRows, ?User $editor): array
+    public function apply(Page $page, Device $device, array $rawRows, ?User $editor, array $rawRemoved = []): array
     {
         // Approved and published pages already have images cut from their
         // boxes, so only pages in review can change (spec clarification 1).
@@ -87,16 +92,24 @@ class SectionCutService
         $onDevice = $sections->filter(fn (Section $section) => $section->box($device) !== null);
 
         $this->validateRows($rows, $onDevice, $capture->cssHeight());
-        $removed = $onDevice->except(array_filter(array_column($rows, 'id')));
-        $targets = $this->mergeTargets($removed, $rows, $device);
+        // Eloquent's only() and except() match model keys but return a list
+        // keyed 0, 1, 2, so keyBy('id') puts the id keys back for has().
+        $missing = $onDevice->except(array_filter(array_column($rows, 'id')))->keyBy('id');
+        $deliberate = $this->removedIds($rawRemoved, $missing);
+        $removed = $missing->only($deliberate)->keyBy('id');
+        $merged = $missing->except($deliberate)->keyBy('id');
+        $targets = $this->mergeTargets($merged, $rows, $device);
 
-        return DB::transaction(function () use ($page, $device, $rows, $onDevice, $removed, $targets, $editor) {
+        $pageWidth = $capture->css_width;
+
+        return DB::transaction(function () use ($page, $device, $rows, $onDevice, $merged, $removed, $targets, $pageWidth, $editor) {
             $moved = $this->saveMoves($page, $device, $rows, $onDevice, $editor);
-            $split = $this->saveSplits($page, $device, $rows, $onDevice, $editor);
-            $this->saveMerges($page, $device, $removed, $targets, $editor);
+            $created = $this->saveSplits($page, $device, $rows, $onDevice, $pageWidth, $editor);
+            $this->saveMerges($page, $device, $merged, $targets, $editor);
+            $this->saveRemovals($page, $device, $removed, $editor);
             $this->renumber($page);
 
-            return ['moved' => $moved, 'split' => $split, 'merged' => $removed->count()];
+            return ['moved' => $moved, ...$created, 'merged' => $merged->count(), 'removed' => $removed->count()];
         });
     }
 
@@ -107,7 +120,7 @@ class SectionCutService
     // before anything else looks at it.
     /**
      * @param  array<mixed>  $rawRows
-     * @return list<array{id: int|null, split_from: int|null, top: int, bottom: int}>
+     * @return list<array{id: int|null, split_from: int|null, type_id: int|null, top: int, bottom: int}>
      */
     private function normalise(array $rawRows): array
     {
@@ -126,33 +139,64 @@ class SectionCutService
             $bottom = $integer($row['bottom'] ?? null);
             $id = isset($row['id']) ? $integer($row['id']) : null;
             $splitFrom = isset($row['split_from']) ? $integer($row['split_from']) : null;
+            $typeId = isset($row['section_type_id']) ? $integer($row['section_type_id']) : null;
 
-            // Exactly one of id (kept section) or split_from (new section).
-            if ($top === null || $bottom === null || ($id === null) === ($splitFrom === null)) {
-                throw new InvalidSectionCutsException('A section in the list is not readable.');
+            // Exactly one of id (kept section), split_from (cut from a
+            // section) or section_type_id (added over a gap).
+            $named = count(array_filter([$id, $splitFrom, $typeId], fn (?int $value) => $value !== null));
+            if ($top === null || $bottom === null || $named !== 1) {
+                throw new InvalidSectionCutsException(array_key_exists('section_type_id', $row) && $named === 0
+                    ? 'Pick a type for each added section.'
+                    : 'A section in the list is not readable.');
             }
 
-            return ['id' => $id, 'split_from' => $splitFrom, 'top' => $top, 'bottom' => $bottom];
+            return ['id' => $id, 'split_from' => $splitFrom, 'type_id' => $typeId, 'top' => $top, 'bottom' => $bottom];
         }, $rawRows);
+    }
+
+    // Removed ids must be sections of this device that are not in the list
+    // any more. Anything else is a broken request, not a removal.
+    /**
+     * @param  array<mixed>  $rawRemoved
+     * @param  Collection<int, Section>  $missing
+     * @return list<int>
+     */
+    private function removedIds(array $rawRemoved, Collection $missing): array
+    {
+        $ids = [];
+        foreach ($rawRemoved as $value) {
+            $id = is_int($value) || (is_string($value) && ctype_digit($value)) ? (int) $value : null;
+            if ($id === null || ! $missing->has($id)) {
+                throw new InvalidSectionCutsException('A removed section is not a section of this page on this device.');
+            }
+            $ids[] = $id;
+        }
+
+        return array_values(array_unique($ids));
     }
 
     // ──────────────────────────────────────────────
     // 4. validateRows()
     // ──────────────────────────────────────────────
     /**
-     * @param  list<array{id: int|null, split_from: int|null, top: int, bottom: int}>  $rows
+     * @param  list<array{id: int|null, split_from: int|null, type_id: int|null, top: int, bottom: int}>  $rows
      * @param  Collection<int, Section>  $onDevice
      */
     private function validateRows(array $rows, Collection $onDevice, int $pageHeight): void
     {
         $seen = [];
         $previousBottom = 0;
+        $typeIds = array_filter(array_column($rows, 'type_id'));
+        $knownTypes = SectionType::query()->whereKey($typeIds)->pluck('id')->flip();
 
         foreach ($rows as $index => $row) {
             $number = $index + 1;
-            $named = $row['id'] ?? $row['split_from'];
 
-            if (! $onDevice->has($named)) {
+            if ($row['type_id'] !== null) {
+                if (! $knownTypes->has($row['type_id'])) {
+                    throw new InvalidSectionCutsException("Section {$number} has a type that does not exist.");
+                }
+            } elseif (! $onDevice->has($row['id'] ?? $row['split_from'])) {
                 throw new InvalidSectionCutsException("Section {$number} is not a section of this page on this device.");
             }
             if ($row['id'] !== null && isset($seen[$row['id']])) {
@@ -183,7 +227,7 @@ class SectionCutService
     // the save is refused.
     /**
      * @param  Collection<int, Section>  $removed
-     * @param  list<array{id: int|null, split_from: int|null, top: int, bottom: int}>  $rows
+     * @param  list<array{id: int|null, split_from: int|null, type_id: int|null, top: int, bottom: int}>  $rows
      * @return array<int, int> removed section id => index of the covering row
      */
     private function mergeTargets(Collection $removed, array $rows, Device $device): array
@@ -210,7 +254,7 @@ class SectionCutService
     // x and width stay as they were: every section spans the page width,
     // and only the lines between sections are edited.
     /**
-     * @param  list<array{id: int|null, split_from: int|null, top: int, bottom: int}>  $rows
+     * @param  list<array{id: int|null, split_from: int|null, type_id: int|null, top: int, bottom: int}>  $rows
      * @param  Collection<int, Section>  $onDevice
      */
     private function saveMoves(Page $page, Device $device, array $rows, Collection $onDevice, ?User $editor): int
@@ -238,36 +282,38 @@ class SectionCutService
     // ──────────────────────────────────────────────
     // 7. saveSplits()
     // ──────────────────────────────────────────────
-    // A new section copies only the type of the section it was cut from.
-    // The type is marked unsure, so the editor checks it before approving.
+    // A section cut from another copies only its type, marked unsure so the
+    // editor checks it before approving. An added section spans the page
+    // width with the type the editor picked, so it is not marked unsure.
     // Temporary position and slug: renumber() sets the real ones.
     /**
-     * @param  list<array{id: int|null, split_from: int|null, top: int, bottom: int}>  $rows
+     * @param  list<array{id: int|null, split_from: int|null, type_id: int|null, top: int, bottom: int}>  $rows
      * @param  Collection<int, Section>  $onDevice
+     * @return array{split: int, added: int}
      */
-    private function saveSplits(Page $page, Device $device, array $rows, Collection $onDevice, ?User $editor): int
+    private function saveSplits(Page $page, Device $device, array $rows, Collection $onDevice, int $pageWidth, ?User $editor): array
     {
-        $split = 0;
+        $counts = ['split' => 0, 'added' => 0];
 
         foreach (array_filter($rows, fn (array $row) => $row['id'] === null) as $index => $row) {
-            $source = $onDevice->get($row['split_from']);
-            $sourceBox = $this->boxOn($source, $device);
+            $source = $row['split_from'] === null ? null : $onDevice->get($row['split_from']);
+            $sourceBox = $source === null ? ['x' => 0, 'width' => max(1, $pageWidth)] : $this->boxOn($source, $device);
             $box = ['x' => $sourceBox['x'], 'y' => $row['top'], 'width' => $sourceBox['width'], 'height' => $row['bottom'] - $row['top']];
 
             $section = $page->sections()->create([
                 'position' => self::MAX_SECTIONS + $index,
                 'slug' => 'new-'.uniqid().'-'.$index,
-                'section_type_id' => $source->section_type_id,
+                'section_type_id' => $source !== null ? $source->section_type_id : $row['type_id'],
                 'boxes' => [$device->value => $box],
-                'low_confidence_fields' => ['section_type'],
+                'low_confidence_fields' => $source === null ? [] : ['section_type'],
                 'is_hidden' => false,
             ]);
 
-            $this->log($page, $editor, $device, SectionCutEdit::SPLIT, $source, null, $box, $section->id);
-            $split++;
+            $this->log($page, $editor, $device, $source === null ? SectionCutEdit::ADD : SectionCutEdit::SPLIT, $source ?? $section, null, $box, $section->id);
+            $counts[$source === null ? 'added' : 'split']++;
         }
 
-        return $split;
+        return $counts;
     }
 
     // ──────────────────────────────────────────────
@@ -307,6 +353,52 @@ class SectionCutService
             $section->boxes = $boxes;
             $section->save();
         }
+    }
+
+    // A removed section leaves its area uncovered on this device. Like a
+    // merge, it is deleted once no device shows it.
+    /** @param Collection<int, Section> $removed */
+    private function saveRemovals(Page $page, Device $device, Collection $removed, ?User $editor): void
+    {
+        foreach ($removed as $section) {
+            $this->log($page, $editor, $device, SectionCutEdit::REMOVE, $section, $this->boxOn($section, $device), null);
+
+            $boxes = $section->boxes;
+            unset($boxes[$device->value]);
+
+            if ($boxes === []) {
+                $section->delete();
+
+                continue;
+            }
+
+            $section->boxes = $boxes;
+            $section->save();
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // 8b. deleteSection()
+    // ──────────────────────────────────────────────
+    // "Delete section" on a card: gone on every device, one log row each,
+    // and the rest renumbered. Rejecting keeps a section (hidden, with a
+    // reason); deleting is for a block that is not a section at all.
+    public function deleteSection(Page $page, int $sectionId, ?User $editor): void
+    {
+        if ($page->status !== PageStatus::InReview) {
+            throw new InvalidSectionCutsException('Sections can only be deleted while the page is in review. Unpublish it first.');
+        }
+
+        $section = $page->sections()->whereKey($sectionId)->first()
+            ?? throw new InvalidSectionCutsException('This section is not on this page any more.');
+
+        DB::transaction(function () use ($page, $section, $editor) {
+            foreach ($section->devices() as $device) {
+                $this->log($page, $editor, $device, SectionCutEdit::REMOVE, $section, $this->boxOn($section, $device), null);
+            }
+            $section->delete();
+            $this->renumber($page);
+        });
     }
 
     // ──────────────────────────────────────────────

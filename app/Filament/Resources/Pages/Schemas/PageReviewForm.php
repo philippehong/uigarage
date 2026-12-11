@@ -15,6 +15,7 @@
  * 3. websiteFields()   - industry, styles, description (shared by all pages)
  * 4. sectionsField()   - one card per section: crop, type, name, buttons
  * 4a. rejectSectionAction() / restoreSectionAction() - saved at once
+ * 4a2. deleteSectionAction() - delete a block that is not a section
  * 4b. retakeAction()   - Reject and retake: reason, then back to the queue
  * 5. unsureHint()      - marks a field the AI flagged as low confidence
  * 6. sectionFor()      - finds a section of the record by id
@@ -28,12 +29,16 @@ namespace App\Filament\Resources\Pages\Schemas;
 
 use App\Enums\PageStatus;
 use App\Exceptions\InvalidPageTransitionException;
+use App\Exceptions\InvalidSectionCutsException;
 use App\Filament\Resources\Pages\PageResource;
+use App\Filament\Resources\Pages\Pages\ReviewPage;
 use App\Filament\Support\TaxonomyOptions;
 use App\Models\Page;
 use App\Models\Section as SectionModel;
 use App\Models\SectionType;
+use App\Models\User;
 use App\Services\Review\PageReviewService;
+use App\Services\Review\SectionCutService;
 use App\Support\PageTitle;
 use Closure;
 use Filament\Actions\Action;
@@ -200,6 +205,48 @@ class PageReviewForm
             });
     }
 
+    // Delete, unlike Reject, removes the section on every device and
+    // leaves its area uncovered (spec 007 follow-up). Only while in review,
+    // because published pages already have images cut from it.
+    private static function deleteSectionAction(): Action
+    {
+        return Action::make('deleteSection')
+            ->label('Delete section')
+            ->icon('heroicon-o-trash')
+            ->color('gray')
+            ->link()
+            ->visible(fn (?Page $record) => $record?->status === PageStatus::InReview)
+            ->requiresConfirmation()
+            ->modalHeading('Delete this section?')
+            ->modalDescription('It is removed on every device and its area is left without a section. Use Reject instead to keep it hidden with a reason.')
+            ->modalSubmitActionLabel('Delete section')
+            ->action(function (Get $get, ?Page $record, mixed $livewire): void {
+                if ($record === null) {
+                    return;
+                }
+
+                try {
+                    app(SectionCutService::class)->deleteSection($record, (int) $get('id'), self::editor());
+                } catch (InvalidSectionCutsException $exception) {
+                    Notification::make()->danger()->title('Could not delete the section')->body($exception->getMessage())->send();
+
+                    return;
+                }
+
+                if ($livewire instanceof ReviewPage) {
+                    $livewire->sectionsChanged();
+                }
+                Notification::make()->success()->title('Section deleted.')->send();
+            });
+    }
+
+    private static function editor(): ?User
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $user : null;
+    }
+
     private static function restoreSectionAction(): Action
     {
         return Action::make('restoreSection')
@@ -323,7 +370,7 @@ class PageReviewForm
                     ->columnSpanFull(),
                 // Only while sections can still change: a live page needs
                 // Unpublish first (sectionsAreLocked).
-                Actions::make([self::rejectSectionAction(), self::restoreSectionAction(), self::retakeAction()])
+                Actions::make([self::rejectSectionAction(), self::restoreSectionAction(), self::deleteSectionAction(), self::retakeAction()])
                     ->key('sectionActions')
                     ->visible(fn (?Page $record) => in_array($record?->status, [PageStatus::InReview, PageStatus::Rejected], true))
                     ->columnSpanFull(),

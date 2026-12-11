@@ -20,6 +20,7 @@
  * 6c. unpublishAction()         - takes a published page back to review
  * 7. getFormActions()           - the sticky bar
  * 7b. saveCuts()                - called by the cut editor on the screenshot
+ * 7c. sectionsChanged()         - reload sections after cuts or a delete
  * 8. reviewer()                 - the signed-in admin user
  * 9. goToNext()                 - next page in review, or the list
  * ---------------------------------------------------------
@@ -263,10 +264,14 @@ class ReviewPage extends EditRecord
     // 7b. saveCuts()
     // ──────────────────────────────────────────────
     // Called from the cut editor with the sections of one device, top to
-    // bottom. Returns true when saved, so the editor leaves edit mode.
-    // Unsaved edits in the form are kept for sections that still exist.
-    /** @param array<mixed> $sections */
-    public function saveCuts(string $device, array $sections): bool
+    // bottom, and the ids it removed on purpose. Returns true when saved,
+    // so the editor leaves edit mode. Unsaved edits in the form are kept
+    // for sections that still exist.
+    /**
+     * @param  array<mixed>  $sections
+     * @param  array<mixed>  $removed
+     */
+    public function saveCuts(string $device, array $sections, array $removed = []): bool
     {
         $deviceCase = Device::tryFrom($device);
         if ($deviceCase === null) {
@@ -274,24 +279,33 @@ class ReviewPage extends EditRecord
         }
 
         try {
-            $result = app(SectionCutService::class)->apply($this->record, $deviceCase, $sections, $this->reviewer());
+            $result = app(SectionCutService::class)->apply($this->record, $deviceCase, $sections, $this->reviewer(), $removed);
         } catch (InvalidSectionCutsException $exception) {
             Notification::make()->danger()->title('Could not save the cuts')->body($exception->getMessage())->send();
 
             return false;
         }
 
-        $this->record->refresh()->load(['sections', 'captures']);
-        $this->refillSections();
+        $this->sectionsChanged();
 
         $changes = array_filter([
             $result['moved'] ? "{$result['moved']} moved" : null,
-            $result['split'] ? "{$result['split']} added" : null,
+            $result['split'] ? "{$result['split']} split" : null,
+            $result['added'] ? "{$result['added']} added" : null,
             $result['merged'] ? "{$result['merged']} merged" : null,
+            $result['removed'] ? "{$result['removed']} removed" : null,
         ]);
         Notification::make()->success()->title('Cuts saved.')->body($changes === [] ? 'Nothing changed.' : 'Sections: '.implode(', ', $changes).'.')->send();
 
         return true;
+    }
+
+    // After cuts are saved or a section is deleted from its card: the
+    // screenshot and the cards are rebuilt from the database.
+    public function sectionsChanged(): void
+    {
+        $this->record->refresh()->load(['sections', 'captures']);
+        $this->refillSections();
     }
 
     // The repeater is rebuilt from the database, then each section that

@@ -6,6 +6,8 @@
     Clicking a box opens that section's card and scrolls to it. On a page
     in review, "Edit cuts" turns on the cut editor (spec 007): drag a line
     to move a cut, click inside a section to add one, x to merge two.
+    Areas no section covers show striped, with "Add section" on them, and
+    "Remove" on a section deletes it, leaving its area striped.
 
     Table of Contents:
     1. Data      - captures, sections per device, the editor's start state
@@ -46,6 +48,20 @@
             'hidden' => $section->is_hidden,
         ])
         ->all();
+
+    // Types for the picker on an added section, in the same groups as the
+    // card's type select. Navbar and Footer are the usual misses at the
+    // page top and bottom, so the editor starts with them there.
+    $sectionTypes = \App\Models\SectionTypeGroup::query()
+        ->with(['types' => fn ($query) => $query->orderBy('position')])
+        ->orderBy('position')
+        ->get()
+        ->flatMap(fn ($group) => $group->types->map(fn ($type) => ['id' => $type->id, 'name' => $type->name, 'group' => $group->name]))
+        ->values()
+        ->all();
+    $typeIdFor = fn (string $slug) => \App\Models\SectionType::query()->where('slug', $slug)->value('id');
+    $navbarTypeId = $canEditCuts ? $typeIdFor('navbar') : null;
+    $footerTypeId = $canEditCuts ? $typeIdFor('footer') : null;
 @endphp
 
 @if ($captures->isEmpty())
@@ -100,6 +116,9 @@
                     cssWidth: @js($cssWidth),
                     cssHeight: @js($cssHeight),
                     segments: @js($segments),
+                    types: @js($canEditCuts ? $sectionTypes : []),
+                    navbarTypeId: @js($navbarTypeId),
+                    footerTypeId: @js($footerTypeId),
                 })"
                 x-on:keydown.escape="editing && cancel()"
                 style="display: grid; gap: 0.5rem"
@@ -120,8 +139,9 @@
                                 <button
                                     type="button"
                                     x-on:click="save()"
-                                    x-bind:disabled="! dirty || saving"
-                                    x-bind:style="{ opacity: (! dirty || saving) ? 0.5 : 1 }"
+                                    x-bind:disabled="! dirty || saving || missingType"
+                                    x-bind:title="missingType ? 'Pick a type for each added section first.' : ''"
+                                    x-bind:style="{ opacity: (! dirty || saving || missingType) ? 0.5 : 1 }"
                                     style="border-radius: 9999px; padding: 0.375rem 0.875rem; font-size: 0.875rem; font-weight: 600; background: var(--primary-500); color: #16150f"
                                     x-text="saving ? 'Saving...' : 'Save cuts'"
                                 ></button>
@@ -133,7 +153,7 @@
                                     Cancel
                                 </button>
                                 <span style="font-size: 0.8125rem; opacity: 0.75">
-                                    Drag a line to move it. Click inside a section to cut it. x merges two sections.
+                                    Drag a line to move it. Click inside a section to cut it. x merges two sections. Remove deletes a section. Striped areas are in no section: add one there.
                                     <span x-text="snapStatus"></span>
                                 </span>
                             </div>
@@ -187,15 +207,64 @@
                                 x-on:click="split($event)"
                                 style="position: absolute; inset: 0; cursor: crosshair; touch-action: none"
                             >
-                                <template x-for="(segment, index) in segments" :key="index + '-' + segment.top">
+                                {{-- Gaps are striped and hold "Add section". An added
+                                     section has a dashed edge, a type picker and
+                                     Remove. Controls take pointer events; the
+                                     rest of a band lets clicks through to split. --}}
+                                <template x-for="(segment, index) in segments" :key="index + '-' + segment.top + '-' + (segment.kind ?? 'section')">
                                     <div
-                                        x-bind:style="{ top: percent(segment.top), height: percent(segment.bottom - segment.top), background: index % 2 ? 'rgba(255, 218, 24, 0.10)' : 'rgba(255, 218, 24, 0.03)' }"
+                                        x-bind:data-segment-kind="segment.kind ?? 'section'"
+                                        x-bind:style="{
+                                            top: percent(segment.top),
+                                            height: percent(segment.bottom - segment.top),
+                                            background: isGap(segment)
+                                                ? 'repeating-linear-gradient(45deg, rgba(239, 68, 68, 0.28) 0 10px, rgba(239, 68, 68, 0.10) 10px 20px)'
+                                                : (index % 2 ? 'rgba(255, 218, 24, 0.10)' : 'rgba(255, 218, 24, 0.03)'),
+                                            outline: isAdded(segment) ? '2px dashed var(--primary-500)' : 'none',
+                                            outlineOffset: '-2px',
+                                        }"
                                         style="position: absolute; left: 0; right: 0; pointer-events: none"
                                     >
-                                        <span
-                                            x-text="(index + 1) + '. ' + segment.label + (segment.hidden ? ' (rejected)' : '')"
-                                            style="position: absolute; left: 0.25rem; top: 0.25rem; border-radius: 9999px; background: var(--primary-500); color: #16150f; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600"
-                                        ></span>
+                                        <div style="position: absolute; left: 0.25rem; top: 0.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem">
+                                            <span
+                                                x-text="isGap(segment) ? segment.label : (number(index) + '. ' + segment.label + (segment.hidden ? ' (rejected)' : ''))"
+                                                x-bind:style="isGap(segment) ? { background: 'rgb(220, 38, 38)', color: '#fff' } : { background: 'var(--primary-500)', color: '#16150f' }"
+                                                style="border-radius: 9999px; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600"
+                                            ></span>
+                                            <button
+                                                type="button"
+                                                x-show="isGap(segment)"
+                                                data-add-section
+                                                x-on:pointerdown.stop
+                                                x-on:click.stop="add(index)"
+                                                style="pointer-events: auto; border-radius: 9999px; padding: 0.125rem 0.625rem; font-size: 0.75rem; font-weight: 600; background: var(--primary-500); color: #16150f; cursor: pointer"
+                                            >+ Add section</button>
+                                            <template x-if="isAdded(segment)">
+                                                <select
+                                                    aria-label="Type of the added section"
+                                                    data-added-type
+                                                    x-on:pointerdown.stop
+                                                    x-on:click.stop
+                                                    x-on:change="setType(index, $event.target.value)"
+                                                    style="pointer-events: auto; border-radius: 9999px; padding: 0.125rem 1.75rem 0.125rem 0.5rem; font-size: 0.75rem; background-color: #16150f; color: #fff; border: 1px solid var(--primary-500)"
+                                                >
+                                                    <option value="" x-bind:selected="! segment.typeId" disabled>Pick a type</option>
+                                                    <template x-for="type in types" :key="type.id">
+                                                        <option x-bind:value="type.id" x-bind:selected="Number(segment.typeId) === type.id" x-text="type.group + ': ' + type.name"></option>
+                                                    </template>
+                                                </select>
+                                            </template>
+                                            <button
+                                                type="button"
+                                                x-show="! isGap(segment)"
+                                                data-remove-section
+                                                title="Remove this section. Its area is left without a section."
+                                                x-bind:aria-label="'Remove section ' + number(index)"
+                                                x-on:pointerdown.stop
+                                                x-on:click.stop="remove(index)"
+                                                style="pointer-events: auto; border-radius: 9999px; padding: 0.125rem 0.5rem; font-size: 0.75rem; background: #16150f; color: #fff; cursor: pointer"
+                                            >Remove</button>
+                                        </div>
                                     </div>
                                 </template>
 

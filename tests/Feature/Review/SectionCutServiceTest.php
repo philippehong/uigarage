@@ -15,6 +15,8 @@
  * 4. Merge      - box folded up, section kept or deleted
  * 5. Refusals   - nothing is saved
  * 6. review:lessons - the "Cut fixes" part
+ * 7. Add        - a section drawn over an area no section covered
+ * 8. Remove     - deleted on purpose, area left uncovered
  * ---------------------------------------------------------
  */
 
@@ -80,9 +82,9 @@ class SectionCutServiceTest extends TestCase
     }
 
     /** @param list<array{id?: int|null, split_from?: int|null, top: int, bottom: int}> $rows */
-    private function apply(array $rows, Device $device = Device::Desktop): array
+    private function apply(array $rows, Device $device = Device::Desktop, array $removed = []): array
     {
-        return app(SectionCutService::class)->apply($this->page, $device, $rows, User::factory()->editor()->create());
+        return app(SectionCutService::class)->apply($this->page, $device, $rows, User::factory()->editor()->create(), $removed);
     }
 
     private function row(int $index, int $top, int $bottom): array
@@ -100,7 +102,7 @@ class SectionCutServiceTest extends TestCase
 
         // Assert
         [$hero, $features] = [$this->sections[0]->refresh(), $this->sections[1]->refresh()];
-        $this->assertSame(['moved' => 2, 'split' => 0, 'merged' => 0], $result);
+        $this->assertSame(['moved' => 2, 'split' => 0, 'added' => 0, 'merged' => 0, 'removed' => 0], $result);
         $this->assertSame(['x' => 0, 'y' => 0, 'width' => 1440, 'height' => 860], $hero->boxes['desktop']);
         $this->assertSame(['x' => 0, 'y' => 860, 'width' => 1440, 'height' => 1140], $features->boxes['desktop']);
         $this->assertSame(1500, $hero->boxes['mobile']['height']);
@@ -117,7 +119,7 @@ class SectionCutServiceTest extends TestCase
     {
         $result = $this->apply([$this->row(0, 0, 800), $this->row(1, 800, 2000), $this->row(2, 2000, 2400)]);
 
-        $this->assertSame(['moved' => 0, 'split' => 0, 'merged' => 0], $result);
+        $this->assertSame(['moved' => 0, 'split' => 0, 'added' => 0, 'merged' => 0, 'removed' => 0], $result);
         $this->assertSame(0, SectionCutEdit::query()->count());
     }
 
@@ -255,10 +257,132 @@ class SectionCutServiceTest extends TestCase
         // Assert
         $lessons = File::get($path);
         $this->assertStringContainsString('## Cut fixes', $lessons);
-        $this->assertStringContainsString('Moved 2, split 1, merged 1.', $lessons);
+        $this->assertStringContainsString('Moved 2, split 1, merged 1, added 0, removed 0.', $lessons);
         $this->assertStringContainsString('merged section "company" into the one above', $lessons);
         $this->assertStringContainsString('split section "trusted by teams" at 1400 px', $lessons);
         $this->assertStringContainsString('moved the top of section "trusted by teams" by +60 px', $lessons);
         File::delete($path);
+    }
+
+    // ──────────────────────────────────────────────
+    // 7. Add
+    // ──────────────────────────────────────────────
+    // The station missed the menu bar: the hero starts at 60 on desktop.
+    private function missMenuBar(): SectionType
+    {
+        $this->sections[0]->forceFill(['boxes' => [...$this->sections[0]->boxes, 'desktop' => ['x' => 0, 'y' => 60, 'width' => 1440, 'height' => 740]]])->save();
+
+        return SectionType::factory()->create(['slug' => 'navbar', 'name' => 'Navbar']);
+    }
+
+    public function test_an_added_section_covers_the_gap_with_the_picked_type(): void
+    {
+        // Arrange
+        $navbar = $this->missMenuBar();
+
+        // Act
+        $result = $this->apply([
+            ['id' => null, 'split_from' => null, 'section_type_id' => $navbar->id, 'top' => 0, 'bottom' => 60],
+            $this->row(0, 60, 800), $this->row(1, 800, 2000), $this->row(2, 2000, 2400),
+        ]);
+
+        // Assert - full width, first on the page, type trusted, logged
+        $this->assertSame(['moved' => 0, 'split' => 0, 'added' => 1, 'merged' => 0, 'removed' => 0], $result);
+        $added = $this->page->sections()->where('section_type_id', $navbar->id)->sole();
+        $this->assertSame(['desktop' => ['x' => 0, 'y' => 0, 'width' => 1440, 'height' => 60]], $added->boxes);
+        $this->assertSame(0, $added->position);
+        $this->assertSame('navbar', $added->slug);
+        $this->assertSame([], $added->low_confidence_fields ?? []);
+        $this->assertSame(1, $this->sections[0]->refresh()->position);
+
+        $log = SectionCutEdit::query()->where('section_id', $added->id)->sole();
+        $this->assertSame(SectionCutEdit::ADD, $log->action);
+        $this->assertNull($log->box_before);
+        $this->assertSame(['y' => 0, 'height' => 60], $log->box_after);
+    }
+
+    public function test_an_added_section_without_a_type_or_with_an_unknown_one_is_refused(): void
+    {
+        $this->missMenuBar();
+        $rest = [$this->row(0, 60, 800), $this->row(1, 800, 2000), $this->row(2, 2000, 2400)];
+
+        foreach ([null, 999_999] as $typeId) {
+            try {
+                $this->apply([['id' => null, 'split_from' => null, 'section_type_id' => $typeId, 'top' => 0, 'bottom' => 60], ...$rest]);
+                $this->fail('The added section should have been refused.');
+            } catch (InvalidSectionCutsException $exception) {
+                $this->assertNotSame('', $exception->getMessage());
+            }
+        }
+
+        $this->assertSame(3, $this->page->sections()->count());
+        $this->assertSame(0, SectionCutEdit::query()->count());
+    }
+
+    public function test_review_lessons_lists_added_sections(): void
+    {
+        // Arrange
+        $navbar = $this->missMenuBar();
+        $this->apply([
+            ['id' => null, 'split_from' => null, 'section_type_id' => $navbar->id, 'top' => 0, 'bottom' => 60],
+            $this->row(0, 60, 800), $this->row(1, 800, 2000), $this->row(2, 2000, 2400),
+        ]);
+        $path = storage_path('framework/testing/review-lessons-added.md');
+
+        // Act
+        $this->artisan('review:lessons', ['--output' => $path])->assertSuccessful();
+
+        // Assert
+        $lessons = File::get($path);
+        $this->assertStringContainsString('added 1, removed 0.', $lessons);
+        $this->assertStringContainsString('added a missed section at 0 px, 60 px tall', $lessons);
+        File::delete($path);
+    }
+
+    // ──────────────────────────────────────────────
+    // 8. Remove
+    // ──────────────────────────────────────────────
+    public function test_a_removed_section_leaves_a_gap_and_keeps_its_other_devices(): void
+    {
+        // Act - features removed on desktop, hero and footer untouched
+        $result = $this->apply([$this->row(0, 0, 800), $this->row(2, 2000, 2400)], removed: [$this->sections[1]->id]);
+
+        // Assert - no box on desktop any more, mobile kept, logged
+        $this->assertSame(1, $result['removed']);
+        $this->assertSame(0, $result['merged']);
+        $features = $this->sections[1]->refresh();
+        $this->assertArrayNotHasKey('desktop', $features->boxes);
+        $this->assertArrayHasKey('mobile', $features->boxes);
+        $this->assertSame(800, $this->sections[0]->refresh()->boxes['desktop']['height']);
+
+        $log = SectionCutEdit::query()->where('section_id', $features->id)->sole();
+        $this->assertSame(SectionCutEdit::REMOVE, $log->action);
+        $this->assertSame(['y' => 800, 'height' => 1200], $log->box_before);
+        $this->assertNull($log->box_after);
+    }
+
+    public function test_a_removed_id_that_is_still_in_the_list_is_refused(): void
+    {
+        $this->expectException(InvalidSectionCutsException::class);
+        $this->apply([$this->row(0, 0, 800), $this->row(1, 800, 2000), $this->row(2, 2000, 2400)], removed: [$this->sections[1]->id]);
+    }
+
+    public function test_delete_section_removes_it_on_every_device_and_renumbers(): void
+    {
+        // Act
+        app(SectionCutService::class)->deleteSection($this->page, $this->sections[1]->id, null);
+
+        // Assert
+        $this->assertNull(Section::query()->find($this->sections[1]->id));
+        $this->assertSame(1, $this->sections[2]->refresh()->position);
+        $this->assertSame(2, SectionCutEdit::query()->where('action', SectionCutEdit::REMOVE)->count());
+    }
+
+    public function test_delete_section_is_refused_out_of_review(): void
+    {
+        $this->page->forceFill(['status' => PageStatus::Published])->save();
+
+        $this->expectException(InvalidSectionCutsException::class);
+        app(SectionCutService::class)->deleteSection($this->page, $this->sections[1]->id, null);
     }
 }
