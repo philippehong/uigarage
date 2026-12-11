@@ -125,13 +125,16 @@ export function classifyBlock(block) {
 // The server refuses a box that leaves the master (y + height > master
 // height / density). Pages can be cut at the height limit, so boxes are
 // trimmed, and a box that starts below the cut, or ends up thinner than
-// 24 px, is dropped.
+// 24 px, is dropped. So is a block that lies wholly beside the page (an
+// off-screen carousel slide): widened, it would become a full-width
+// section over content that is really something else.
 const MIN_BOX_HEIGHT = 24;
 
 export function clampBox(rect, cssWidth, pageHeight) {
     const y = Math.max(0, Math.floor(rect.y));
+    const isBesideThePage = rect.x >= cssWidth || rect.x + rect.width <= 0;
 
-    if (y >= pageHeight) {
+    if (isBesideThePage || y >= pageHeight) {
         return null;
     }
 

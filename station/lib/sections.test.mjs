@@ -135,6 +135,10 @@ describe('clampBox', () => {
         expect(
             clampBox({ x: 120, y: 900, width: 1200, height: 600 }, 1440, 5000),
         ).toEqual({ x: 0, y: 900, width: 1440, height: 600 });
+        // A narrow card column on mobile.
+        expect(
+            clampBox({ x: 24, y: 300, width: 200, height: 400 }, 390, 5000),
+        ).toEqual({ x: 0, y: 300, width: 390, height: 400 });
     });
 
     it('trims a box at the right edge and at the height cut', () => {
@@ -149,6 +153,20 @@ describe('clampBox', () => {
         ).toBeNull();
         expect(
             clampBox({ x: 0, y: 4990, width: 1440, height: 400 }, 1440, 5000),
+        ).toBeNull();
+    });
+
+    it('drops boxes that lie wholly beside the page', () => {
+        // Off-screen carousel slides, to the right and to the left.
+        expect(
+            clampBox({ x: 1440, y: 100, width: 1200, height: 400 }, 1440, 5000),
+        ).toBeNull();
+        expect(
+            clampBox(
+                { x: -1300, y: 100, width: 1200, height: 400 },
+                1440,
+                5000,
+            ),
         ).toBeNull();
     });
 });
@@ -254,6 +272,33 @@ describe('buildSections', () => {
         expect(sections[0].structured_data.copy.headings).toEqual([
             'GitHub Platform',
         ]);
+    });
+
+    it('makes every box full width on every device', () => {
+        // Arrange: narrow, offset DOM boxes on all three devices.
+        const blocks = [
+            block({
+                top: 200,
+                boxes: {
+                    desktop: { x: 120, y: 200, width: 1200, height: 600 },
+                    tablet: { x: 32, y: 220, width: 704, height: 700 },
+                    mobile: { x: 16, y: 240, width: 358, height: 900 },
+                },
+            }),
+        ];
+
+        // Act
+        const { boxes } = buildSections(blocks, {
+            ...SIZES,
+            tablet: { cssWidth: 768, height: 8000 },
+        })[0];
+
+        // Assert: only top and bottom vary.
+        expect(boxes).toEqual({
+            desktop: { x: 0, y: 200, width: 1440, height: 600 },
+            tablet: { x: 0, y: 220, width: 768, height: 700 },
+            mobile: { x: 0, y: 240, width: 390, height: 900 },
+        });
     });
 
     it('drops a box for a device that has no master', () => {
