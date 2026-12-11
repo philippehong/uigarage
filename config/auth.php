@@ -42,6 +42,13 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // MCP clients (Claude, Cursor, ChatGPT) sign in with OAuth tokens
+        // issued by Passport (spec 009, US4).
+        'api' => [
+            'driver' => 'passport',
+            'provider' => 'users',
+        ],
     ],
 
     /*

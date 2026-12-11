@@ -19,6 +19,7 @@ void createInertiaApp({
                 name === 'pricing' ||
                 name.startsWith('pro/') ||
                 name.startsWith('saved/') ||
+                name.startsWith('mcp/') ||
                 name.startsWith('pages/') ||
                 name.startsWith('sites/'):
                 return PublicLayout;

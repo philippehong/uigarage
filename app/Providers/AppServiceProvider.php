@@ -9,8 +9,11 @@ use App\Services\Descriptions\DescriptionModel;
 use Carbon\CarbonImmutable;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Facades\FilamentAsset;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Cashier\Cashier;
@@ -40,6 +43,19 @@ class AppServiceProvider extends ServiceProvider
         // A failed renewal keeps Pro while Stripe retries the card, so one
         // expired card does not lock someone out mid-project (spec 009).
         Cashier::keepPastDueSubscriptionsActive();
+
+        $this->configureRateLimits();
+    }
+
+    /**
+     * MCP traffic gets its own buckets (spec 009, US4): 120 tool calls a
+     * minute per person, and 600 image fetches a minute per person or IP,
+     * since one get-page answer can hold a dozen image links.
+     */
+    protected function configureRateLimits(): void
+    {
+        RateLimiter::for('mcp', fn (Request $request) => Limit::perMinute(120)->by('mcp:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        RateLimiter::for('mcp-images', fn (Request $request) => Limit::perMinute(600)->by('mcp-images:'.$request->ip()));
     }
 
     /**

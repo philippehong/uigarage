@@ -19,6 +19,7 @@
 
 namespace App\Support;
 
+use App\Features\Mcp;
 use App\Features\ProBilling;
 use App\Features\Saves;
 use App\Features\StyleGuides;
@@ -36,6 +37,7 @@ class ReleaseFlags
         StyleGuides::NAME => StyleGuides::class,
         ProBilling::NAME => ProBilling::class,
         Saves::NAME => Saves::class,
+        Mcp::NAME => Mcp::class,
     ];
 
     // ──────────────────────────────────────────────

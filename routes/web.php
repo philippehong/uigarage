@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\MasterImageController;
 use App\Http\Controllers\Billing\CheckoutController;
 use App\Http\Controllers\Billing\PricingController;
 use App\Http\Controllers\Billing\WelcomeController;
+use App\Http\Controllers\Mcp\McpSetupController;
 use App\Http\Controllers\PublicSite\FontController;
 use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
@@ -63,6 +64,16 @@ Route::middleware(['auth', 'flag:saves'])->prefix('saved')->name('saved.')->grou
         Route::post('{collection}/items', [CollectionItemController::class, 'store'])->whereNumber('collection')->name('items.store');
         Route::delete('{collection}/items', [CollectionItemController::class, 'destroy'])->whereNumber('collection')->name('items.destroy');
     });
+});
+
+// MCP setup (spec 009, US4). Anyone signed in can read how to connect and
+// cut off a connected app; the tools themselves answer only for Pro.
+Route::middleware(['auth', 'flag:mcp'])->prefix('mcp-setup')->name('mcp-setup.')->group(function () {
+    Route::get('/', [McpSetupController::class, 'show'])->name('show');
+    Route::delete('connections/{client}', [McpSetupController::class, 'disconnect'])
+        ->middleware('throttle:30,1')
+        ->where('client', '[A-Za-z0-9-]{1,80}')
+        ->name('disconnect');
 });
 
 // Global search dialog (spec 005): JSON the dialog calls while a person

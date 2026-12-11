@@ -58,12 +58,14 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
 // own big one. On phones it drops to a second row so it stays usable.
 // Pro members see a small Pro badge linking to Billing; everyone else
 // gets a Pricing link once the pro-billing flag is on (spec 009, FR-008).
-// Signed-in people get a Saved link when the saves flag is on (US3).
+// Signed-in people get a Saved link when the saves flag is on (US3), and
+// an MCP link to /mcp-setup when the mcp flag is on (US4).
 function TopBar() {
     const { auth } = usePage().props;
     const showSearch = usePage().url.split('?')[0] !== '/';
     const billingOn = useFlag('pro-billing');
     const savesOn = useFlag('saves');
+    const mcpOn = useFlag('mcp');
     const isProMember = auth.plan === 'pro';
 
     return (
@@ -98,6 +100,14 @@ function TopBar() {
                             className="rounded-pill text-label text-ink-muted hover:text-ink"
                         >
                             Pricing
+                        </Link>
+                    ) : null}
+                    {auth.user && mcpOn ? (
+                        <Link
+                            href="/mcp-setup"
+                            className="hidden rounded-pill text-label text-ink-muted hover:text-ink sm:inline"
+                        >
+                            MCP
                         </Link>
                     ) : null}
                 </nav>
