@@ -3,15 +3,15 @@
 One PR per phase, merged before the next starts. [P] = can run in parallel inside the phase. Every task ships with its test.
 
 ## Phase 1: US1 billing (PR 1, `feature/pro-billing`)
-- [ ] T001 `config/billing.php` (monthly/yearly price ids, prices for display) + `.env.example` keys; `ProPlans` support class. Test: config read.
-- [ ] T002 `app/Features/ProBilling.php` flag (staff; every signed-in account outside production); add to frontend flag list. Test: on/off matrix.
-- [ ] T003 `User` uses `Billable`; `isPro()` = staff or `subscribed('pro')`; `Cashier::keepPastDueSubscriptionsActive()`. Test: isPro matrix (member, staff, active, grace, past due, ended).
-- [ ] T004 [P] `PricingController` + `pages/pricing.tsx` (SSR, plan switch yearly default, Free vs Pro, FAQ) per mockup. Test: 404 when flag off, props, Vitest switch.
-- [ ] T005 `CheckoutController` (verified only, Pro → Billing, Checkout with success/cancel URLs). Test: redirect with faked Cashier.
-- [ ] T006 `WelcomeController` + `pages/pro/welcome.tsx`, syncs status from session id. Test.
-- [ ] T007 `BillingController` + `PortalController` + `pages/settings/billing.tsx` (free, active, cancelling, past due, staff). Settings nav link. Test: each state.
-- [ ] T008 Webhook: Cashier route, logging listener with context only. Test: signed fixture updates status.
-- [ ] T009 Shared props `auth.plan`; Pro badge and Pricing link in the top bar; `ProLock` links to `/pricing` when flag on. Test: props + Vitest.
+- [x] T001 `config/billing.php` (monthly/yearly price ids, prices for display) + `.env.example` keys; `ProPlans` support class. Test: config read.
+- [x] T002 `app/Features/ProBilling.php` flag (staff; every signed-in account outside production); add to frontend flag list. Test: on/off matrix.
+- [x] T003 `User` uses `Billable`; `isPro()` = staff or `subscribed('pro')`; `Cashier::keepPastDueSubscriptionsActive()`. Test: isPro matrix (member, staff, active, grace, past due, ended).
+- [x] T004 [P] `PricingController` + `pages/pricing.tsx` (SSR, plan switch yearly default, Free vs Pro, FAQ) per mockup. Test: 404 when flag off, props, Vitest switch.
+- [x] T005 `CheckoutController` (verified only, Pro → Billing, Checkout with success/cancel URLs). Test: redirect with faked Cashier.
+- [x] T006 `WelcomeController` + `pages/pro/welcome.tsx`, syncs status from session id. Test.
+- [x] T007 `BillingController` + `PortalController` + `pages/settings/billing.tsx` (free, active, cancelling, past due, staff). Settings nav link. Test: each state.
+- [x] T008 Webhook: Cashier route, logging listener with context only. Test: signed fixture updates status.
+- [x] T009 Shared props `auth.plan`; Pro badge and Pricing link in the top bar; `ProLock` links to `/pricing` when flag on. Test: props + Vitest.
 - [ ] T010 Lint, types, full tests, PR, merge, Mac update.
 
 ## Phase 2: US2 style guide paywall (PR 2)

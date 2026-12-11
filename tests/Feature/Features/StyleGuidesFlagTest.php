@@ -57,14 +57,14 @@ class StyleGuidesFlagTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())
             ->get('/')
             ->assertInertia(fn (Assert $page) => $page
-                ->where('active_flags', ['style-guides'])
+                ->where('active_flags', ['style-guides', 'pro-billing'])
                 ->where('auth.is_pro', true));
     }
 
     // ──────────────────────────────────────────────
     // 3. Pro
     // ──────────────────────────────────────────────
-    public function test_only_staff_are_pro_until_billing_ships(): void
+    public function test_staff_are_pro_without_a_subscription(): void
     {
         $this->assertTrue(User::factory()->admin()->create()->isPro());
         $this->assertTrue(User::factory()->editor()->create()->isPro());

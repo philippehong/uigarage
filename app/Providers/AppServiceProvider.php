@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\Billing\BillingGateway;
+use App\Services\Billing\StripeBillingGateway;
 use App\Services\Descriptions\ClaudeDescriptionModel;
 use App\Services\Descriptions\DescriptionModel;
 use Carbon\CarbonImmutable;
@@ -11,6 +13,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Cashier\Cashier;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Descriptions come from Claude; tests bind a fake instead.
         $this->app->bind(DescriptionModel::class, ClaudeDescriptionModel::class);
+
+        // Billing goes to Stripe; tests bind a fake (spec 009).
+        $this->app->bind(BillingGateway::class, StripeBillingGateway::class);
     }
 
     /**
@@ -30,6 +36,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->registerFilamentAssets();
+
+        // A failed renewal keeps Pro while Stripe retries the card, so one
+        // expired card does not lock someone out mid-project (spec 009).
+        Cashier::keepPastDueSubscriptionsActive();
     }
 
     /**

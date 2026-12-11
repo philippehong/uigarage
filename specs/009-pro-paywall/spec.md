@@ -38,7 +38,7 @@ Philippe was reviewing the mockups, so these use the recommended defaults. Each 
 - Q: Which MCP tools? → A: Four, read only: `search_pages`, `get_page`, `get_section`, `get_style_guide`. Images are clean HD links that expire after 24 hours (PRD).
 - Q: Is there a usage limit on MCP? → A: Yes, 120 tool calls a minute per person, to stop runaway agents. No monthly cap.
 - Q: Are the style guide pages themselves Pro? → A: No. Reading a style guide stays as spec 006 built it (summary, fonts, colours free; the rest blurred). Downloads and copy buttons are Pro.
-- Q: How is it released? → A: One release flag per story (`pro-billing`, `saves`, `mcp`), staff only until launch, like `style-guides`. Outside production they are also on for every signed-in account, so Philippe can test checkout with a normal member account locally and on staging (staff are already Pro, so they never see Checkout). Launch = the flag class returns true for everyone, then the flag is deleted a week later.
+- Q: How is it released? → A: One release flag per story (`pro-billing`, `saves`, `mcp`), staff only until launch, like `style-guides`. Outside production (UIGARAGE_PREVIEW_FLAGS) they are on for everyone, so Philippe can test checkout with a normal member account locally and on staging (staff are already Pro, so they never see Checkout). Launch = the flag class returns true for everyone, then the flag is deleted a week later.
 - Q: Prices in other currencies, VAT? → A: USD only. Stripe Tax is off for now; Philippe turns it on in Stripe before launch if he needs it.
 
 ## User Scenarios & Testing *(mandatory)*

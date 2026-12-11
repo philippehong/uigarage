@@ -9,7 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. PublicLayout - search provider, header, main, footer
- * 2. TopBar       - logo, nav, search trigger, account link
+ * 2. TopBar       - logo, nav, search trigger, Pro badge or Pricing, account link
  * ---------------------------------------------------------
  *
  * Used by: app.tsx for home, pages/* and sites/*
@@ -17,6 +17,7 @@
 
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { useFlag } from '@/lib/feature-flags';
 import GlobalSearchProvider, {
     SearchTrigger,
 } from '@/components/public/global-search/search-provider';
@@ -54,9 +55,13 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
 // Signed-in people get a link to their account instead of Log in. The
 // search trigger sits in the bar on every page but home, which has its
 // own big one. On phones it drops to a second row so it stays usable.
+// Pro members see a small Pro badge linking to Billing; everyone else
+// gets a Pricing link once the pro-billing flag is on (spec 009, FR-008).
 function TopBar() {
     const { auth } = usePage().props;
     const showSearch = usePage().url.split('?')[0] !== '/';
+    const billingOn = useFlag('pro-billing');
+    const isProMember = auth.plan === 'pro';
 
     return (
         <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
@@ -81,10 +86,27 @@ function TopBar() {
                     >
                         Sites
                     </Link>
+                    {billingOn && !isProMember ? (
+                        <Link
+                            href="/pricing"
+                            className="rounded-pill text-label text-ink-muted hover:text-ink"
+                        >
+                            Pricing
+                        </Link>
+                    ) : null}
                 </nav>
                 <span className="flex-1" />
                 {showSearch ? (
                     <SearchTrigger className="hidden max-w-sm sm:flex" />
+                ) : null}
+                {billingOn && isProMember ? (
+                    <Link
+                        href="/settings/billing"
+                        aria-label="Pro plan, billing"
+                        className="shrink-0 rounded-pill bg-brand px-3 py-1 text-caption text-on-brand hover:bg-brand-hover"
+                    >
+                        Pro
+                    </Link>
                 ) : null}
                 {auth.user ? (
                     <Link

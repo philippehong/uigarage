@@ -4,6 +4,7 @@ import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useFlag } from '@/lib/feature-flags';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
@@ -28,8 +29,19 @@ const sidebarNavItems: NavItem[] = [
     },
 ];
 
+// Billing joins the list once the pro-billing flag is on (spec 009).
+const billingNavItem: NavItem = {
+    title: 'Billing',
+    href: '/settings/billing',
+    icon: null,
+};
+
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const showBilling = useFlag('pro-billing');
+    const navItems = showBilling
+        ? [...sidebarNavItems, billingNavItem]
+        : sidebarNavItems;
 
     return (
         <div className="px-4 py-6">
@@ -44,7 +56,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                         className="flex flex-col space-y-1 space-x-0"
                         aria-label="Settings"
                     >
-                        {sidebarNavItems.map((item, index) => (
+                        {navItems.map((item, index) => (
                             <Button
                                 key={`${toUrl(item.href)}-${index}`}
                                 size="sm"

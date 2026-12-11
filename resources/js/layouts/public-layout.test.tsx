@@ -6,6 +6,7 @@
  * 1. Fixtures   - usePage and router mocks
  * 2. Top bar search - trigger shown off home, hidden on home
  * 3. Hotkeys    - Cmd K and "/" open the global search dialog
+ * 4. Pro        - Pricing link or Pro badge once pro-billing is on
  * ---------------------------------------------------------
  */
 
@@ -119,5 +120,44 @@ describe('hotkeys', () => {
 
         fireEvent.keyDown(document.body, { key: '/' });
         expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 4. Pro
+// ──────────────────────────────────────────────
+describe('pro billing links', () => {
+    it('hides Pricing while the flag is off', () => {
+        at('/pages');
+        render(<PublicLayout>page</PublicLayout>);
+        expect(screen.queryByRole('link', { name: 'Pricing' })).toBeNull();
+    });
+
+    it('shows Pricing to visitors and free members', () => {
+        at('/pages', {
+            active_flags: ['pro-billing'],
+            auth: { user: { id: 1 }, plan: 'free' },
+        });
+        render(<PublicLayout>page</PublicLayout>);
+        expect(
+            screen.getByRole('link', { name: 'Pricing' }).getAttribute('href'),
+        ).toBe('/pricing');
+        expect(
+            screen.queryByRole('link', { name: 'Pro plan, billing' }),
+        ).toBeNull();
+    });
+
+    it('shows a Pro badge instead to Pro members', () => {
+        at('/pages', {
+            active_flags: ['pro-billing'],
+            auth: { user: { id: 1 }, plan: 'pro' },
+        });
+        render(<PublicLayout>page</PublicLayout>);
+        expect(screen.queryByRole('link', { name: 'Pricing' })).toBeNull();
+        expect(
+            screen
+                .getByRole('link', { name: 'Pro plan, billing' })
+                .getAttribute('href'),
+        ).toBe('/settings/billing');
     });
 });
