@@ -12,7 +12,7 @@
  * 1. present()  - one card
  * 2. url()      - the page's public URL
  * 3. card()     - the card image with its size, for no layout shift
- * 4. label()    - "Acme pricing page" for titles and alt text (PageTitles)
+ * 4. label()    - "Acme pricing page" for alt text and descriptions
  * 5. website()  - the website block every card and page header shows
  * 6. icon()     - the website's 256x256 icon URL, or null for a letter
  * ---------------------------------------------------------
@@ -24,7 +24,8 @@ namespace App\Http\Presenters;
 
 use App\Models\Page;
 use App\Models\Website;
-use App\Support\PageTitles;
+use App\Support\PageTitle;
+use Illuminate\Support\Str;
 
 class PageCardPresenter
 {
@@ -43,8 +44,7 @@ class PageCardPresenter
             // The path on the live site ("/pricing"), shown on the website
             // page where every card has the same site name.
             'path' => $page->path ?: '/',
-            // A generated title (PageTitles), never the site's own <title>.
-            'title' => self::label($page),
+            'title' => PageTitle::display($page),
             'type' => $page->pageType ? ['name' => $page->pageType->name, 'slug' => $page->pageType->slug] : null,
             'website' => self::website($website),
             'industry' => $website->industry?->name,
@@ -83,12 +83,14 @@ class PageCardPresenter
     // ──────────────────────────────────────────────
     // 4. label()
     // ──────────────────────────────────────────────
-    // The home page reads "Acme home page", others "Acme pricing page".
-    // Two pages of the same type get their path part: "Acme blog page:
-    // Launch". A page with no type yet is just "Acme page".
+    // "Acme pricing page", for alt text and descriptions. The heading
+    // uses the page name instead (PageTitle). A page with no type yet is
+    // just "Acme page".
     public static function label(Page $page): string
     {
-        return app(PageTitles::class)->heading($page);
+        $type = $page->pageType ? Str::lower($page->pageType->name).' ' : '';
+
+        return "{$page->website->name} {$type}page";
     }
 
     // ──────────────────────────────────────────────

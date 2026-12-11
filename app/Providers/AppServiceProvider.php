@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Support\PageTitles;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +15,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Page titles look up same-type pages per website. Scoped, so the
-        // lookups are fresh for every request and queued job.
-        $this->app->scoped(PageTitles::class);
+        //
     }
 
     /**
