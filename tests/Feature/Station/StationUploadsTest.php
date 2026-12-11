@@ -185,12 +185,14 @@ class StationUploadsTest extends TestCase
         $headers = $this->stationHeaders();
         $page = $this->claimedPage(PageStatus::InReview);
         $forgotten = Page::factory()->for($page->website)->status(PageStatus::Capturing)->create();
+        $page->website->forceFill(['find_new_pages' => true])->save();
 
         // Act
         $this->postJson("/api/station/websites/{$page->website_id}/finish", [], $headers)
             ->assertOk()->assertJsonPath('status', 'in_review');
 
-        // Assert
+        // Assert - "Find new pages" is a one-time request
+        $this->assertFalse((bool) $page->website->fresh()?->find_new_pages);
         $this->assertSame(PageStatus::Failed, $forgotten->fresh()?->status);
         $this->assertSame(FailureReason::Timeout, $forgotten->fresh()?->failure_reason);
     }

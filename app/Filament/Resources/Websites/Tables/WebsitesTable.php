@@ -10,6 +10,7 @@
  * ---------------------------------------------------------
  * 1. configure()             - columns, status filter, actions
  * 2. approvePagesAction()    - approve every ready page in review (spec 004)
+ * 3. findNewPagesAction()    - send the website back to capture its new menu pages
  * ---------------------------------------------------------
  *
  * @see App\Services\Review\PageReviewService::approveWebsite() - the rules
@@ -61,6 +62,7 @@ class WebsitesTable
             ])
             ->recordActions([
                 self::approvePagesAction(),
+                self::findNewPagesAction(),
                 EditAction::make(),
             ]);
     }
@@ -96,6 +98,33 @@ class WebsitesTable
                     $notification->warning()->body('Skipped (no page type): '.implode(', ', $result['skipped']));
                 }
                 $notification->send();
+            });
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. findNewPagesAction()
+    // ──────────────────────────────────────────────
+    // The station only takes menu pages on a first capture. This sends a
+    // known website back so it captures the menu pages we do not have.
+    private static function findNewPagesAction(): Action
+    {
+        return Action::make('findNewPages')
+            ->label('Find new pages')
+            ->icon('heroicon-o-magnifying-glass-plus')
+            ->requiresConfirmation()
+            ->modalHeading(fn (Website $record) => "Find new {$record->name} pages?")
+            ->modalDescription('The station reads the main navigation again and captures the pages we do not have yet. Pages already in the library are not touched.')
+            ->visible(fn (Website $record) => ! in_array($record->status, [WebsiteStatus::Queued, WebsiteStatus::Capturing], true))
+            ->action(function (Website $record): void {
+                try {
+                    app(PageReviewService::class)->findNewPages($record);
+                } catch (InvalidPageTransitionException $exception) {
+                    Notification::make()->danger()->title('Could not queue the website')->body($exception->getMessage())->send();
+
+                    return;
+                }
+
+                Notification::make()->success()->title("{$record->name} is queued. The station will look for new pages.")->send();
             });
     }
 }

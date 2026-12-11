@@ -48,15 +48,22 @@ class NextWebsiteController extends Controller
             ->map(fn (Page $page) => ['id' => $page->id, 'url' => $page->url, 'path' => $page->path])
             ->values();
 
+        $capturedPaths = $website->pages()
+            ->whereIn('status', [PageStatus::InReview, PageStatus::Approved, PageStatus::Published, PageStatus::Rejected])
+            ->orderBy('id')
+            ->pluck('path')
+            ->all();
+
         return response()->json([
             'website' => ['id' => $website->id, 'domain' => $website->domain, 'name' => $website->name],
             'pages' => $pages,
             // A website that already has captured pages is a retake: the
             // station captures the listed pages only, and never touches
             // pages an editor is reviewing (PageReviewService::retake()).
-            'only_listed' => $website->pages()
-                ->whereIn('status', [PageStatus::InReview, PageStatus::Approved, PageStatus::Published, PageStatus::Rejected])
-                ->exists(),
+            // "Find new pages" (find_new_pages) lets it look at the menu
+            // again; skip_paths keeps it away from the pages we have.
+            'only_listed' => ! $website->find_new_pages && $capturedPaths !== [],
+            'skip_paths' => $capturedPaths,
             // Editor corrections and rejections, applied by the station on
             // this capture (CaptureLessons).
             'lessons' => $lessons->for($website),

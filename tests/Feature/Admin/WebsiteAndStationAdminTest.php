@@ -19,6 +19,7 @@ use App\Enums\WebsiteStatus;
 use App\Filament\Resources\Stations\Pages\ListStations;
 use App\Filament\Resources\Websites\Pages\CreateWebsite;
 use App\Filament\Resources\Websites\Pages\EditWebsite;
+use App\Filament\Resources\Websites\Pages\ListWebsites;
 use App\Models\Station;
 use App\Models\User;
 use App\Models\Website;
@@ -123,5 +124,31 @@ class WebsiteAndStationAdminTest extends TestCase
 
         $this->assertSame('GitHub Inc', $website->fresh()?->name);
         $this->assertSame('github.com', $website->fresh()?->domain);
+    }
+
+    public function test_find_new_pages_queues_a_reviewed_website_once(): void
+    {
+        // Arrange
+        $this->actingAs(User::factory()->editor()->create());
+        $website = Website::factory()->create();
+        $website->forceFill(['status' => WebsiteStatus::InReview])->save();
+
+        // Act
+        Livewire::test(ListWebsites::class)->callTableAction('findNewPages', $website);
+
+        // Assert - queued for the station, with discovery on
+        $fresh = $website->fresh();
+        $this->assertSame(WebsiteStatus::Queued, $fresh?->status);
+        $this->assertTrue((bool) $fresh?->find_new_pages);
+    }
+
+    public function test_find_new_pages_is_hidden_while_the_website_waits_for_the_station(): void
+    {
+        // Arrange - a new website is already queued
+        $this->actingAs(User::factory()->editor()->create());
+        $website = Website::factory()->create(['status' => WebsiteStatus::Queued]);
+
+        // Act + Assert
+        Livewire::test(ListWebsites::class)->assertTableActionHidden('findNewPages', $website);
     }
 }

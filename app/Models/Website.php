@@ -67,6 +67,7 @@ class Website extends Model
     {
         return [
             'status' => WebsiteStatus::class,
+            'find_new_pages' => 'boolean',
             'claimed_at' => 'datetime',
             'published_at' => 'datetime',
             'icon_checked_at' => 'datetime',
