@@ -67,6 +67,7 @@ import { describeFonts } from './lib/fonts-source.mjs';
 import { extractSection } from './lib/structure.mjs';
 import { parseMeta } from '../resources/node/lib/meta.mjs';
 import { captureTiles, heightMoved } from './lib/tiles.mjs';
+import { shotHeight } from './lib/page-height.mjs';
 import {
     cleanPageUrl,
     localePrefix,
@@ -98,7 +99,6 @@ const DEVICES = {
     },
 };
 const DENSITY = 2;
-const MAX_PAGE_HEIGHT = 16000;
 const TILE_HEIGHT = 4000;
 const NAVIGATION_TIMEOUT = 45000;
 // h2: rules plus the lessons learned from review (input.lessons).
@@ -492,8 +492,11 @@ async function capturePage(
             // again when the screenshot step finds the page has changed.
             const measure = async () => {
                 const fullHeight = await pageHeight(page);
+                const shot = shotHeight(fullHeight);
+                // A cut on any device counts: phones make a page much
+                // taller, so they are cut first.
+                isTruncated = isTruncated || shot.truncated;
                 if (device === 'desktop') {
-                    isTruncated = fullHeight > MAX_PAGE_HEIGHT;
                     blocks = (await page.evaluate(findBlocks)).map((block) => ({
                         ...block,
                         boxes: { desktop: block.rect },
@@ -524,7 +527,7 @@ async function capturePage(
                 }
                 return {
                     fullHeight,
-                    height: Math.min(fullHeight, MAX_PAGE_HEIGHT),
+                    height: shot.height,
                 };
             };
 

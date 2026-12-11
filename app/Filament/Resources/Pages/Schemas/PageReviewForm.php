@@ -12,6 +12,7 @@
  * ---------------------------------------------------------
  * 1. configure()       - two columns: screenshot left, fields right
  * 2. pageFields()      - page name, type, description, read-only meta and OG image
+ * 2a. pageNotes()      - cut-screenshot warning and retake reason above the page fields
  * 3. websiteFields()   - industry, styles, description (shared by all pages)
  *    websiteHint()     - names the fields auto-fill suggested (spec 006)
  * 4. sectionsField()   - one card per section: crop, type, name, buttons
@@ -97,11 +98,23 @@ class PageReviewForm
     // ──────────────────────────────────────────────
     // 2. pageFields()
     // ──────────────────────────────────────────────
+    private static function pageNotes(?Page $record): ?string
+    {
+        $notes = array_filter([
+            $record?->is_truncated ? 'Screenshot cut: this page is taller than the station shoots (40,000 px), so its bottom is missing on at least one device.' : null,
+            $record?->retake_reason ? "Retaken because: {$record->retake_reason}" : null,
+        ]);
+
+        return $notes === [] ? null : implode(' ', $notes);
+    }
+
     private static function pageFields(): Section
     {
         return Section::make('Page')
             // After a retake, the editor sees why it was asked for.
-            ->description(fn (?Page $record) => $record?->retake_reason ? "Retaken because: {$record->retake_reason}" : null)
+            // A page cut by the station's height limit is incomplete at the
+            // bottom on at least one device, so the editor is warned.
+            ->description(fn (?Page $record) => self::pageNotes($record))
             ->collapsible()
             ->columns(1)
             ->schema([
