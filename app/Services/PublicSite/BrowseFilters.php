@@ -1,0 +1,359 @@
+<?php
+
+/**
+ * BrowseFilters
+ *
+ * Reads the browse filters from the query string, applies them to the
+ * page query and builds the filter options with counts. Used by the
+ * Pages list (counts pages) and the Sites list (counts websites).
+ *
+ * Every category takes several values (spec 004): ?industry=fintech,saas.
+ * Values in one category are OR (Fintech or SaaS), categories are AND
+ * (Fintech or SaaS, and Blue). Laravel comparison: one whereIn per
+ * category, chained with where.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. fromQuery()     - resolve ?type= &industry= &style= &color= &q=
+ * 2. isFiltered()    - any filter or search in the query string
+ * 3. baseQuery()     - publicly visible pages
+ * 4. apply()         - narrow a page query by the active filters
+ * 5. options()       - values per category with counts, zero hidden
+ * 6. typeOptions()   - page types with counts
+ * 7. active()        - the active filters for the page props
+ * 8. slugs()         - "a,b" or a[]=a&a[]=b to a clean list
+ * ---------------------------------------------------------
+ *
+ * @see App\Http\Controllers\PublicSite\PageBrowseController
+ * @see App\Http\Controllers\PublicSite\SiteBrowseController
+ */
+
+namespace App\Services\PublicSite;
+
+use App\Enums\ColorBucketKind;
+use App\Models\ColorBucket;
+use App\Models\Industry;
+use App\Models\Page;
+use App\Models\PageType;
+use App\Models\Style;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+class BrowseFilters
+{
+    // What the counts count. Pages count each page, Sites count each
+    // website once, however many of its pages match.
+    public const COUNT_PAGES = 'pages.id';
+
+    public const COUNT_SITES = 'pages.website_id';
+
+    // A guard against absurd URLs: nobody picks 20 colours on purpose.
+    private const MAX_VALUES = 20;
+
+    /** @var Collection<int, PageType> */
+    public Collection $types;
+
+    /** @var Collection<int, Industry> */
+    public Collection $industries;
+
+    /** @var Collection<int, Style> */
+    public Collection $styles;
+
+    /** @var Collection<int, ColorBucket> */
+    public Collection $colors;
+
+    public ?string $search = null;
+
+    private bool $hasQueryFilter = false;
+
+    public function __construct(public readonly string $countBy = self::COUNT_PAGES)
+    {
+        if (! in_array($countBy, [self::COUNT_PAGES, self::COUNT_SITES], true)) {
+            throw new InvalidArgumentException("Unknown browse count: {$countBy}");
+        }
+
+        $this->types = new Collection;
+        $this->industries = new Collection;
+        $this->styles = new Collection;
+        $this->colors = new Collection;
+    }
+
+    // ──────────────────────────────────────────────
+    // 1. fromQuery()
+    // ──────────────────────────────────────────────
+    // Values are looked up by slug. Unknown values are dropped, so a stale
+    // link shows a wider list instead of an error. A page type in the path
+    // (/pages/pricing) is a type like any other, but does not count as a
+    // query filter: /pages/pricing is a real landing page.
+    public static function fromQuery(Request $request, ?PageType $pathType = null, string $countBy = self::COUNT_PAGES): self
+    {
+        $filters = new self($countBy);
+        $wanted = collect(['type', 'industry', 'style', 'color'])->mapWithKeys(fn (string $key) => [$key => self::slugs($request->query($key))]);
+        $search = trim((string) (is_string($request->query('q')) ? $request->query('q') : ''));
+
+        $filters->search = $search !== '' ? Str::limit($search, 100, '') : null;
+        $filters->hasQueryFilter = $wanted->contains(fn (array $slugs) => $slugs !== []) || $filters->search !== null;
+
+        $filters->types = PageType::query()->whereIn('slug', $wanted['type'])->orderBy('position')->get();
+        if ($pathType && ! $filters->types->contains($pathType)) {
+            $filters->types->prepend($pathType);
+        }
+        $filters->industries = Industry::query()->whereIn('slug', $wanted['industry'])->orderBy('name')->get();
+        $filters->styles = Style::query()->whereIn('slug', $wanted['style'])->orderBy('name')->get();
+        $filters->colors = ColorBucket::query()->where('kind', ColorBucketKind::Hue)->whereIn('slug', $wanted['color'])->orderBy('position')->get();
+
+        return $filters;
+    }
+
+    // ──────────────────────────────────────────────
+    // 2. isFiltered()
+    // ──────────────────────────────────────────────
+    // Any filter or search in the URL makes the list noindex, even an
+    // unknown value, so search engines never index query-string variants.
+    public function isFiltered(): bool
+    {
+        return $this->hasQueryFilter;
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. baseQuery()
+    // ──────────────────────────────────────────────
+    /** @return Builder<Page> */
+    public function baseQuery(): Builder
+    {
+        return Page::query()->publiclyVisible();
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. apply()
+    // ──────────────────────────────────────────────
+    // A parent industry ("Finance") matches its children too, because
+    // websites are tagged with the precise child. A page has a style when
+    // its website or one of its visible sections is tagged with it. Colors
+    // only exist on sections. The search looks at the website's name,
+    // domain, description and industry. `$except` leaves one category out,
+    // for that category's own counts.
+    /**
+     * @param  Builder<Page>  $query
+     * @return Builder<Page>
+     */
+    public function apply(Builder $query, ?string $except = null): Builder
+    {
+        if ($this->types->isNotEmpty() && $except !== 'type') {
+            $query->whereIn('pages.page_type_id', $this->types->modelKeys());
+        }
+
+        if ($this->industries->isNotEmpty() && $except !== 'industry') {
+            $ids = Industry::query()->whereIn('parent_id', $this->industries->modelKeys())->pluck('id')
+                ->merge($this->industries->modelKeys())->unique()->values()->all();
+            $query->whereHas('website', fn (Builder $website) => $website->whereIn('industry_id', $ids));
+        }
+
+        if ($this->styles->isNotEmpty() && $except !== 'style') {
+            $styleIds = $this->styles->modelKeys();
+            $query->where(fn (Builder $either) => $either
+                ->whereHas('website.styles', fn (Builder $style) => $style->whereIn('styles.id', $styleIds))
+                ->orWhereHas('sections', fn (Builder $section) => $section->publiclyVisible()
+                    ->whereHas('styles', fn (Builder $style) => $style->whereIn('styles.id', $styleIds))));
+        }
+
+        if ($this->colors->isNotEmpty() && $except !== 'color') {
+            $colorIds = $this->colors->modelKeys();
+            $query->whereHas('sections', fn (Builder $section) => $section->publiclyVisible()
+                ->whereHas('colorBuckets', fn (Builder $bucket) => $bucket->whereIn('color_buckets.id', $colorIds)));
+        }
+
+        if ($this->search !== null) {
+            // % and _ are wildcards in LIKE, so a search for "50%" must
+            // escape them to mean the characters themselves.
+            $like = '%'.addcslashes($this->search, '%_\\').'%';
+            $query->whereHas('website', fn (Builder $website) => $website->where(fn (Builder $any) => $any
+                ->where('websites.name', 'like', $like)
+                ->orWhere('websites.domain', 'like', $like)
+                ->orWhere('websites.description', 'like', $like)
+                ->orWhereHas('industry', fn (Builder $industry) => $industry->where('name', 'like', $like))));
+        }
+
+        return $query;
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. options()
+    // ──────────────────────────────────────────────
+    // Each category counts with the other filters applied but not its own,
+    // so picking "Blue" still shows how many "Green" would add.
+    /** @return array<string, list<array<string, mixed>>> */
+    public function options(): array
+    {
+        return [
+            'industries' => $this->industryOptions(),
+            'styles' => $this->styleOptions(),
+            'colors' => $this->colorOptions(),
+        ];
+    }
+
+    /** @return QueryBuilder the ids of the pages a category counts over */
+    private function pageIds(string $except): QueryBuilder
+    {
+        return $this->apply($this->baseQuery(), except: $except)->select('pages.id')->toBase();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function industryOptions(): array
+    {
+        $counts = DB::table('pages')
+            ->join('websites', 'websites.id', '=', 'pages.website_id')
+            ->whereIn('pages.id', $this->pageIds('industry'))
+            ->whereNotNull('websites.industry_id')
+            ->groupBy('websites.industry_id')
+            ->selectRaw('websites.industry_id as industry_id, '.$this->countSql().' as total')
+            ->pluck('total', 'industry_id');
+
+        return array_values(Industry::query()
+            ->with('parent')
+            ->whereIn('id', $counts->keys())
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Industry $industry) => [
+                'slug' => $industry->slug,
+                'name' => $industry->name,
+                'group' => $industry->parent?->name,
+                'count' => (int) $counts[$industry->id],
+            ])->all());
+    }
+
+    // Website styles and visible-section styles are unioned per subject
+    // (page or website), so something tagged both ways counts once.
+    /** @return list<array<string, mixed>> */
+    private function styleOptions(): array
+    {
+        $ids = $this->pageIds('style');
+        $fromWebsites = DB::table('pages')
+            ->join('style_website', 'style_website.website_id', '=', 'pages.website_id')
+            ->whereIn('pages.id', $ids)
+            ->select('style_website.style_id', "{$this->countBy} as subject");
+        $fromSections = DB::table('sections')
+            ->join('pages', 'pages.id', '=', 'sections.page_id')
+            ->join('section_style', 'section_style.section_id', '=', 'sections.id')
+            ->whereIn('sections.page_id', $ids)
+            ->whereNotNull('sections.published_at')
+            ->where('sections.is_hidden', false)
+            ->select('section_style.style_id', "{$this->countBy} as subject");
+
+        $counts = DB::query()
+            ->fromSub($fromWebsites->union($fromSections), 'tagged')
+            ->groupBy('style_id')
+            ->selectRaw('style_id, count(distinct subject) as total')
+            ->pluck('total', 'style_id');
+
+        return array_values(Style::query()
+            ->whereIn('id', $counts->keys())
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Style $style) => ['slug' => $style->slug, 'name' => $style->name, 'count' => (int) $counts[$style->id]])
+            ->all());
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function colorOptions(): array
+    {
+        $counts = DB::table('sections')
+            ->join('pages', 'pages.id', '=', 'sections.page_id')
+            ->join('color_bucket_section', 'color_bucket_section.section_id', '=', 'sections.id')
+            ->whereIn('sections.page_id', $this->pageIds('color'))
+            ->whereNotNull('sections.published_at')
+            ->where('sections.is_hidden', false)
+            ->groupBy('color_bucket_section.color_bucket_id')
+            ->selectRaw('color_bucket_section.color_bucket_id as bucket_id, '.$this->countSql().' as total')
+            ->pluck('total', 'bucket_id');
+
+        return array_values(ColorBucket::query()
+            ->where('kind', ColorBucketKind::Hue)
+            ->whereIn('id', $counts->keys())
+            ->orderBy('position')
+            ->get()
+            ->map(fn (ColorBucket $bucket) => [
+                'slug' => $bucket->slug,
+                'name' => $bucket->name,
+                'swatch' => $bucket->swatch,
+                'count' => (int) $counts[$bucket->id],
+            ])->all());
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. typeOptions()
+    // ──────────────────────────────────────────────
+    /** @return list<array{slug: string, name: string, count: int}> */
+    public function typeOptions(): array
+    {
+        $counts = DB::table('pages')
+            ->whereIn('pages.id', $this->pageIds('type'))
+            ->whereNotNull('pages.page_type_id')
+            ->groupBy('pages.page_type_id')
+            ->selectRaw('pages.page_type_id as type_id, '.$this->countSql().' as total')
+            ->pluck('total', 'type_id');
+
+        return array_values(PageType::query()
+            ->whereIn('id', $counts->keys())
+            ->orderBy('position')
+            ->get()
+            ->map(fn (PageType $type) => ['slug' => $type->slug, 'name' => $type->name, 'count' => (int) $counts[$type->id]])
+            ->all());
+    }
+
+    // ──────────────────────────────────────────────
+    // 7. active()
+    // ──────────────────────────────────────────────
+    /** @return array{type: list<array{slug: string, name: string}>, industry: list<array{slug: string, name: string}>, style: list<array{slug: string, name: string}>, color: list<array{slug: string, name: string}>} */
+    public function active(): array
+    {
+        // Plain loop instead of map(): the four collections hold different
+        // models, which a typed map() callback cannot describe.
+        $pick = function (Collection $models): array {
+            $picked = [];
+            foreach ($models as $model) {
+                $picked[] = ['slug' => (string) $model->getAttribute('slug'), 'name' => (string) $model->getAttribute('name')];
+            }
+
+            return $picked;
+        };
+
+        return [
+            'type' => $pick($this->types),
+            'industry' => $pick($this->industries),
+            'style' => $pick($this->styles),
+            'color' => $pick($this->colors),
+        ];
+    }
+
+    // The count expression for the raw selects. Only ever one of two fixed
+    // strings, never user input, so it is safe inside selectRaw.
+    /** @return literal-string */
+    private function countSql(): string
+    {
+        return $this->countBy === self::COUNT_SITES
+            ? 'count(distinct pages.website_id)'
+            : 'count(distinct pages.id)';
+    }
+
+    // ──────────────────────────────────────────────
+    // 8. slugs()
+    // ──────────────────────────────────────────────
+    // Accepts both "?color=blue,green" (what our links build) and
+    // "?color[]=blue&color[]=green" (what a plain form sends).
+    /** @return list<string> */
+    public static function slugs(mixed $value): array
+    {
+        $parts = is_array($value) ? $value : explode(',', is_string($value) ? $value : '');
+
+        return array_values(array_slice(array_unique(array_filter(
+            array_map(fn ($part) => is_string($part) ? trim($part) : '', $parts),
+            fn (string $part) => $part !== '',
+        )), 0, self::MAX_VALUES));
+    }
+}

@@ -3,66 +3,98 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. browseHref()  - set, replace, remove, type in the path, fixed order
- * 2. swatchStyle() - variable and fallback
+ * 1. buildHref()  - type in the path or query, fixed order, sites keep q
+ * 2. toggleHref() - add and remove one value among several
+ * 3. clearHref()  - per list, sites keep the search
+ * 4. swatchStyle() - variable and fallback
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it } from 'vitest';
-import { browseHref, clearHref, swatchStyle } from '@/lib/browse-url';
+import {
+    buildHref,
+    clearHref,
+    swatchStyle,
+    toggleHref,
+} from '@/lib/browse-url';
+import type { LinkState } from '@/lib/browse-url';
 import type { ActiveFilters } from '@/types/public';
 
-const none: ActiveFilters = {
-    industry: null,
-    style: null,
-    color: null,
-    type: null,
-};
+const none: ActiveFilters = { industry: [], style: [], color: [], type: [] };
+const empty: LinkState = { type: [], industry: [], style: [], color: [] };
 
 // ──────────────────────────────────────────────
-// 1. browseHref()
+// 1. buildHref()
 // ──────────────────────────────────────────────
-describe('browseHref', () => {
-    it('adds a query filter to the clean list', () => {
-        expect(browseHref(none, 'industry', 'fintech')).toBe(
-            '/pages?industry=fintech',
+describe('buildHref', () => {
+    it('puts a single page type in the path on /pages', () => {
+        expect(buildHref('pages', { ...empty, type: ['pricing'] })).toBe(
+            '/pages/pricing',
         );
     });
 
-    it('puts the page type in the path', () => {
-        expect(browseHref(none, 'type', 'pricing')).toBe('/pages/pricing');
+    it('puts several page types in the query, sorted', () => {
+        expect(
+            buildHref('pages', { ...empty, type: ['pricing', 'about'] }),
+        ).toBe('/pages?type=about,pricing');
     });
 
-    it('keeps the type and other filters in a fixed order', () => {
-        const active: ActiveFilters = {
-            ...none,
-            type: { slug: 'pricing', name: 'Pricing' },
-            color: { slug: 'blue', name: 'Blue' },
-        };
-
-        expect(browseHref(active, 'style', 'minimal')).toBe(
-            '/pages/pricing?style=minimal&color=blue',
-        );
+    it('keeps a fixed category order and sorted values', () => {
+        expect(
+            buildHref('pages', {
+                ...empty,
+                color: ['green', 'blue'],
+                style: ['minimal'],
+            }),
+        ).toBe('/pages?style=minimal&color=blue,green');
     });
 
-    it('removes a filter with null', () => {
-        const active: ActiveFilters = {
-            ...none,
-            type: { slug: 'home', name: 'Home' },
-            style: { slug: 'dark', name: 'Dark' },
-        };
-
-        expect(browseHref(active, 'style', null)).toBe('/pages/home');
-        expect(browseHref(active, 'type', null)).toBe('/pages?style=dark');
-    });
-
-    it('clears everything', () => {
-        expect(clearHref()).toBe('/pages');
+    it('keeps the type and search in the query on /sites', () => {
+        expect(
+            buildHref('sites', { ...empty, type: ['pricing'], q: 'acme co' }),
+        ).toBe('/sites?type=pricing&q=acme%20co');
     });
 });
 
 // ──────────────────────────────────────────────
-// 2. swatchStyle()
+// 2. toggleHref()
+// ──────────────────────────────────────────────
+describe('toggleHref', () => {
+    const active: ActiveFilters = {
+        ...none,
+        color: [{ slug: 'blue', name: 'Blue' }],
+    };
+
+    it('adds a value next to the picked ones', () => {
+        expect(toggleHref('pages', active, 'color', 'green')).toBe(
+            '/pages?color=blue,green',
+        );
+    });
+
+    it('removes a picked value', () => {
+        expect(toggleHref('pages', active, 'color', 'blue')).toBe('/pages');
+    });
+
+    it('keeps the search on /sites', () => {
+        expect(toggleHref('sites', none, 'industry', 'fintech', 'pay')).toBe(
+            '/sites?industry=fintech&q=pay',
+        );
+    });
+});
+
+// ──────────────────────────────────────────────
+// 3. clearHref()
+// ──────────────────────────────────────────────
+describe('clearHref', () => {
+    it('clears filters per list', () => {
+        expect(clearHref('pages')).toBe('/pages');
+        expect(clearHref('sites')).toBe('/sites');
+        expect(clearHref('sites', 'stripe')).toBe('/sites?q=stripe');
+    });
+});
+
+// ──────────────────────────────────────────────
+// 4. swatchStyle()
 // ──────────────────────────────────────────────
 describe('swatchStyle', () => {
     it('uses the theme variable', () => {

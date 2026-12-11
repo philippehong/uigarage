@@ -1,25 +1,28 @@
 /**
  * FilterBar
  *
- * The page browse filter bar: one pill per category, each opening a menu of
- * values with counts. Every value is a plain link, so filters work
- * before JavaScript loads. Active filters show as removable tags.
+ * The browse filter bar for /pages and /sites: one pill per category,
+ * each opening a menu of values with counts. Several values can be picked
+ * per category (spec 004): each value is a checkbox-style link that
+ * adds or removes it, and the menu stays open between picks. Every value
+ * is still a plain link, so filters work before JavaScript loads.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Types          - props
  * 2. FilterBar      - the pill row and the active tags
  * 3. FilterPill     - one category menu
- * 4. groupOptions() - industries grouped under their parent
- * 5. ActiveTags     - removable tags, Clear all, live result count
+ * 4. pillLabel()    - "Color", "Color: Blue", "Color: Blue +2"
+ * 5. groupOptions() - industries grouped under their parent
+ * 6. ActiveTags     - removable tags, Clear all, live result count
  * ---------------------------------------------------------
  *
- * Dependencies: ui/dropdown-menu (Radix), lucide-react
- * Data source: filters prop from PageBrowseController
+ * Dependencies: ui/dropdown-menu (Radix), lucide-react, lib/browse-url
+ * Data source: filters prop from PageBrowseController / SiteBrowseController
  */
 
 import { Link } from '@inertiajs/react';
-import { ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
     DropdownMenu,
@@ -28,9 +31,10 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { browseHref, clearHref, swatchStyle } from '@/lib/browse-url';
+import { clearHref, swatchStyle, toggleHref } from '@/lib/browse-url';
+import type { FilterName } from '@/lib/browse-url';
 import { cn } from '@/lib/utils';
-import type { BrowseFilters, FilterKey, FilterOption } from '@/types/public';
+import type { BrowseFilters, BrowseTarget, FilterOption } from '@/types/public';
 
 // ──────────────────────────────────────────────
 // 1. Types
@@ -38,27 +42,39 @@ import type { BrowseFilters, FilterKey, FilterOption } from '@/types/public';
 type FilterBarProps = {
     filters: BrowseFilters;
     total: number;
+    target?: BrowseTarget;
+    // The search text on /sites, kept in every filter link.
+    search?: string | null;
 };
 
-type MenuItem = { key: string; label: ReactNode; href: string; count: number };
+type MenuItem = {
+    key: string;
+    label: ReactNode;
+    href: string;
+    count: number;
+    picked: boolean;
+};
 
 // ──────────────────────────────────────────────
 // 2. FilterBar
 // ──────────────────────────────────────────────
-export default function FilterBar({ filters, total }: FilterBarProps) {
+export default function FilterBar({
+    filters,
+    total,
+    target = 'pages',
+    search = null,
+}: FilterBarProps) {
     const { active, options, types } = filters;
-    const linkFor = (key: FilterKey | 'type', slug: string | null) =>
-        browseHref(active, key, slug);
-    const asItems = (
-        key: FilterKey | 'type',
-        values: FilterOption[],
-    ): MenuItem[] =>
-        values.map((option) => ({
+    const asItem =
+        (name: FilterName) =>
+        (option: FilterOption): MenuItem & { group?: string | null } => ({
             key: option.slug,
             label: option.name,
-            href: linkFor(key, option.slug),
+            href: toggleHref(target, active, name, option.slug, search),
             count: option.count,
-        }));
+            picked: active[name].some((item) => item.slug === option.slug),
+            group: option.group,
+        });
 
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -69,38 +85,34 @@ export default function FilterBar({ filters, total }: FilterBarProps) {
             >
                 <FilterPill
                     label="Page type"
-                    activeLabel={active.type?.name}
-                    groups={[{ name: null, items: asItems('type', types) }]}
+                    picked={active.type}
+                    groups={[{ name: null, items: types.map(asItem('type')) }]}
                 />
                 <FilterPill
                     label="Industry"
-                    activeLabel={active.industry?.name}
+                    picked={active.industry}
                     groups={groupOptions(
-                        options.industries.map((option) => ({
-                            ...option,
-                            key: option.slug,
-                            label: option.name,
-                            href: linkFor('industry', option.slug),
-                        })),
+                        options.industries.map(asItem('industry')),
                     )}
                 />
                 <FilterPill
                     label="Style"
-                    activeLabel={active.style?.name}
+                    picked={active.style}
                     groups={[
-                        { name: null, items: asItems('style', options.styles) },
+                        {
+                            name: null,
+                            items: options.styles.map(asItem('style')),
+                        },
                     ]}
                 />
                 <FilterPill
                     label="Color"
-                    activeLabel={active.color?.name}
+                    picked={active.color}
                     groups={[
                         {
                             name: null,
                             items: options.colors.map((option) => ({
-                                key: option.slug,
-                                href: linkFor('color', option.slug),
-                                count: option.count,
+                                ...asItem('color')(option),
                                 label: (
                                     <span className="flex items-center gap-2">
                                         <span
@@ -119,7 +131,8 @@ export default function FilterBar({ filters, total }: FilterBarProps) {
             <ActiveTags
                 filters={filters}
                 total={total}
-                removeHref={(key) => linkFor(key, null)}
+                target={target}
+                search={search}
             />
         </div>
     );
@@ -129,14 +142,16 @@ export default function FilterBar({ filters, total }: FilterBarProps) {
 // 3. FilterPill
 // ──────────────────────────────────────────────
 // A category with no values (nothing published yet) shows a disabled
-// pill instead of an empty menu.
+// pill instead of an empty menu. Picking a value runs the link but
+// cancels Radix's close (onSelect preventDefault), and the Inertia visit
+// keeps component state, so the menu stays open for the next pick.
 function FilterPill({
     label,
-    activeLabel,
+    picked,
     groups,
 }: {
     label: string;
-    activeLabel?: string;
+    picked: { name: string }[];
     groups: { name: string | null; items: MenuItem[] }[];
 }) {
     const isEmpty = groups.every((group) => group.items.length === 0);
@@ -147,12 +162,12 @@ function FilterPill({
                 disabled={isEmpty}
                 className={cn(
                     'inline-flex h-10 shrink-0 items-center gap-2 rounded-pill border px-4 text-label transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
-                    activeLabel
+                    picked.length > 0
                         ? 'border-transparent bg-brand-soft text-on-brand-soft'
                         : 'border-line bg-surface text-ink hover:bg-surface-muted',
                 )}
             >
-                {activeLabel ? `${label}: ${activeLabel}` : label}
+                {pillLabel(label, picked)}
                 <ChevronDown aria-hidden="true" className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -170,14 +185,34 @@ function FilterPill({
                             <DropdownMenuItem
                                 key={item.key}
                                 asChild
+                                onSelect={(event) => event.preventDefault()}
                                 className="rounded-sm px-2 py-2 text-small focus:bg-surface-muted"
                             >
                                 <Link
                                     href={item.href}
                                     preserveScroll
-                                    className="flex w-full items-center justify-between gap-3"
+                                    preserveState
+                                    role="menuitemcheckbox"
+                                    aria-checked={item.picked}
+                                    className="flex w-full items-center gap-3"
                                 >
-                                    <span className="truncate">
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn(
+                                            'flex size-4 shrink-0 items-center justify-center rounded-xs border',
+                                            item.picked
+                                                ? 'border-brand bg-brand text-on-brand'
+                                                : 'border-line bg-surface',
+                                        )}
+                                    >
+                                        {item.picked ? (
+                                            <Check
+                                                strokeWidth={2.5}
+                                                className="size-3"
+                                            />
+                                        ) : null}
+                                    </span>
+                                    <span className="min-w-0 flex-1 truncate">
                                         {item.label}
                                     </span>
                                     <span className="text-caption text-ink-subtle tabular-nums">
@@ -194,7 +229,21 @@ function FilterPill({
 }
 
 // ──────────────────────────────────────────────
-// 4. groupOptions()
+// 4. pillLabel()
+// ──────────────────────────────────────────────
+// Short enough to keep the pill row on one line on a phone.
+export function pillLabel(label: string, picked: { name: string }[]): string {
+    if (picked.length === 0) {
+        return label;
+    }
+
+    const more = picked.length > 1 ? ` +${picked.length - 1}` : '';
+
+    return `${label}: ${picked[0].name}${more}`;
+}
+
+// ──────────────────────────────────────────────
+// 5. groupOptions()
 // ──────────────────────────────────────────────
 // Keeps the order the server sent and starts a new heading whenever the
 // parent changes, so "Finance" holds Payments, Banking and so on.
@@ -218,22 +267,31 @@ export function groupOptions(
 }
 
 // ──────────────────────────────────────────────
-// 5. ActiveTags
+// 6. ActiveTags
 // ──────────────────────────────────────────────
-// The result count sits in a polite live region, so screen reader users
-// hear "12 pages" after a filter change (DESIGN.md section 11).
+// One tag per picked value, each removing only itself. The result count
+// sits in a polite live region, so screen reader users hear "12 sites"
+// after a filter change (DESIGN.md section 11).
 function ActiveTags({
     filters,
     total,
-    removeHref,
+    target,
+    search,
 }: {
     filters: BrowseFilters;
     total: number;
-    removeHref: (key: FilterKey | 'type') => string;
+    target: BrowseTarget;
+    search: string | null;
 }) {
-    const picked = (
-        Object.keys(filters.active) as (FilterKey | 'type')[]
-    ).filter((key) => filters.active[key] !== null);
+    const filterNames = Object.keys(filters.active) as FilterName[];
+    const picked = filterNames.flatMap((filter) =>
+        filters.active[filter].map((item) => ({
+            filter,
+            slug: item.slug,
+            label: item.name,
+        })),
+    );
+    const noun = target === 'sites' ? 'site' : 'page';
 
     return (
         <div className="flex flex-wrap items-center gap-2">
@@ -241,23 +299,30 @@ function ActiveTags({
                 aria-live="polite"
                 className="mr-2 text-label text-ink tabular-nums"
             >
-                {total.toLocaleString('en-US')} {total === 1 ? 'page' : 'pages'}
+                {total.toLocaleString('en-US')}{' '}
+                {total === 1 ? noun : `${noun}s`}
             </span>
-            {picked.map((key) => (
+            {picked.map((item) => (
                 <Link
-                    key={key}
-                    href={removeHref(key)}
+                    key={`${item.filter}-${item.slug}`}
+                    href={toggleHref(
+                        target,
+                        filters.active,
+                        item.filter,
+                        item.slug,
+                        search,
+                    )}
                     preserveScroll
-                    aria-label={`Remove ${filters.active[key]?.name}`}
+                    aria-label={`Remove ${item.label}`}
                     className="inline-flex h-8 items-center gap-1 rounded-pill bg-brand-soft px-3 text-caption text-on-brand-soft"
                 >
-                    {filters.active[key]?.name}
+                    {item.label}
                     <X aria-hidden="true" className="size-4" />
                 </Link>
             ))}
             {picked.length > 0 ? (
                 <Link
-                    href={clearHref()}
+                    href={clearHref(target, search)}
                     preserveScroll
                     className="rounded-pill px-2 text-label text-ink-muted underline-offset-4 hover:text-ink hover:underline"
                 >
