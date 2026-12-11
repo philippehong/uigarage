@@ -105,13 +105,13 @@ class TaxonomySeeder extends Seeder
     public const SECTION_TYPES = [
         ['Navigation', ['Navbar', 'Mega menu', 'Announcement bar', 'Sidebar', 'Mobile menu']],
         ['Hero', ['Hero']],
-        ['Social proof', ['Logo cloud', 'Testimonials', 'Reviews and ratings', 'Case study', 'Stats and metrics', 'Press and awards']],
-        ['Product', ['Features grid', 'Feature highlight', 'Bento grid', 'How it works', 'Product showcase', 'Integrations', 'Use cases', 'Benefits']],
+        ['Social proof', ['Logo cloud', 'Testimonials', 'Reviews and ratings', 'Case study', 'Stats and metrics', 'Press and awards', 'Security and compliance badges']],
+        ['Product', ['Features grid', 'Feature highlight', 'Bento grid', 'How it works', 'Product showcase', 'Integrations', 'Use cases', 'Benefits', 'Code snippet and API example', 'Interactive demo and product tour', 'Tabbed features']],
         ['Pricing', ['Pricing table', 'Plan comparison', 'Pricing calculator']],
         ['Comparison', ['Comparison table', 'Before and after']],
-        ['Conversion', ['CTA banner', 'Newsletter signup', 'Contact form', 'Demo request', 'Waitlist', 'Lead magnet']],
-        ['Content', ['Blog list', 'Article body', 'Resources', 'Changelog', 'Video', 'Gallery']],
-        ['Company', ['About and story', 'Team', 'Careers', 'Values', 'Timeline', 'Locations']],
+        ['Conversion', ['CTA banner', 'Newsletter signup', 'Contact form', 'Demo request', 'Waitlist', 'Lead magnet', 'App download badges', 'Sticky CTA bar']],
+        ['Content', ['Blog list', 'Article body', 'Resources', 'Changelog', 'Video', 'Gallery', 'Leaderboard and ranked list', 'Resource cards', 'Category and topic grid', 'Filter and sort bar', 'Table of contents', 'Related articles', 'Author bio', 'Events list']],
+        ['Company', ['About and story', 'Team', 'Careers', 'Values', 'Timeline', 'Locations', 'Job listings']],
         ['E-commerce', ['Product grid', 'Product detail', 'Cart', 'Checkout', 'Collection banner', 'Product reviews']],
         ['Support', ['FAQ', 'Help center search', 'Contact details']],
         ['App and auth', ['Login', 'Signup', 'Onboarding step', 'Empty state', 'Error page', 'Cookie banner', 'Modal']],
@@ -125,6 +125,11 @@ class TaxonomySeeder extends Seeder
         'Comparison (vs)', 'Use case', 'Login', 'Signup', 'Onboarding', 'Product page (shop)',
         'Collection (shop)', 'Cart', 'Checkout', 'Waitlist and coming soon', 'Event and webinar',
         'Download', 'Legal', '404',
+        // Added 2026-12-11 (Philippe approved the whole list). Existing
+        // databases get them from the add_more_page_and_section_types migration.
+        'Leaderboard and rankings', 'Resources hub', 'Directory and showcase', 'Solutions',
+        'Enterprise', 'Security and trust center', 'Partners', 'Community and forum',
+        'Help center', 'Press and newsroom', 'Book a demo', 'Free tool', 'Roadmap', 'Status page',
     ];
 
     /** @var list<array{0: string, 1: list<string>}> */

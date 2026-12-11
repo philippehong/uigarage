@@ -40,8 +40,9 @@ class TaxonomySeederTest extends TestCase
         $this->seed(TaxonomySeeder::class);
 
         // Assert - counts match PRD section 5 (draft v1)
-        $this->assertSame(60, SectionType::count());
-        $this->assertSame(29, PageType::count());
+        // 60 and 29 from the PRD plus 15 and 14 added 2026-12-11.
+        $this->assertSame(75, SectionType::count());
+        $this->assertSame(43, PageType::count());
         $this->assertSame(16, Industry::whereNull('parent_id')->count());
         $this->assertSame(87, Industry::whereNotNull('parent_id')->count());
         // 19 from the PRD plus 24 added in spec 004.
