@@ -39,7 +39,7 @@ describe('DownloadImageButton', () => {
         download.mockResolvedValue(undefined);
         render(
             <DownloadImageButton
-                imageUrl="/hero.webp"
+                imageUrl="/hero.avif"
                 payload={payload}
                 label="Hero"
             />,
@@ -50,7 +50,7 @@ describe('DownloadImageButton', () => {
         );
 
         await waitFor(() =>
-            expect(download).toHaveBeenCalledWith('/hero.webp', payload),
+            expect(download).toHaveBeenCalledWith('/hero.avif', payload),
         );
         expect(toastError).not.toHaveBeenCalled();
     });
@@ -59,7 +59,7 @@ describe('DownloadImageButton', () => {
         download.mockRejectedValue(new Error('offline'));
         render(
             <DownloadImageButton
-                imageUrl="/hero.webp"
+                imageUrl="/hero.avif"
                 payload={payload}
                 label="Hero"
             />,

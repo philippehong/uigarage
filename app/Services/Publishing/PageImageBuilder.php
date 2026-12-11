@@ -72,7 +72,7 @@ class PageImageBuilder
                             'name' => "tile-{$index}",
                             'width' => $width,
                             'mark' => 'none',
-                            'path' => "{$tempDir}/{$device->value}-tile-{$index}.webp",
+                            'path' => "{$tempDir}/{$device->value}-tile-{$index}.avif",
                         ]],
                     ];
                 }
@@ -87,7 +87,7 @@ class PageImageBuilder
                             'name' => 'card',
                             'width' => (int) config('uigarage.publishing.card_width'),
                             'mark' => 'none',
-                            'path' => "{$tempDir}/card.webp",
+                            'path' => "{$tempDir}/card.avif",
                         ]],
                     ];
                 }
@@ -101,14 +101,14 @@ class PageImageBuilder
 
                 $stored = ['width' => $width, 'height' => $height, 'tiles' => []];
                 foreach ($tiles as $index => $tile) {
-                    $target = "{$base}/tiles/{$device->value}-{$index}.webp";
-                    $this->script->store("{$tempDir}/{$device->value}-tile-{$index}.webp", $target);
+                    $target = "{$base}/tiles/{$device->value}-{$index}.avif";
+                    $this->script->store("{$tempDir}/{$device->value}-tile-{$index}.avif", $target);
                     $stored['tiles'][] = ['path' => $target, 'top' => $tile['top'], 'height' => $tile['height']];
                 }
 
                 if ($device === $cardDevice) {
-                    $this->script->store("{$tempDir}/card.webp", "{$base}/card.webp");
-                    $stored['card'] = "{$base}/card.webp";
+                    $this->script->store("{$tempDir}/card.avif", "{$base}/card.avif");
+                    $stored['card'] = "{$base}/card.avif";
                 }
 
                 $images[$device->value] = $stored;

@@ -157,7 +157,7 @@ class PageViewTest extends TestCase
 
         $payload = json_encode($response->viewData('page')['props']['page']['sections'][0]['copy']['desktop']);
         $this->assertStringNotContainsString('"id"', (string) $payload);
-        $this->assertStringNotContainsString('.webp', (string) $payload);
+        $this->assertStringNotContainsString('.avif', (string) $payload);
     }
 
     public function test_a_section_without_styles_uses_the_website_styles(): void

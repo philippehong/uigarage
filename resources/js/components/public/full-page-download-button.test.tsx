@@ -31,7 +31,7 @@ const device: PageDevice = {
     label: 'Desktop',
     width: 1440,
     height: 3000,
-    tiles: [{ src: '/t1.webp', top: 0, height: 3000 }],
+    tiles: [{ src: '/t1.avif', top: 0, height: 3000 }],
 };
 
 describe('FullPageDownloadButton', () => {

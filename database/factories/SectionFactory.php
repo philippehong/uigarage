@@ -49,8 +49,8 @@ class SectionFactory extends Factory
         return $this->afterMaking(function (Section $section) {
             $section->published_at = now();
             $section->images = ['desktop' => [
-                'thumb' => "sections/{$section->slug}/desktop-thumb.webp",
-                'large' => "sections/{$section->slug}/desktop-large.webp",
+                'thumb' => "sections/{$section->slug}/desktop-thumb.avif",
+                'large' => "sections/{$section->slug}/desktop-large.avif",
             ]];
         });
     }

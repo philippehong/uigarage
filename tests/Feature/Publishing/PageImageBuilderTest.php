@@ -47,7 +47,7 @@ class PageImageBuilderTest extends TestCase
             $this->inputs[] = $input;
             foreach ($input['crops'] as $crop) {
                 foreach ($crop['outputs'] as $output) {
-                    file_put_contents($output['path'], 'webp');
+                    file_put_contents($output['path'], 'avif');
                 }
             }
 
@@ -102,13 +102,13 @@ class PageImageBuilderTest extends TestCase
         $this->assertSame(1440, $images['desktop']['width']);
         $this->assertSame(7200, $images['desktop']['height']);
         $this->assertCount(3, $images['desktop']['tiles']);
-        $this->assertSame("{$base}/tiles/desktop-2.webp", $images['desktop']['tiles'][2]['path']);
-        $this->assertSame("{$base}/card.webp", $images['desktop']['card']);
+        $this->assertSame("{$base}/tiles/desktop-2.avif", $images['desktop']['tiles'][2]['path']);
+        $this->assertSame("{$base}/card.avif", $images['desktop']['card']);
         $this->assertArrayNotHasKey('card', $images['mobile']);
         $this->assertCount(1, $images['mobile']['tiles']);
-        Storage::disk('public')->assertExists("{$base}/tiles/desktop-0.webp");
-        Storage::disk('public')->assertExists("{$base}/tiles/mobile-0.webp");
-        Storage::disk('public')->assertExists("{$base}/card.webp");
+        Storage::disk('public')->assertExists("{$base}/tiles/desktop-0.avif");
+        Storage::disk('public')->assertExists("{$base}/tiles/mobile-0.avif");
+        Storage::disk('public')->assertExists("{$base}/card.avif");
 
         // Tiles and the card are shown on the site, so neither has a mark.
         $desktop = $this->inputs[0];

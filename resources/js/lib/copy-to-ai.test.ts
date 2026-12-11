@@ -6,7 +6,7 @@
  * 1. Clipboard path   - image and JSON in one item
  * 2. Fallbacks        - no ClipboardItem, permission denied
  * 3. fileBaseName()   - names from the source URL
- * 4. downloadSectionImage() - PNG, or the WebP when the canvas fails
+ * 4. downloadSectionImage() - PNG, or the AVIF when the canvas fails
  * ---------------------------------------------------------
  */
 
@@ -77,7 +77,7 @@ describe('copySectionToAi', () => {
     it('writes the PNG and the JSON in one clipboard item', async () => {
         const env = makeEnv();
 
-        const result = await copySectionToAi('/img.webp', payload, env);
+        const result = await copySectionToAi('/img.avif', payload, env);
 
         expect(result).toEqual({ status: 'copied' });
         expect(Object.keys(env.items[0])).toEqual(['image/png', 'text/plain']);
@@ -92,7 +92,7 @@ describe('copySectionToAi', () => {
     it('downloads both files when the browser cannot copy images', async () => {
         const env = makeEnv({ write: null, makeItem: null });
 
-        const result = await copySectionToAi('/img.webp', payload, env);
+        const result = await copySectionToAi('/img.avif', payload, env);
 
         expect(result).toEqual({ status: 'downloaded', reason: 'unsupported' });
         expect(env.downloads).toEqual([
@@ -108,7 +108,7 @@ describe('copySectionToAi', () => {
             }),
         });
 
-        const result = await copySectionToAi('/img.webp', payload, env);
+        const result = await copySectionToAi('/img.avif', payload, env);
 
         expect(result).toEqual({ status: 'downloaded', reason: 'blocked' });
         expect(env.downloads).toHaveLength(2);
@@ -131,12 +131,12 @@ describe('downloadSectionImage', () => {
     it('saves only the PNG, named after the section', async () => {
         const env = makeEnv();
 
-        await downloadSectionImage('/img.webp', payload, env);
+        await downloadSectionImage('/img.avif', payload, env);
 
         expect(env.downloads).toEqual(['acme-pricing-pricing-table.png']);
     });
 
-    it('saves the WebP as served when the PNG cannot be made', async () => {
+    it('saves the AVIF as served when the PNG cannot be made', async () => {
         const env = makeEnv({
             toPng: async () => {
                 throw new Error('tainted canvas');
@@ -144,12 +144,12 @@ describe('downloadSectionImage', () => {
         });
         const fetchMock = vi
             .spyOn(globalThis, 'fetch')
-            .mockResolvedValue(new Response('webp'));
+            .mockResolvedValue(new Response('avif'));
 
-        await downloadSectionImage('/img.webp', payload, env);
+        await downloadSectionImage('/img.avif', payload, env);
 
-        expect(fetchMock).toHaveBeenCalledWith('/img.webp');
-        expect(env.downloads).toEqual(['acme-pricing-pricing-table.webp']);
+        expect(fetchMock).toHaveBeenCalledWith('/img.avif');
+        expect(env.downloads).toEqual(['acme-pricing-pricing-table.avif']);
         fetchMock.mockRestore();
     });
 });
