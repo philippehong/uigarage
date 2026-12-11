@@ -92,6 +92,20 @@ class ServerApi
         $this->send('post failure', fn (PendingRequest $http) => $http->post("pages/{$pageId}/failure", $failure));
     }
 
+    // The site icon PNG the capture script wrote (spec 004).
+    public function uploadIcon(int $websiteId, string $path): void
+    {
+        $this->send('upload icon', function (PendingRequest $http) use ($websiteId, $path) {
+            $stream = fopen($path, 'r');
+
+            if ($stream === false) {
+                throw new StationApiException("Cannot open icon file {$path}");
+            }
+
+            return $http->attach('icon', $stream, 'icon.png')->post("websites/{$websiteId}/icon");
+        });
+    }
+
     public function finish(int $websiteId): void
     {
         $this->send('finish', fn (PendingRequest $http) => $http->post("websites/{$websiteId}/finish"));

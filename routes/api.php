@@ -20,6 +20,7 @@ use App\Http\Controllers\Station\PageFailureController;
 use App\Http\Controllers\Station\PageResultController;
 use App\Http\Controllers\Station\RegisterPageController;
 use App\Http\Controllers\Station\WebsiteFinishController;
+use App\Http\Controllers\Station\WebsiteIconController;
 use Illuminate\Support\Facades\Route;
 
 // ──────────────────────────────────────────────
@@ -29,6 +30,7 @@ Route::prefix('station')->name('station.')->middleware('auth.station')->group(fu
     Route::post('next', NextWebsiteController::class)->name('next');
     Route::post('websites/{website}/pages', RegisterPageController::class)->name('pages.register');
     Route::post('websites/{website}/finish', WebsiteFinishController::class)->name('websites.finish');
+    Route::post('websites/{website}/icon', WebsiteIconController::class)->name('websites.icon');
     Route::post('pages/{page}/masters/{device}', MasterUploadController::class)
         ->whereIn('device', ['desktop', 'tablet', 'mobile'])
         ->name('pages.master');

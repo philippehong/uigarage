@@ -29,7 +29,7 @@ class CaptureRunner
     // run's pages as failed.
     /**
      * @param  array<string, mixed>  $input
-     * @return list<array<string, mixed>> the "pages" array of the output
+     * @return array{pages: list<array<string, mixed>>, icon: string|null} the pages and the site icon path (spec 004)
      */
     public function run(array $input): array
     {
@@ -50,6 +50,9 @@ class CaptureRunner
             throw new CaptureRunnerException('Capture script printed no valid JSON with a "pages" list.');
         }
 
-        return array_values($output['pages']);
+        return [
+            'pages' => array_values($output['pages']),
+            'icon' => is_string($output['icon'] ?? null) ? $output['icon'] : null,
+        ];
     }
 }

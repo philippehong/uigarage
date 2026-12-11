@@ -15,9 +15,11 @@
  * 3. Helpers           - stderr log, stdin reader, robots.txt loader
  * 4. openPage()        - load a URL, check it is a real page, prepare it
  * 5. screenshotTall()  - full-page PNG built from tiles (no size limit)
- * 6. discoverPages()   - links from the home page, ranked
+ * 6. discoverPages()   - links and the site icon from the home page
+ * 6b. fetchSiteIcon()  - best declared icon as a 256x256 PNG (spec 004)
  * 7. capturePage()     - one URL on every device, then the result body
- * 8. main()            - read input, run, print output
+ * 8. main()            - read input, run, print output ({pages, icon});
+ *                        icon_only: true skips the pages (icon backfill)
  * ---------------------------------------------------------
  *
  * Contract: specs/001-first-real-slice/contracts/station-capture-runner.md
@@ -25,7 +27,7 @@
  * Called by: app/Services/StationClient/CaptureRunner.php
  */
 
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
@@ -37,6 +39,7 @@ import {
     hideFloatingLayers,
     measurePaths,
 } from './lib/measure.mjs';
+import { collectIconLinks, manifestIcons, rankIcons } from './lib/icons.mjs';
 import { isAllowed, parseRobots } from './lib/robots.mjs';
 import { buildSections } from './lib/sections.mjs';
 import {
@@ -258,7 +261,7 @@ async function screenshotTall(page, cssWidth, height, file) {
 // home page redirected to one (stripe.com to stripe.com/au). If it fails,
 // discovery returns nothing and only the known pages are captured (the
 // home page then reports its own failure).
-async function discoverPages(browser, homeUrl, domain) {
+async function discoverPages(browser, homeUrl, domain, workDir) {
     const context = await browser.newContext({
         viewport: DEVICES.desktop.viewport,
     });
@@ -278,12 +281,106 @@ async function discoverPages(browser, homeUrl, domain) {
                 .map((href) => cleanPageUrl(href, homeUrl, domain))
                 .filter(Boolean),
             prefix: localePrefix(new URL(page.url()).pathname),
+            icon: await fetchSiteIcon(context, page, workDir),
         };
     } catch (error) {
         log(`discovery failed: ${error.message.split('\n')[0]}`);
-        return { links: [], prefix: '' };
+        return { links: [], prefix: '', icon: null };
     } finally {
         await context.close();
+    }
+}
+
+// ──────────────────────────────────────────────
+// 6b. fetchSiteIcon()
+// ──────────────────────────────────────────────
+// Tries the site's icons best-first (see lib/icons.mjs) through the
+// page's own browser context, so cookies and redirects behave like the
+// browser. Each one is decoded and fitted into 256x256 on a transparent
+// square. The sharpest real image wins; one of 180 px or more ends the
+// search. A site with no usable icon gives null, never a failure: the
+// icon is a nice-to-have and must not cost a capture.
+const ICON_SIZE = 256;
+const ICON_GOOD_ENOUGH = 180;
+const ICON_MAX_BYTES = 5 * 1024 * 1024;
+
+async function fetchSiteIcon(context, page, workDir) {
+    try {
+        const { icons, manifest } = await page.evaluate(collectIconLinks);
+        const candidates = [...icons];
+
+        if (manifest) {
+            const manifestUrl = new URL(manifest, page.url()).href;
+            const response = await context.request
+                .get(manifestUrl, { timeout: 10000 })
+                .catch(() => null);
+            if (response?.ok()) {
+                const json = await response.json().catch(() => null);
+                candidates.push(...manifestIcons(json, manifestUrl));
+            }
+        }
+
+        let best = null;
+        for (const candidate of rankIcons(candidates, page.url())) {
+            const icon = await decodeIcon(context, candidate.url);
+            if (icon && (!best || icon.size > best.size)) {
+                best = icon;
+            }
+            if (best && best.size >= ICON_GOOD_ENOUGH) {
+                break;
+            }
+        }
+
+        if (!best) {
+            log('no usable site icon');
+            return null;
+        }
+
+        const path = join(workDir, 'icon.png');
+        await writeFile(path, best.png);
+        log(`site icon from ${best.url} (${best.size} px)`);
+
+        return path;
+    } catch (error) {
+        log(
+            `site icon failed: ${String(error.message ?? error).split('\n')[0]}`,
+        );
+        return null;
+    }
+}
+
+// One candidate: download, decode (SVG is rendered at high density so it
+// stays sharp), fit into the square. Anything sharp cannot read, such as
+// most .ico files, gives null and the next candidate is tried.
+async function decodeIcon(context, url) {
+    try {
+        const response = await context.request.get(url, { timeout: 10000 });
+        if (!response.ok()) {
+            return null;
+        }
+        const body = await response.body();
+        if (body.length === 0 || body.length > ICON_MAX_BYTES) {
+            return null;
+        }
+
+        const image = sharp(body, { density: 384 });
+        const meta = await image.metadata();
+        if (!meta.width || !meta.height) {
+            return null;
+        }
+
+        const png = await image
+            .resize(ICON_SIZE, ICON_SIZE, {
+                fit: 'contain',
+                background: { r: 0, g: 0, b: 0, alpha: 0 },
+            })
+            .png()
+            .toBuffer();
+
+        return { url, png, size: Math.min(meta.width, meta.height) };
+    } catch {
+        // Not an image sharp can read; the caller tries the next one.
+        return null;
     }
 }
 
@@ -433,17 +530,30 @@ async function main() {
 
     const browser = await chromium.launch();
     const output = [];
+    let icon = null;
 
     try {
         const browserVersion = browser.version();
         const robotsRules = await loadRobotsRules(new URL(homeUrl).origin);
-        const { links, prefix } = await discoverPages(browser, homeUrl, domain);
-        const urls = pickPagesToCapture(
-            knownUrls.length ? knownUrls : [homeUrl],
-            links,
-            Math.max(1, input.max_pages ?? 8),
-            prefix,
+        const discovered = await discoverPages(
+            browser,
+            homeUrl,
+            domain,
+            input.work_dir,
         );
+        const { links, prefix } = discovered;
+        icon = discovered.icon;
+
+        // icon_only backfills the icon of a website captured before spec
+        // 004: no page is captured.
+        const urls = input.icon_only
+            ? []
+            : pickPagesToCapture(
+                  knownUrls.length ? knownUrls : [homeUrl],
+                  links,
+                  Math.max(1, input.max_pages ?? 8),
+                  prefix,
+              );
         log(`${domain}: capturing ${urls.length} page(s)`);
 
         for (const [index, url] of urls.entries()) {
@@ -483,7 +593,7 @@ async function main() {
         await browser.close();
     }
 
-    process.stdout.write(JSON.stringify({ pages: output }));
+    process.stdout.write(JSON.stringify({ pages: output, icon }));
 }
 
 main().catch((error) => {

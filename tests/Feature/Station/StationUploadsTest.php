@@ -12,6 +12,7 @@
  * 2. Master upload - happy, wrong width, not a PNG, reviewed page
  * 3. Failure       - saves step and reason, bad reason refused
  * 4. Finish        - in_review with a reviewable page, failed without
+ * 5. Site icon     - stored on the public disk, bad files and strangers refused
  * ---------------------------------------------------------
  */
 
@@ -203,5 +204,50 @@ class StationUploadsTest extends TestCase
         $this->postJson("/api/station/websites/{$page->website_id}/finish", [], $headers)->assertOk();
 
         $this->assertSame(WebsiteStatus::Failed, $page->website->fresh()?->status);
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. Site icon
+    // ──────────────────────────────────────────────
+    public function test_station_uploads_the_site_icon(): void
+    {
+        // Arrange
+        Storage::fake('public');
+        $headers = $this->stationHeaders();
+        $website = $this->claimedPage()->website;
+
+        // Act
+        $response = $this->post("/api/station/websites/{$website->id}/icon", [
+            'icon' => UploadedFile::fake()->image('icon.png', 256, 256),
+        ], $headers);
+
+        // Assert - an id-based path, so a renamed site keeps its icon
+        $response->assertCreated()->assertJsonPath('icon_path', "sites/{$website->id}/icon.png");
+        Storage::disk('public')->assertExists("sites/{$website->id}/icon.png");
+        $this->assertSame("sites/{$website->id}/icon.png", $website->refresh()->icon_path);
+    }
+
+    public function test_an_icon_that_is_not_a_small_png_is_refused(): void
+    {
+        Storage::fake('public');
+        $headers = $this->stationHeaders();
+        $website = $this->claimedPage()->website;
+
+        $this->post("/api/station/websites/{$website->id}/icon", ['icon' => UploadedFile::fake()->image('icon.jpg', 256, 256)], $headers + ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonValidationErrors('icon');
+        $this->post("/api/station/websites/{$website->id}/icon", ['icon' => UploadedFile::fake()->image('icon.png', 2000, 2000)], $headers + ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonValidationErrors('icon');
+        $this->assertNull($website->refresh()->icon_path);
+    }
+
+    public function test_a_station_cannot_set_the_icon_of_a_website_it_did_not_claim(): void
+    {
+        Storage::fake('public');
+        $headers = $this->stationHeaders();
+        $website = Website::factory()->create();
+
+        $this->post("/api/station/websites/{$website->id}/icon", ['icon' => UploadedFile::fake()->image('icon.png', 256, 256)], $headers)
+            ->assertStatus(409);
+        $this->assertNull($website->refresh()->icon_path);
     }
 }

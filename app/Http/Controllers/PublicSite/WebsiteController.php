@@ -18,6 +18,7 @@ namespace App\Http\Controllers\PublicSite;
 
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\PageCardPresenter;
+use App\Http\Presenters\WebsiteCardPresenter;
 use App\Models\Page;
 use App\Models\Style;
 use App\Models\Website;
@@ -50,6 +51,8 @@ class WebsiteController extends Controller
             'website' => [
                 'name' => $website->name,
                 'domain' => $website->domain,
+                'url' => 'https://'.$website->domain,
+                'icon' => WebsiteCardPresenter::icon($website),
                 'description' => $website->description,
                 'industry' => $website->industry ? [
                     'name' => $website->industry->name,

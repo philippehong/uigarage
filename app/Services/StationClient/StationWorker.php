@@ -10,6 +10,7 @@
  * ---------------------------------------------------------
  * 1. runOnce()      - one website end to end; false when there was no work
  * 2. sendPage()     - register, upload masters, post result or failure
+ * 2b. sendIcon()    - the site icon, if the script found one (spec 004)
  * 3. failAll()      - the script crashed: report every known page failed
  * ---------------------------------------------------------
  *
@@ -43,7 +44,7 @@ class StationWorker
         $website = $work['website'];
 
         try {
-            $pages = $this->runner->run([
+            $run = $this->runner->run([
                 'website' => $website,
                 'pages' => array_map(fn (array $page) => ['id' => $page['id'], 'url' => $page['url']], $work['pages']),
                 'work_dir' => config('uigarage.station.work_dir').'/'.$website['id'],
@@ -58,9 +59,11 @@ class StationWorker
             return true;
         }
 
-        foreach ($pages as $page) {
+        foreach ($run['pages'] as $page) {
             $this->sendPage($website['id'], $page);
         }
+
+        $this->sendIcon($website['id'], $run['icon']);
 
         $this->api->finish($website['id']);
 
@@ -101,6 +104,24 @@ class StationWorker
                 'reason' => 'segment_failed',
                 'message' => mb_substr($e->getMessage(), 0, 1000),
             ]);
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // 2b. sendIcon()
+    // ──────────────────────────────────────────────
+    // An icon is a nice-to-have: a refused upload is logged and the
+    // website still finishes normally.
+    private function sendIcon(int $websiteId, ?string $path): void
+    {
+        if ($path === null || ! is_file($path)) {
+            return;
+        }
+
+        try {
+            $this->api->uploadIcon($websiteId, $path);
+        } catch (StationApiException $e) {
+            Log::warning('Station could not send the site icon', ['website_id' => $websiteId, 'error' => $e->getMessage()]);
         }
     }
 

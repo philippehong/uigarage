@@ -8,8 +8,8 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Home          - newest cards, no in-review page, brand font origin
- * 2. Website page  - only published pages, 404 for unpublished or empty
+ * 1. Home          - newest site cards (spec 004), cover, icon, brand font
+ * 2. Website page  - only published pages, icon, 404 for unpublished or empty
  * 3. Removed URLs  - section hub and section pages are 404, no links to them
  * ---------------------------------------------------------
  */
@@ -17,6 +17,7 @@
 namespace Tests\Feature\PublicSite;
 
 use App\Models\Page;
+use App\Models\PageType;
 use App\Models\SectionType;
 use App\Models\Website;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,20 +39,36 @@ class HomeAndWebsiteTest extends TestCase
     // ──────────────────────────────────────────────
     // 1. Home
     // ──────────────────────────────────────────────
-    public function test_home_shows_the_newest_published_pages(): void
+    public function test_home_shows_the_newest_sites(): void
     {
-        // Arrange
-        $page = $this->publishedPage();
+        // Arrange - an older site, a newer one with two public pages and
+        // an icon, and a site whose only page is still in review
+        $older = Website::factory()->published()->create();
+        $this->publishedPage(website: $older);
+        $older->forceFill(['published_at' => now()->subWeek()])->save();
+
+        $newer = Website::factory()->published()->create(['icon_path' => 'sites/9/icon.png']);
+        $newer->forceFill(['published_at' => now()])->save();
+        $pricing = $this->publishedPage(['path' => '/pricing'], $newer);
+        $pricing->forceFill(['page_type_id' => PageType::factory()->create(['position' => 5])->id])->save();
+        $home = $this->publishedPage(['path' => '/'], $newer);
+        $home->forceFill(['page_type_id' => PageType::factory()->create(['position' => 1])->id])->save();
+
         Page::factory()->inReview()->for(Website::factory()->published())->create();
 
-        // Act + Assert
+        // Act + Assert - newest first, the cover is the home page's card
         $this->get('/')
             ->assertOk()
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->component('home')
-                ->has('pages', 1)
-                ->where('pages.0.id', $page->id)
-                ->where('total', 1));
+                ->has('sites', 2)
+                ->where('sites.0.id', $newer->id)
+                ->where('sites.0.pages', 2)
+                ->where('sites.0.icon', fn (string $url) => str_ends_with($url, 'sites/9/icon.png'))
+                ->where('sites.0.image.src', fn (string $src) => str_contains($src, "pages/{$home->id}/"))
+                ->where('sites.1.id', $older->id)
+                ->where('sites.1.icon', null)
+                ->where('total', 2));
     }
 
     public function test_brand_font_loads_from_the_app_origin(): void
@@ -80,6 +97,8 @@ class HomeAndWebsiteTest extends TestCase
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->component('sites/show')
                 ->where('website.name', $website->name)
+                ->where('website.url', "https://{$website->domain}")
+                ->where('website.icon', null)
                 ->has('pages', 2));
     }
 

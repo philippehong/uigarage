@@ -64,6 +64,7 @@ class PageDetailPresenter
                 'name' => $website->name,
                 'domain' => $website->domain,
                 'url' => route('sites.show', ['website' => $website->slug]),
+                'icon' => WebsiteCardPresenter::icon($website),
             ],
             'facets' => self::facets($page, $sections),
             'siblings' => self::siblings($page),

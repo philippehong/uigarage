@@ -38,6 +38,7 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property string $slug
  * @property string $domain
+ * @property string|null $icon_path 256x256 site icon on the public disk (spec 004)
  * @property int|null $industry_id
  * @property int|null $secondary_industry_id
  * @property string|null $description
@@ -46,7 +47,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $claimed_at
  * @property CarbonImmutable|null $published_at
  */
-#[Fillable(['name', 'slug', 'domain', 'industry_id', 'secondary_industry_id', 'description'])]
+#[Fillable(['name', 'slug', 'domain', 'icon_path', 'industry_id', 'secondary_industry_id', 'description'])]
 class Website extends Model
 {
     // ──────────────────────────────────────────────

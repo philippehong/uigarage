@@ -64,7 +64,12 @@ function page(overrides: Partial<PageDetail> = {}): PageDetail {
         description: null,
         liveUrl: 'https://acme.test',
         type: { name: 'Home', slug: 'home' },
-        website: { name: 'Acme', domain: 'acme.test', url: '/sites/acme' },
+        website: {
+            name: 'Acme',
+            domain: 'acme.test',
+            url: '/sites/acme',
+            icon: null,
+        },
         facets: [
             {
                 label: 'Page type',
@@ -175,6 +180,15 @@ describe('PageView', () => {
         const label = document.getElementById('hero')?.querySelector('span');
         expect(label?.className).toContain('opacity-0');
         expect(label?.className).toContain('group-hover:opacity-100');
+    });
+
+    it('marks the live link as opening a new tab, with an icon', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        const live = screen.getByRole('link', { name: /Visit live page/ });
+        expect(live.getAttribute('target')).toBe('_blank');
+        expect(live.querySelector('svg')).not.toBeNull();
+        expect(live.textContent).toContain('(opens in a new tab)');
     });
 
     it('says when there are no sections or no images yet', () => {

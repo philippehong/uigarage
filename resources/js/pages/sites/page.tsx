@@ -24,6 +24,7 @@ import { Link } from '@inertiajs/react';
 import {
     ArrowLeft,
     ArrowRight,
+    ExternalLink,
     Monitor,
     Smartphone,
     Tablet,
@@ -35,6 +36,7 @@ import Crumbs from '@/components/public/crumbs';
 import PageCanvas from '@/components/public/page-canvas';
 import SectionList, { SectionSheet } from '@/components/public/section-list';
 import Seo from '@/components/public/seo';
+import SiteIcon from '@/components/public/site-icon';
 import { swatchStyle } from '@/lib/browse-url';
 import { cn } from '@/lib/utils';
 import type {
@@ -167,17 +169,28 @@ function Header({ page, seo }: Props) {
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted">
                 <Link
                     href={page.website.url}
-                    className="rounded-pill text-ink underline-offset-4 hover:underline"
+                    className="inline-flex items-center gap-2 rounded-pill text-ink underline-offset-4 hover:underline"
                 >
+                    <SiteIcon
+                        name={page.website.name}
+                        icon={page.website.icon}
+                        size="md"
+                    />
                     {page.website.name}
                 </Link>
                 <a
                     href={page.liveUrl}
                     rel="nofollow noopener"
                     target="_blank"
-                    className="rounded-pill underline-offset-4 hover:text-ink hover:underline"
+                    className="inline-flex items-center gap-1.5 rounded-pill underline-offset-4 hover:text-ink hover:underline"
                 >
                     Visit live page
+                    <ExternalLink
+                        aria-hidden="true"
+                        strokeWidth={1.75}
+                        className="size-4"
+                    />
+                    <span className="sr-only">(opens in a new tab)</span>
                 </a>
             </p>
             {page.facets.length > 0 ? (

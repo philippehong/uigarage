@@ -7,7 +7,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Seo          - head tags and breadcrumbs
- * 2. PageCard     - one page card
+ * 2. PageCard     - one page card, and SiteCard for the home page
  * 3. Browse       - filters, options and the paginated list
  * 4. PageDetail   - the page view, its tiles and sections
  * 5. CopyPayload  - the Copy to AI JSON (version 1)
@@ -40,10 +40,23 @@ export type PageCard = {
     url: string;
     title: string;
     type: { name: string; slug: string } | null;
-    website: { name: string; domain: string; url: string };
+    website: { name: string; domain: string; url: string; icon: string | null };
     industry: string | null;
     image: PublicImage | null;
     alt: string;
+};
+
+// A website on the home page's "Newest sites" (spec 004). `image` is the
+// card of its first page, `icon` the 256x256 site icon.
+export type SiteCard = {
+    id: number;
+    name: string;
+    domain: string;
+    url: string;
+    icon: string | null;
+    industry: string | null;
+    pages: number;
+    image: PublicImage | null;
 };
 
 // ──────────────────────────────────────────────
@@ -129,7 +142,7 @@ export type PageDetail = {
     description: string | null;
     liveUrl: string;
     type: { name: string; slug: string } | null;
-    website: { name: string; domain: string; url: string };
+    website: { name: string; domain: string; url: string; icon: string | null };
     facets: PageFacet[];
     siblings: { previous: PageSibling | null; next: PageSibling | null };
     devices: PageDevice[];

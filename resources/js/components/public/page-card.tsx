@@ -18,6 +18,7 @@
 
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import SiteIcon from '@/components/public/site-icon';
 import type { PageCard as PageCardData } from '@/types/public';
 
 // ──────────────────────────────────────────────
@@ -61,12 +62,10 @@ export default function PageCard({
                     )}
                 </div>
                 <figcaption className="flex items-center gap-3 px-1 pt-3">
-                    <span
-                        aria-hidden="true"
-                        className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-surface-muted text-caption text-ink-muted uppercase"
-                    >
-                        {page.website.name.charAt(0)}
-                    </span>
+                    <SiteIcon
+                        name={page.website.name}
+                        icon={page.website.icon}
+                    />
                     <span className="min-w-0">
                         <span className="block truncate text-label text-ink">
                             {page.website.name}

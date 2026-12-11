@@ -12,6 +12,7 @@
  * 2. test_a_crashed_script_fails_every_page
  * 3. test_no_work_sends_nothing_else
  * 4. test_the_command_refuses_to_run_on_the_server
+ * 5. test_it_sends_the_site_icon_before_finishing
  * ---------------------------------------------------------
  */
 
@@ -118,5 +119,35 @@ class StationWorkerTest extends TestCase
         $this->artisan('station:work --once')->assertFailed();
 
         Http::assertNothingSent();
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. Site icon
+    // ──────────────────────────────────────────────
+    // Spec 004: the icon goes up after the pages and before finish. A
+    // refused icon must not stop the website from finishing.
+    public function test_it_sends_the_site_icon_before_finishing(): void
+    {
+        // Arrange
+        $icon = tempnam(sys_get_temp_dir(), 'icon').'.png';
+        file_put_contents($icon, 'png-bytes');
+        Http::fake([
+            'ui.test/api/station/next' => Http::response(['website' => ['id' => 7, 'domain' => 'linear.app', 'name' => 'Linear'], 'pages' => []]),
+            'ui.test/api/station/websites/7/icon' => Http::response(['message' => 'bad icon'], 422),
+            'ui.test/api/station/*' => Http::response(['ok' => true]),
+        ]);
+        Process::fake(['*' => Process::result(output: (string) json_encode(['pages' => [], 'icon' => $icon]))]);
+
+        // Act
+        $this->artisan('station:work --once')->assertSuccessful();
+
+        // Assert
+        $urls = collect(Http::recorded())->map(fn ($pair) => $pair[0]->url())->all();
+        $this->assertSame([
+            'https://ui.test/api/station/next',
+            'https://ui.test/api/station/websites/7/icon',
+            'https://ui.test/api/station/websites/7/finish',
+        ], $urls);
+        @unlink($icon);
     }
 }

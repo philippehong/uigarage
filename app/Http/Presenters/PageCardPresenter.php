@@ -43,6 +43,7 @@ class PageCardPresenter
                 'name' => $website->name,
                 'domain' => $website->domain,
                 'url' => route('sites.show', ['website' => $website->slug]),
+                'icon' => WebsiteCardPresenter::icon($website),
             ],
             'industry' => $website->industry?->name,
             'image' => self::card($page),
