@@ -24,7 +24,12 @@ Specs:
   website, footer bar instead of watermarks, hover-only outlines, titled
   categories, device icons, previous and next page.
 
-Planned next:
+- 005-global-search (in progress, other branch): Cmd K search dialog.
+- 006-site-style-guide (spec only): style guide per website (DESIGN.md,
+  Tailwind, CSS variables; Pro), font capture and Font filter, text
+  search, style card per section, font pages. Waits for 005.
+
+Planned next (numbers given when specified):
 - AI tagger drivers for the station (claude-cli, anthropic-api...)
-- 005-pro-billing: Cashier, Pro $10/mo or $50/yr, footer bar vs clean HD
-- 006-mcp-access: laravel/mcp + Passport for Pro
+- Pro billing: Cashier, Pro $10/mo or $50/yr, footer bar vs clean HD
+- MCP access: laravel/mcp + Passport for Pro (will serve style guides)
