@@ -1,0 +1,221 @@
+/**
+ * cut-editor tests
+ *
+ * The maths behind the review screen's cut editor: reading blank bands
+ * from pixels, snapping a line, and moving, adding and removing lines
+ * without breaking the minimum section height.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. Helpers       - fake pixel rows and segments
+ * 2. profileRows   - flat rows and colours from RGBA pixels
+ * 3. findBands     - runs of flat rows
+ * 4. snapLine      - edge, middle, out of reach
+ * 5. Segment maths - move, split, merge, payload, dirty
+ * ---------------------------------------------------------
+ */
+
+import { describe, expect, it } from 'vitest';
+import {
+    findBands,
+    isDirty,
+    linesOf,
+    mergeAt,
+    moveLine,
+    profileRows,
+    SNAP,
+    snapLine,
+    splitAt,
+    toPayload,
+} from './cut-editor.js';
+
+// ──────────────────────────────────────────────
+// 1. Helpers
+// ──────────────────────────────────────────────
+type Row = { flat: boolean; color: number[] };
+
+// "c" = content (not flat), "w" = white, "g" = grey, one letter per row.
+function rowsFrom(pattern: string): Row[] {
+    return pattern.split('').map((letter) => ({
+        flat: letter !== 'c',
+        color: letter === 'g' ? [200, 200, 200] : [255, 255, 255],
+    }));
+}
+
+const segments = [
+    {
+        id: 1,
+        splitFrom: null,
+        top: 0,
+        bottom: 100,
+        label: 'Hero',
+        hidden: false,
+    },
+    {
+        id: 2,
+        splitFrom: null,
+        top: 100,
+        bottom: 300,
+        label: 'Features',
+        hidden: false,
+    },
+    {
+        id: 3,
+        splitFrom: null,
+        top: 300,
+        bottom: 400,
+        label: 'Footer',
+        hidden: false,
+    },
+];
+
+// ──────────────────────────────────────────────
+// 2. profileRows
+// ──────────────────────────────────────────────
+describe('profileRows', () => {
+    it('marks a one-colour row flat and a mixed row not flat', () => {
+        // Arrange: 10 px wide, row 0 white, row 1 with a black pixel in the middle
+        const width = 10;
+        const data = new Uint8ClampedArray(width * 2 * 4).fill(255);
+        data[(1 * width + 5) * 4] = 0;
+        data[(1 * width + 5) * 4 + 1] = 0;
+        data[(1 * width + 5) * 4 + 2] = 0;
+
+        // Act
+        const rows = profileRows(data, width, 2);
+
+        // Assert
+        expect(rows[0].flat).toBe(true);
+        expect(rows[0].color).toEqual([255, 255, 255]);
+        expect(rows[1].flat).toBe(false);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 3. findBands
+// ──────────────────────────────────────────────
+describe('findBands', () => {
+    it('keeps runs of at least the minimum band height only', () => {
+        const rows = rowsFrom('cccwwwwwwwccwwwcc');
+
+        expect(findBands(rows)).toEqual([{ top: 3, bottom: 9 }]);
+    });
+
+    it('finds a band that runs to the end of the page', () => {
+        expect(findBands(rowsFrom('ccwwwwwwww'))).toEqual([
+            { top: 2, bottom: 9 },
+        ]);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 4. snapLine
+// ──────────────────────────────────────────────
+describe('snapLine', () => {
+    it('snaps to the middle of a nearby blank band', () => {
+        // Arrange: content 0-49, white 50-69, content 70+
+        const rows = rowsFrom('c'.repeat(50) + 'w'.repeat(20) + 'c'.repeat(50));
+
+        // Act + Assert: 45 is 5 px above the band
+        expect(snapLine(45, rows, findBands(rows))).toBe(60);
+    });
+
+    it('snaps to a colour edge inside the band', () => {
+        // Arrange: white 50-59 then grey 60-79, a visible edge at 60
+        const rows = rowsFrom(
+            'c'.repeat(50) + 'w'.repeat(10) + 'g'.repeat(20) + 'c'.repeat(20),
+        );
+
+        expect(snapLine(75, rows, findBands(rows))).toBe(60);
+    });
+
+    it('does not jump far inside a big flat area', () => {
+        // Arrange: a 400 px solid block, the pointer near its top
+        const rows = rowsFrom(
+            'c'.repeat(50) + 'w'.repeat(400) + 'c'.repeat(50),
+        );
+
+        expect(snapLine(100, rows, findBands(rows))).toBe(100);
+    });
+
+    it('leaves the line alone when no band is in reach', () => {
+        const rows = rowsFrom('c'.repeat(100) + 'w'.repeat(10));
+
+        expect(snapLine(20, rows, findBands(rows))).toBe(20);
+        expect(SNAP.snapPx).toBe(24);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 5. Segment maths
+// ──────────────────────────────────────────────
+describe('segment maths', () => {
+    it('draws a line between each pair of sections', () => {
+        expect(linesOf(segments)).toEqual([100, 300]);
+    });
+
+    it('moves a line and both sections follow', () => {
+        const moved = moveLine(segments, 0, 140);
+
+        expect(moved[0].bottom).toBe(140);
+        expect(moved[1].top).toBe(140);
+        expect(segments[0].bottom).toBe(100);
+    });
+
+    it('never lets a section get shorter than the minimum', () => {
+        expect(moveLine(segments, 0, 5)[0].bottom).toBe(SNAP.minHeight);
+        expect(moveLine(segments, 0, 299)[1].top).toBe(300 - SNAP.minHeight);
+    });
+
+    it('splits a section into the old one and a new one', () => {
+        const split = splitAt(segments, 200);
+
+        expect(split).toHaveLength(4);
+        expect(split?.[1]).toMatchObject({ id: 2, top: 100, bottom: 200 });
+        expect(split?.[2]).toMatchObject({
+            id: null,
+            splitFrom: 2,
+            top: 200,
+            bottom: 300,
+        });
+    });
+
+    it('keeps the saved source when a new section is split again', () => {
+        const twice = splitAt(splitAt(segments, 200) ?? [], 250);
+
+        expect(twice?.[3]).toMatchObject({ id: null, splitFrom: 2, top: 250 });
+    });
+
+    it('refuses a split too close to a line', () => {
+        expect(splitAt(segments, 105)).toBeNull();
+    });
+
+    it('merges into the upper section', () => {
+        const merged = mergeAt(segments, 1);
+
+        expect(merged).toHaveLength(2);
+        expect(merged[1]).toMatchObject({ id: 2, top: 100, bottom: 400 });
+    });
+
+    it('builds the payload the server reads', () => {
+        const payload = toPayload(splitAt(segments, 200) ?? []);
+
+        expect(payload[2]).toEqual({
+            id: null,
+            split_from: 2,
+            top: 200,
+            bottom: 300,
+        });
+        expect(payload[0]).toEqual({
+            id: 1,
+            split_from: null,
+            top: 0,
+            bottom: 100,
+        });
+    });
+
+    it('knows when there is something to save', () => {
+        expect(isDirty(segments, segments)).toBe(false);
+        expect(isDirty(segments, moveLine(segments, 0, 150))).toBe(true);
+    });
+});

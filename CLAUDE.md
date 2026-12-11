@@ -566,6 +566,20 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** `app/Filament/Resources/Websites/Schemas/WebsiteForm.php`, `tests/Feature/Admin/WebsiteAndStationAdminTest.php`
 - **Date:** 2026-12-11
 
+### Custom JS in a Filament view: ship it as an Alpine component, not a `<script>`
+- **Problem:** The review screen's cut editor needed real JavaScript (drag, canvas, maths) inside a Filament form view. An inline `<script>` in a Blade view does not run again after Livewire morphs the form, and the panel does not use our Vite build.
+- **Root Cause:** Livewire replaces the view's HTML on every update; scripts in it are not executed. Filament panels load their own prebuilt assets.
+- **Fix:** Write the code as an ES module with `export default function cutEditor(config) { return {...} }` in `resources/js/filament/`, register it with `FilamentAsset::register([AlpineComponent::make('cut-editor', resource_path(...))], package: 'app')`, run `php artisan filament:assets` (copies it to `public/js/app/components/`, committed), and use `x-load x-load-src="{{ FilamentAsset::getAlpineComponentSrc('cut-editor', 'app') }}" x-data="cutEditor({...})"`. Pure helpers are named exports, so Vitest imports the same file. Give the element a `wire:key` that changes with the saved data, so Alpine starts fresh after a save. A test checks the public copy matches the source.
+- **Files Affected:** `resources/js/filament/cut-editor.js`, `public/js/app/components/cut-editor.js`, `app/Providers/AppServiceProvider.php`, `resources/views/filament/review/master-preview.blade.php`
+- **Date:** 2026-12-11
+
+### `TestAction` cannot find an action that is hidden
+- **Problem:** `assertActionHidden(TestAction::make('restoreSection')->schemaComponent(...))` failed with `Action [restoreSection] not found in schema`.
+- **Root Cause:** An action whose `visible()` is false inside a schema `Actions` component is not registered, so the test helper cannot look it up.
+- **Fix:** Assert the visible state after the change instead (call Reject, then call Restore), or check the saved data.
+- **Files Affected:** `tests/Feature/Admin/WebsiteApprovalAndRejectionTest.php`
+- **Date:** 2026-12-11
+
 ---
 
 <!-- Source: .ai/rules/lessons-general.md -->
@@ -763,6 +777,13 @@ After fixing, add a new entry using the format below.
 - **Fix:** Moved the script call, master copy and upload into `MasterImageScript`. `SectionImageBuilder` and `PageImageBuilder` both use it, and the master is copied once per publish. Tiles are 3,000 CSS px bands with the watermark pattern; the card is a 4:3 crop of the top, 640 px wide.
 - **Files Affected:** `app/Services/Publishing/MasterImageScript.php`, `app/Services/Publishing/PageImageBuilder.php`, `app/Services/Publishing/SectionImageBuilder.php`
 - **Date:** 2026-12-10
+
+### Renumbering sections fails on a unique index
+- **Problem:** Saving a split from the cut editor failed with `UNIQUE constraint failed: sections.page_id, sections.position`.
+- **Root Cause:** `sections` is unique on (page_id, position) as well as (page_id, slug). Updating rows one by one to their new position collides with a row that still holds that position.
+- **Fix:** Move every row to a temporary position and slug first (`1_000_000 + id`, `renumber-{id}`), then set the real ones (`SectionCutService::renumber()`).
+- **Files Affected:** `app/Services/Review/SectionCutService.php`
+- **Date:** 2026-12-11
 
 ---
 

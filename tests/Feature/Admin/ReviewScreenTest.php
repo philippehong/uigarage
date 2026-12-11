@@ -23,7 +23,6 @@ use App\Exceptions\InvalidPageTransitionException;
 use App\Filament\Resources\Pages\PageResource;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Filament\Resources\Pages\Pages\ReviewPage;
-use App\Filament\Resources\Pages\Schemas\PageReviewForm;
 use App\Jobs\PublishPageJob;
 use App\Models\Capture;
 use App\Models\Industry;
@@ -143,23 +142,121 @@ class ReviewScreenTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_reject_needs_a_reason(): void
+    public function test_there_is_no_page_level_reject_and_the_bar_is_sticky(): void
     {
         // Arrange
         $this->actingAs(User::factory()->editor()->create());
         $page = $this->pageInReview();
 
-        // Act + Assert - empty reason refused
-        Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
-            ->callAction('reject', data: ['reason' => ''])
-            ->assertHasActionErrors(['reason' => 'required']);
-        $this->assertSame(PageStatus::InReview, $page->refresh()->status);
+        // Act
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
 
-        // Act + Assert - with a reason
+        // Assert - rejecting is per section only (spec 007)
+        $component->assertActionDoesNotExist('reject')
+            ->assertActionVisible('approve')
+            ->assertActionVisible('nextPage');
+        $this->assertTrue($component->instance()->areFormActionsSticky());
+    }
+
+    public function test_approve_and_next_opens_the_next_page_in_the_queue(): void
+    {
+        // Arrange - this page is the oldest, another one waits after it
+        Queue::fake();
+        $this->actingAs(User::factory()->editor()->create());
+        $industry = Industry::factory()->create(['parent_id' => Industry::factory()->create()->id]);
+        $page = $this->pageInReview();
+        $page->forceFill(['submitted_at' => now()->subHour(), 'page_type_id' => PageType::factory()->create()->id])->save();
+        $page->website->update(['industry_id' => $industry->id]);
+        $next = Page::factory()->inReview()->create();
+        $next->forceFill(['submitted_at' => now()])->save();
+
+        // Act
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
+            ->callAction('approve');
+
+        // Assert
+        $this->assertSame(PageStatus::Approved, $page->refresh()->status);
+        $component->assertRedirect(PageResource::getUrl('review', ['record' => $next]));
+    }
+
+    public function test_next_page_skips_without_approving_and_wraps_around(): void
+    {
+        // Arrange - the current page is the newest, so next wraps to the oldest
+        $this->actingAs(User::factory()->editor()->create());
+        $oldest = Page::factory()->inReview()->create();
+        $oldest->forceFill(['submitted_at' => now()->subDay()])->save();
+        $page = $this->pageInReview();
+        $page->forceFill(['submitted_at' => now()])->save();
+
+        // Act
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
+            ->callAction('nextPage');
+
+        // Assert
+        $this->assertSame(PageStatus::InReview, $page->refresh()->status);
+        $component->assertRedirect(PageResource::getUrl('review', ['record' => $oldest]));
+    }
+
+    public function test_approve_and_next_goes_to_the_list_when_the_queue_is_empty(): void
+    {
+        // Arrange
+        Queue::fake();
+        $this->actingAs(User::factory()->editor()->create());
+        $industry = Industry::factory()->create(['parent_id' => Industry::factory()->create()->id]);
+        $page = $this->pageInReview();
+        $page->forceFill(['page_type_id' => PageType::factory()->create()->id])->save();
+        $page->website->update(['industry_id' => $industry->id]);
+
+        // Act + Assert
         Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
-            ->callAction('reject', data: ['reason' => 'Cookie banner covers the hero']);
-        $this->assertSame(PageStatus::Rejected, $page->refresh()->status);
-        $this->assertSame('Cookie banner covers the hero', $page->rejection_reason);
+            ->callAction('approve')
+            ->assertRedirect(PageResource::getUrl('index'));
+    }
+
+    public function test_section_cards_only_show_type_and_name(): void
+    {
+        // Arrange
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+
+        // Act
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
+        $key = array_key_first($component->get('data.sections'));
+
+        // Assert - style, keyword, description and reject toggle are gone
+        $component->assertFormFieldExists("sections.{$key}.section_type_id")
+            ->assertFormFieldExists("sections.{$key}.title")
+            ->assertFormFieldDoesNotExist("sections.{$key}.styles")
+            ->assertFormFieldDoesNotExist("sections.{$key}.keywords")
+            ->assertFormFieldDoesNotExist("sections.{$key}.description");
+    }
+
+    public function test_saving_keeps_section_styles_keywords_and_descriptions(): void
+    {
+        // Arrange - data written before spec 007 removed these fields
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+        $section = $page->sections()->sole();
+        $style = Style::factory()->create();
+        $section->styles()->attach($style);
+        $section->update(['description' => 'A pricing table.']);
+
+        // Act
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
+        $key = array_key_first($component->get('data.sections'));
+        $industry = Industry::factory()->create(['parent_id' => Industry::factory()->create()->id]);
+        $component
+            ->set('data.page_type_id', PageType::factory()->create()->id)
+            ->set('data.website.industry_id', $industry->id)
+            ->set("data.sections.{$key}.title", 'Plans')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        // Assert
+        $section->refresh();
+        $this->assertSame('Plans', $section->title);
+        $this->assertSame('A pricing table.', $section->description);
+        $this->assertSame([$style->id], $section->styles()->pluck('styles.id')->all());
     }
 
     public function test_a_published_page_stays_editable(): void
@@ -173,7 +270,6 @@ class ReviewScreenTest extends TestCase
 
         // Act - rename the section, and try to reject it through the form
         $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
-            ->assertActionHidden('approve')
             ->assertFormFieldIsEnabled('page_type_id');
         $itemKey = array_key_first($component->get('data.sections'));
         $component
@@ -261,14 +357,6 @@ class ReviewScreenTest extends TestCase
             ->assertActionHidden('unpublish');
     }
 
-    public function test_empty_section_styles_show_the_website_styles(): void
-    {
-        $styles = Style::factory()->count(2)->sequence(['name' => 'Modern'], ['name' => 'Tech'])->create();
-
-        $this->assertSame('Website styles: Modern, Tech', PageReviewForm::inheritedStyles($styles->pluck('id')->all()));
-        $this->assertSame('No website styles yet', PageReviewForm::inheritedStyles(null));
-    }
-
     // ──────────────────────────────────────────────
     // 3. Master route
     // ──────────────────────────────────────────────
@@ -308,7 +396,7 @@ class ReviewScreenTest extends TestCase
         $page = $this->pageInReview();
         $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
         $key = array_key_first($component->get('data.sections'));
-        $action = TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.retake");
+        $action = TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.sectionActions");
 
         // Act + Assert - no reason, nothing happens
         $component->assertActionVisible($action)
@@ -319,7 +407,7 @@ class ReviewScreenTest extends TestCase
         // Act - with a reason (a fresh screen: the failed modal stays open)
         $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
         $key = array_key_first($component->get('data.sections'));
-        $component->callAction(TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.retake"), data: ['reason' => 'Video still loading']);
+        $component->callAction(TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.sectionActions"), data: ['reason' => 'Video still loading']);
 
         // Assert - queued with the reason, back to the list
         $page->refresh();
@@ -335,13 +423,13 @@ class ReviewScreenTest extends TestCase
         $page = $this->pageInReview();
         $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
         $key = array_key_first($component->get('data.sections'));
-        $component->fillForm([
-            "sections.{$key}.is_hidden" => true,
-            "sections.{$key}.rejection_reason" => "A section can't be just a small title",
-        ]);
+        $component->callAction(
+            TestAction::make('rejectSection')->schemaComponent("sections.{$key}.sectionActions"),
+            data: ['reason' => "A section can't be just a small title"],
+        );
 
         // Act - no second reason typed in the modal
-        $component->callAction(TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.retake"));
+        $component->callAction(TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.sectionActions"));
 
         // Assert - queued with the reason from the section
         $page->refresh();

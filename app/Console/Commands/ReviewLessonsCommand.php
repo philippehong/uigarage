@@ -16,6 +16,7 @@
  * 2. handle()     - collect, write, summarise
  * 3. rejections() - rejected sections with their reasons
  * 4. corrections()- AI type -> editor type, with counts and examples
+ * 4b. cutFixes()  - cut lines editors moved, added or removed (spec 007)
  * 5. markdown()   - the lessons file
  * ---------------------------------------------------------
  *
@@ -25,6 +26,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Section;
+use App\Models\SectionCutEdit;
 use App\Models\SectionType;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -43,12 +45,13 @@ class ReviewLessonsCommand extends Command
     {
         $rejections = $this->rejections();
         $corrections = $this->corrections();
+        $cutFixes = $this->cutFixes();
         $path = (string) ($this->option('output') ?: storage_path('app/review-lessons.md'));
 
         File::ensureDirectoryExists(dirname($path));
-        File::put($path, $this->markdown($rejections, $corrections));
+        File::put($path, $this->markdown($rejections, $corrections).$this->cutFixesMarkdown($cutFixes));
 
-        $this->components->info("Wrote {$rejections->count()} rejections and {$corrections->count()} type corrections to {$path}");
+        $this->components->info("Wrote {$rejections->count()} rejections, {$corrections->count()} type corrections and {$cutFixes->count()} cut fixes to {$path}");
 
         return self::SUCCESS;
     }
@@ -104,6 +107,50 @@ class ReviewLessonsCommand extends Command
             ])
             ->sortByDesc('count')
             ->values();
+    }
+
+    // ──────────────────────────────────────────────
+    // 4b. cutFixes()
+    // ──────────────────────────────────────────────
+    // Newest first, capped, so the file stays readable after months of
+    // review. The totals line below counts all of them.
+    public const CUT_FIX_LINES = 200;
+
+    /** @return Collection<int, SectionCutEdit> */
+    private function cutFixes(): Collection
+    {
+        return SectionCutEdit::query()->with('page.website')->latest()->orderByDesc('id')->get();
+    }
+
+    /** @param Collection<int, SectionCutEdit> $fixes */
+    private function cutFixesMarkdown(Collection $fixes): string
+    {
+        $counts = $fixes->countBy('action');
+        $lines = [
+            '',
+            '## Cut fixes',
+            '',
+            "Moved {$counts->get(SectionCutEdit::MOVE, 0)}, split {$counts->get(SectionCutEdit::SPLIT, 0)}, merged {$counts->get(SectionCutEdit::MERGE, 0)}.",
+            '',
+        ];
+
+        if ($fixes->isEmpty()) {
+            $lines[] = '_None yet._';
+        }
+
+        foreach ($fixes->take(self::CUT_FIX_LINES) as $fix) {
+            $where = "{$fix->page->website->name} {$fix->page->path} {$fix->device}";
+            $heading = $fix->heading ? " \"{$fix->heading}\"" : '';
+            $lines[] = match ($fix->action) {
+                SectionCutEdit::MOVE => sprintf('- %s: moved the top of section%s by %+d px, its bottom by %+d px.', $where, $heading,
+                    ($fix->box_after['y'] ?? 0) - ($fix->box_before['y'] ?? 0),
+                    (($fix->box_after['y'] ?? 0) + ($fix->box_after['height'] ?? 0)) - (($fix->box_before['y'] ?? 0) + ($fix->box_before['height'] ?? 0))),
+                SectionCutEdit::SPLIT => "- {$where}: split section{$heading} at {$fix->box_after['y']} px, it was two sections.",
+                default => "- {$where}: merged section{$heading} into the one above, it was not a section of its own.",
+            };
+        }
+
+        return implode("\n", $lines)."\n";
     }
 
     // ──────────────────────────────────────────────

@@ -1,0 +1,411 @@
+/**
+ * cut-editor
+ *
+ * The cut line editor on the Filament review screen (spec 007). It shows
+ * the lines between sections on one device's master image. The editor
+ * drags a line to move a cut, clicks inside a section to split it, or
+ * removes a line to merge two sections. Lines snap to blank bands found
+ * in the master's own pixels, using the station's rule (station/lib/snap.mjs).
+ *
+ * Loaded by Filament as an Alpine component (x-load), so this file has no
+ * imports. The maths is in named exports, tested by cut-editor.test.ts.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. SNAP           - thresholds, the same as the station's
+ * 2. profileRows()  - flat or not, and colour, per CSS px row
+ * 3. findBands()    - runs of flat rows
+ * 4. snapLine()     - the best line near a y, or the y itself
+ * 5. Segment maths  - linesOf(), moveLine(), splitAt(), mergeAt()
+ * 6. toPayload()    - the list ReviewPage::saveCuts() receives
+ * 7. cutEditor()    - the Alpine component
+ * ---------------------------------------------------------
+ *
+ * Used by: resources/views/filament/review/master-preview.blade.php
+ * Server side: App\Services\Review\SectionCutService
+ */
+
+// ──────────────────────────────────────────────
+// 1. SNAP
+// ──────────────────────────────────────────────
+// All distances are CSS px. minHeight must match SectionCutService.
+export const SNAP = {
+    profileWidth: 360,
+    flatRange: 10,
+    minBandPx: 6,
+    edgeJump: 24,
+    snapPx: 24,
+    minHeight: 20,
+};
+
+// ──────────────────────────────────────────────
+// 2. profileRows()
+// ──────────────────────────────────────────────
+// data is RGBA pixels of the master shrunk to SNAP.profileWidth across
+// and one row per CSS px. 4% is skipped at each side, because page edges
+// often have another shade (a scroll bar, a side border).
+export function profileRows(data, width, height) {
+    const left = Math.floor(width * 0.04);
+    const right = Math.ceil(width * 0.96);
+    const rows = [];
+
+    for (let y = 0; y < height; y++) {
+        const min = [255, 255, 255];
+        const max = [0, 0, 0];
+        const sum = [0, 0, 0];
+        for (let x = left; x < right; x++) {
+            const offset = (y * width + x) * 4;
+            for (let channel = 0; channel < 3; channel++) {
+                const value = data[offset + channel];
+                if (value < min[channel]) min[channel] = value;
+                if (value > max[channel]) max[channel] = value;
+                sum[channel] += value;
+            }
+        }
+        rows.push({
+            flat: max.every(
+                (value, channel) => value - min[channel] <= SNAP.flatRange,
+            ),
+            color: sum.map((total) => total / (right - left)),
+        });
+    }
+
+    return rows;
+}
+
+// ──────────────────────────────────────────────
+// 3. findBands()
+// ──────────────────────────────────────────────
+// A band is a run of at least minBandPx flat rows: blank space between
+// two blocks. top and bottom are both inside the band.
+export function findBands(rows) {
+    const bands = [];
+    let start = null;
+
+    for (let row = 0; row <= rows.length; row++) {
+        const flat = row < rows.length && rows[row].flat;
+        if (flat && start === null) start = row;
+        if (!flat && start !== null) {
+            if (row - start >= SNAP.minBandPx)
+                bands.push({ top: start, bottom: row - 1 });
+            start = null;
+        }
+    }
+
+    return bands;
+}
+
+// ──────────────────────────────────────────────
+// 4. snapLine()
+// ──────────────────────────────────────────────
+// The closest band within snapPx wins. Inside it, a colour change that
+// holds steady on both sides is the visible edge between two sections, so
+// the line goes there. Otherwise it goes to the middle of the band, so
+// both sections keep half the space. No band near, or the snap would
+// jump too far: y stays as it is.
+const colorGap = (a, b) =>
+    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+
+export function snapLine(y, rows, bands) {
+    const distance = (band) =>
+        y >= band.top && y <= band.bottom
+            ? 0
+            : Math.min(Math.abs(y - band.top), Math.abs(y - band.bottom));
+    const near = bands
+        .filter((band) => distance(band) <= SNAP.snapPx)
+        .sort((a, b) => distance(a) - distance(b));
+    if (near.length === 0) return y;
+
+    const band = near[0];
+    const steady = (from, to, reference) => {
+        if (from < band.top || to > band.bottom) return false;
+        for (let row = from; row <= to; row++) {
+            if (colorGap(rows[row].color, reference) >= SNAP.edgeJump / 3)
+                return false;
+        }
+        return true;
+    };
+
+    let edge = null;
+    for (let row = band.top + 1; row <= band.bottom; row++) {
+        const isEdge =
+            colorGap(rows[row].color, rows[row - 1].color) >= SNAP.edgeJump &&
+            steady(row - SNAP.minBandPx, row - 1, rows[row - 1].color) &&
+            steady(row, row + SNAP.minBandPx - 1, rows[row].color);
+        if (isEdge && (edge === null || Math.abs(row - y) < Math.abs(edge - y)))
+            edge = row;
+    }
+
+    // Inside a big flat area (a solid hero background) the edge or middle
+    // can be far away. A snap that jumps more than snapPx feels like the
+    // line runs off, so the pointer wins then.
+    const target = edge ?? Math.round((band.top + band.bottom + 1) / 2);
+    return Math.abs(target - y) <= SNAP.snapPx ? target : y;
+}
+
+// ──────────────────────────────────────────────
+// 5. Segment maths
+// ──────────────────────────────────────────────
+// A segment is one section on this device: { id, splitFrom, top, bottom,
+// label, hidden }. id is null for a section made by a split; splitFrom
+// then names the saved section it came from. Every function returns a new
+// list and never changes the one it gets, so Cancel can go back.
+
+// Line i sits between segment i and i + 1. Station boxes can leave a small
+// gap or overlap, so the line is drawn in the middle until it is moved.
+export function linesOf(segments) {
+    return segments
+        .slice(0, -1)
+        .map((segment, index) =>
+            Math.round((segment.bottom + segments[index + 1].top) / 2),
+        );
+}
+
+export function moveLine(segments, index, y) {
+    const upper = segments[index];
+    const lower = segments[index + 1];
+    if (!upper || !lower) return segments;
+
+    const clamped = Math.round(
+        Math.min(
+            Math.max(y, upper.top + SNAP.minHeight),
+            lower.bottom - SNAP.minHeight,
+        ),
+    );
+
+    return segments.map((segment, position) => {
+        if (position === index) return { ...segment, bottom: clamped };
+        if (position === index + 1) return { ...segment, top: clamped };
+        return segment;
+    });
+}
+
+// null when y is too close to an edge to leave two real sections.
+export function splitAt(segments, y) {
+    const cut = Math.round(y);
+    const index = segments.findIndex(
+        (segment) =>
+            cut - segment.top >= SNAP.minHeight &&
+            segment.bottom - cut >= SNAP.minHeight,
+    );
+    if (index === -1) return null;
+
+    const source = segments[index];
+    const added = {
+        id: null,
+        splitFrom: source.id ?? source.splitFrom,
+        top: cut,
+        bottom: source.bottom,
+        label: 'New section',
+        hidden: false,
+    };
+
+    return [
+        ...segments.slice(0, index),
+        { ...source, bottom: cut },
+        added,
+        ...segments.slice(index + 1),
+    ];
+}
+
+// The upper section is kept and grows down over the lower one.
+export function mergeAt(segments, index) {
+    const upper = segments[index];
+    const lower = segments[index + 1];
+    if (!upper || !lower) return segments;
+
+    return [
+        ...segments.slice(0, index),
+        { ...upper, bottom: lower.bottom },
+        ...segments.slice(index + 2),
+    ];
+}
+
+// ──────────────────────────────────────────────
+// 6. toPayload()
+// ──────────────────────────────────────────────
+export function toPayload(segments) {
+    return segments.map((segment) => ({
+        id: segment.id,
+        split_from: segment.id === null ? segment.splitFrom : null,
+        top: Math.round(segment.top),
+        bottom: Math.round(segment.bottom),
+    }));
+}
+
+export function isDirty(original, segments) {
+    return (
+        JSON.stringify(toPayload(original)) !==
+        JSON.stringify(toPayload(segments))
+    );
+}
+
+// ──────────────────────────────────────────────
+// 7. cutEditor()
+// ──────────────────────────────────────────────
+// config: { device, src, cssWidth, cssHeight, segments }. The component
+// lives inside the review form, so $wire is the ReviewPage component.
+export default function cutEditor(config) {
+    return {
+        editing: false,
+        saving: false,
+        original: config.segments,
+        segments: config.segments,
+        rows: null,
+        bands: [],
+        dragging: null,
+        guide: null,
+        snapStatus: 'Snapping to blank space is loading.',
+
+        get lines() {
+            return linesOf(this.segments);
+        },
+
+        get dirty() {
+            return isDirty(this.original, this.segments);
+        },
+
+        start() {
+            this.editing = true;
+            this.segments = this.original;
+            if (this.rows === null) this.loadProfile();
+        },
+
+        cancel() {
+            this.segments = this.original;
+            this.editing = false;
+            this.guide = null;
+        },
+
+        // Reads the master once, shrunk to one row per CSS px. Any failure
+        // (a page too tall for a canvas, a decode error) only turns
+        // snapping off: editing still works.
+        loadProfile() {
+            this.rows = [];
+            const image = new Image();
+            image.onload = () => {
+                try {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = SNAP.profileWidth;
+                    canvas.height = config.cssHeight;
+                    const context = canvas.getContext('2d', {
+                        willReadFrequently: true,
+                    });
+                    context.drawImage(
+                        image,
+                        0,
+                        0,
+                        SNAP.profileWidth,
+                        config.cssHeight,
+                    );
+                    const pixels = context.getImageData(
+                        0,
+                        0,
+                        SNAP.profileWidth,
+                        config.cssHeight,
+                    ).data;
+                    this.rows = profileRows(
+                        pixels,
+                        SNAP.profileWidth,
+                        config.cssHeight,
+                    );
+                    this.bands = findBands(this.rows);
+                    this.snapStatus =
+                        'Lines snap to blank space. Hold Alt to place them freely.';
+                } catch {
+                    this.snapStatus = 'Snapping is off for this page.';
+                }
+            };
+            image.onerror = () => {
+                this.snapStatus = 'Snapping is off for this page.';
+            };
+            image.src = config.src;
+        },
+
+        // Pointer position in CSS px of the page, whatever the preview size.
+        pageY(event) {
+            const rect = this.$refs.stage.getBoundingClientRect();
+            return (
+                ((event.clientY - rect.top) / rect.height) * config.cssHeight
+            );
+        },
+
+        snapped(y, event) {
+            if (event?.altKey || !this.rows?.length) return Math.round(y);
+            return snapLine(Math.round(y), this.rows, this.bands);
+        },
+
+        percent(y) {
+            return `${(y / config.cssHeight) * 100}%`;
+        },
+
+        grab(index, event) {
+            event.preventDefault();
+            this.dragging = index;
+            event.target.setPointerCapture?.(event.pointerId);
+        },
+
+        drag(event) {
+            const y = this.pageY(event);
+            if (this.dragging !== null) {
+                this.segments = moveLine(
+                    this.segments,
+                    this.dragging,
+                    this.snapped(y, event),
+                );
+                return;
+            }
+            this.guide = this.cutPoint(y, event);
+        },
+
+        drop() {
+            this.dragging = null;
+        },
+
+        // Where a click at y would cut: the snapped point, or the pointer
+        // itself when snapping lands too close to an existing line (the
+        // nearest blank space is often the cut that is already there).
+        // null when neither leaves two real sections.
+        cutPoint(y, event) {
+            const snapped = this.snapped(y, event);
+            if (splitAt(this.segments, snapped)) return snapped;
+            return splitAt(this.segments, y) ? Math.round(y) : null;
+        },
+
+        // A click on the image (not on a line) adds a cut there.
+        split(event) {
+            if (this.dragging !== null) return;
+            const cut = this.cutPoint(this.pageY(event), event);
+            if (cut !== null) this.segments = splitAt(this.segments, cut);
+        },
+
+        merge(index) {
+            this.segments = mergeAt(this.segments, index);
+        },
+
+        nudge(index, step) {
+            this.segments = moveLine(
+                this.segments,
+                index,
+                this.lines[index] + step,
+            );
+        },
+
+        async save() {
+            if (!this.dirty || this.saving) return;
+            this.saving = true;
+            try {
+                const saved = await this.$wire.saveCuts(
+                    config.device,
+                    toPayload(this.segments),
+                );
+                if (saved) {
+                    this.original = this.segments;
+                    this.editing = false;
+                }
+            } finally {
+                this.saving = false;
+            }
+        },
+    };
+}

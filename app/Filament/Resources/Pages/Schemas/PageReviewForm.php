@@ -3,20 +3,20 @@
 /**
  * PageReviewForm
  *
- * The review screen form: the master image with section boxes, page
- * fields, website fields (first page only) and one card per section.
+ * The review screen form (redone in spec 007): the screenshot with the
+ * cut editor in a sticky left column, and on the right the page fields,
+ * website fields and one small card per section (crop, type, name).
  * Fields the AI was unsure of get an "AI unsure" hint.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. configure()       - the whole layout
- * 2. pageFields()      - master preview, page type, description
+ * 1. configure()       - two columns: screenshot left, fields right
+ * 2. pageFields()      - page name, type, description
  * 3. websiteFields()   - industry, styles, description (shared by all pages)
- * 4. sectionsField()   - one repeater item per section, no add or delete;
- *                        a section can be rejected with a reason
+ * 4. sectionsField()   - one card per section: crop, type, name, buttons
+ * 4a. rejectSectionAction() / restoreSectionAction() - saved at once
  * 4b. retakeAction()   - Reject and retake: reason, then back to the queue
  * 5. unsureHint()      - marks a field the AI flagged as low confidence
- * 5b. inheritedStyles() - the website styles an empty section field uses
  * 6. sectionFor()      - finds a section of the record by id
  * ---------------------------------------------------------
  *
@@ -40,15 +40,16 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Livewire\Component;
@@ -62,14 +63,28 @@ class PageReviewForm
     // page cannot be edited by accident (spec clarification 5).
     public static function configure(Schema $schema): Schema
     {
+        $readOnly = fn (?Page $record) => ! ($record?->status->tagsAreEditable() ?? false);
+
         return $schema
             ->columns(1)
             ->components([
-                Group::make([
-                    self::pageFields(),
-                    self::websiteFields(),
-                    self::sectionsField(),
-                ])->disabled(fn (?Page $record) => ! ($record?->status->tagsAreEditable() ?? false)),
+                Grid::make(['default' => 1, 'lg' => 5])->schema([
+                    // The screenshot is the main thing to look at, so it is
+                    // wide and stays in view while the cards scroll.
+                    Group::make([
+                        View::make('filament.review.master-preview')
+                            ->viewData(fn (?Page $record) => ['page' => $record]),
+                    ])
+                        ->columnSpan(['default' => 1, 'lg' => 3])
+                        ->extraAttributes(['style' => 'position: sticky; top: 4.5rem; align-self: start']),
+                    Group::make([
+                        self::pageFields(),
+                        self::websiteFields(),
+                        self::sectionsField(),
+                    ])
+                        ->columnSpan(['default' => 1, 'lg' => 2])
+                        ->disabled($readOnly),
+                ]),
             ]);
     }
 
@@ -81,11 +96,9 @@ class PageReviewForm
         return Section::make('Page')
             // After a retake, the editor sees why it was asked for.
             ->description(fn (?Page $record) => $record?->retake_reason ? "Retaken because: {$record->retake_reason}" : null)
-            ->columns(2)
+            ->collapsible()
+            ->columns(1)
             ->schema([
-                View::make('filament.review.master-preview')
-                    ->viewData(fn (?Page $record) => ['page' => $record])
-                    ->columnSpanFull(),
                 // Our own name for the page. Empty means the default built
                 // from the URL; the site's own title is shown as a hint.
                 TextInput::make('title')
@@ -117,7 +130,8 @@ class PageReviewForm
         return Section::make('Website')
             ->description('Shared by every page of this website. A change here applies to all of them.')
             ->statePath('website')
-            ->columns(2)
+            ->collapsible()
+            ->columns(1)
             ->schema([
                 Select::make('industry_id')
                     ->label('Main industry')
@@ -140,6 +154,76 @@ class PageReviewForm
                     ->rows(3)
                     ->maxLength(2000),
             ]);
+    }
+
+    // ──────────────────────────────────────────────
+    // 4a. rejectSectionAction() / restoreSectionAction()
+    // ──────────────────────────────────────────────
+    // A reason is required, so review:lessons can learn from it. Both are
+    // saved at once and mirrored into the form state, so a later Save
+    // writes the same thing back.
+    private static function rejectSectionAction(): Action
+    {
+        return Action::make('rejectSection')
+            ->label('Reject section')
+            ->icon('heroicon-o-x-circle')
+            ->color('danger')
+            ->outlined()
+            ->visible(fn (Get $get) => ! $get('is_hidden'))
+            ->modalHeading('Reject this section')
+            ->modalDescription('It stays off the public page. The reason helps the station cut and tag better next time.')
+            ->schema([
+                Textarea::make('reason')
+                    ->label('Why reject it?')
+                    ->placeholder('For example: a cookie banner, not a real section.')
+                    ->rows(2)
+                    ->maxLength(1000)
+                    ->required(),
+            ])
+            ->modalSubmitActionLabel('Reject section')
+            ->action(function (array $data, Get $get, Set $set, ?Page $record): void {
+                if ($record === null) {
+                    return;
+                }
+
+                try {
+                    $section = app(PageReviewService::class)->rejectSection($record, (int) $get('id'), (string) $data['reason']);
+                } catch (InvalidPageTransitionException $exception) {
+                    Notification::make()->danger()->title('Could not reject the section')->body($exception->getMessage())->send();
+
+                    return;
+                }
+
+                $set('is_hidden', true);
+                $set('rejection_reason', $section->rejection_reason);
+                Notification::make()->success()->title('Section rejected.')->send();
+            });
+    }
+
+    private static function restoreSectionAction(): Action
+    {
+        return Action::make('restoreSection')
+            ->label('Restore')
+            ->icon('heroicon-o-arrow-uturn-left')
+            ->color('gray')
+            ->visible(fn (Get $get) => (bool) $get('is_hidden'))
+            ->action(function (Get $get, Set $set, ?Page $record): void {
+                if ($record === null) {
+                    return;
+                }
+
+                try {
+                    app(PageReviewService::class)->restoreSection($record, (int) $get('id'));
+                } catch (InvalidPageTransitionException $exception) {
+                    Notification::make()->danger()->title('Could not restore the section')->body($exception->getMessage())->send();
+
+                    return;
+                }
+
+                $set('is_hidden', false);
+                $set('rejection_reason', null);
+                Notification::make()->success()->title('Section restored.')->send();
+            });
     }
 
     // ──────────────────────────────────────────────
@@ -192,8 +276,10 @@ class PageReviewForm
     // ──────────────────────────────────────────────
     // 4. sectionsField()
     // ──────────────────────────────────────────────
-    // Sections come from the station. The editor fixes their tags or hides
-    // one, but cannot add, delete or reorder: cut lines are a later feature.
+    // Sections come from the station. The editor fixes the type or rejects
+    // one here; cuts are moved, added and removed on the screenshot (cut
+    // editor). Styles, keywords and descriptions are not shown any more:
+    // style belongs to the website, keywords come from capture (spec 007).
     private static function sectionsField(): Repeater
     {
         return Repeater::make('sections')
@@ -202,10 +288,10 @@ class PageReviewForm
             ->deletable(false)
             ->reorderable(false)
             ->collapsible()
+            ->columns(1)
             // Untitled sections are labelled by their type, so the list reads
             // "Hero", "Pricing table" instead of a row of "Untitled".
             ->itemLabel(fn (array $state) => (trim((string) ($state['title'] ?? '')) ?: (SectionType::query()->whereKey($state['section_type_id'] ?? 0)->value('name') ?? 'Untitled section')).(($state['is_hidden'] ?? false) ? ' (rejected)' : ''))
-            ->columns(2)
             ->schema([
                 Hidden::make('id'),
                 View::make('filament.review.section-crop')
@@ -221,55 +307,24 @@ class PageReviewForm
                     ->required()
                     ->hint(self::unsureHint('section_type')),
                 // Sections are named by their type ("Hero"). A custom name is
-                // rarely needed and must stay generic, never a brand name,
-                // so it can be reused as a filter later.
+                // rarely needed and must stay generic, never a brand name.
                 TextInput::make('title')
                     ->label('Custom name (optional)')
-                    ->placeholder('Uses the section type, for example Hero')
-                    ->helperText('Keep it generic, for example "Product walkthrough", not "GitHub Platform".')
+                    ->placeholder('Uses the section type')
                     ->maxLength(255)
                     ->hint(self::unsureHint('title')),
-                Select::make('styles')
-                    ->label('Section styles')
-                    ->helperText('Leave empty to use the website styles.')
-                    // Shows what an empty field means right now, read from
-                    // the Website fields above (two levels up from an item).
-                    ->placeholder(fn (Get $get) => self::inheritedStyles($get('../../website.styles')))
-                    ->options(fn () => TaxonomyOptions::styles())
-                    ->multiple()
-                    ->maxItems(3)
-                    ->hint(self::unsureHint('styles')),
-                TagsInput::make('keywords')
-                    ->label('Keywords')
-                    ->helperText('New keywords you keep are approved.')
-                    ->hint(self::unsureHint('keywords')),
-                Textarea::make('description')
-                    ->label('Description')
-                    ->rows(2)
-                    ->maxLength(2000)
-                    ->columnSpanFull()
-                    ->hint(self::unsureHint('description')),
-                // Rejecting keeps the section out of the public page and
-                // records why, so the tagger can learn (review:lessons).
-                Toggle::make('is_hidden')
-                    ->label('Reject this section')
-                    ->helperText(fn (?Page $record) => ($record?->status->sectionsAreLocked() ?? false)
-                        ? 'This page is live. Unpublish it first to reject or restore a section.'
-                        : 'Rejected sections are never published.')
-                    ->disabled(fn (?Page $record) => $record?->status->sectionsAreLocked() ?? false)
-                    ->live(),
-                Textarea::make('rejection_reason')
-                    ->label('Why is this section rejected?')
-                    ->placeholder('For example: this is two sections, the cut should be at the logos.')
-                    ->rows(2)
-                    ->maxLength(1000)
+                // Kept in the state so Save writes the reject state back as
+                // it is; the buttons below change it.
+                Hidden::make('is_hidden'),
+                Hidden::make('rejection_reason'),
+                Text::make(fn (Get $get): string => 'Rejected: '.($get('rejection_reason') ?: 'no reason given'))
+                    ->color('danger')
                     ->visible(fn (Get $get) => (bool) $get('is_hidden'))
-                    ->required(fn (Get $get) => (bool) $get('is_hidden'))
                     ->columnSpanFull(),
-                // On every section of a page in review or rejected; a live
-                // page needs Unpublish first.
-                Actions::make([self::retakeAction()])
-                    ->key('retake')
+                // Only while sections can still change: a live page needs
+                // Unpublish first (sectionsAreLocked).
+                Actions::make([self::rejectSectionAction(), self::restoreSectionAction(), self::retakeAction()])
+                    ->key('sectionActions')
                     ->visible(fn (?Page $record) => in_array($record?->status, [PageStatus::InReview, PageStatus::Rejected], true))
                     ->columnSpanFull(),
             ]);
@@ -287,20 +342,6 @@ class PageReviewForm
 
             return in_array($field, $section->low_confidence_fields ?? [], true) ? 'AI unsure' : null;
         };
-    }
-
-    // ──────────────────────────────────────────────
-    // 5b. inheritedStyles()
-    // ──────────────────────────────────────────────
-    // "Website styles: Modern, Tech" from the selected style ids.
-    public static function inheritedStyles(mixed $styleIds): string
-    {
-        $names = array_values(array_intersect_key(
-            TaxonomyOptions::styles(),
-            array_flip(array_map('intval', is_array($styleIds) ? $styleIds : [])),
-        ));
-
-        return $names === [] ? 'No website styles yet' : 'Website styles: '.implode(', ', $names);
     }
 
     // ──────────────────────────────────────────────

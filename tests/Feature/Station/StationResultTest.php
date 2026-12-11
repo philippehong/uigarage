@@ -18,7 +18,9 @@
 
 namespace Tests\Feature\Station;
 
+use App\Enums\KeywordStatus;
 use App\Enums\PageStatus;
+use App\Models\Keyword;
 use App\Models\Section;
 use Database\Seeders\TaxonomySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,8 +67,10 @@ class StationResultTest extends TestCase
 
         $plans = $sections[1];
         $this->assertEqualsCanonicalizing(['minimal', 'bold'], $plans->styles->pluck('slug')->all());
-        $this->assertSame(['monthly yearly toggle'], $plans->keywords->pluck('name')->all());
-        $this->assertSame(['glowing card border'], $plans->pending_keywords);
+        // Every keyword is approved at once since spec 007: none waits for an editor.
+        $this->assertEqualsCanonicalizing(['monthly yearly toggle', 'glowing card border'], $plans->keywords->pluck('name')->all());
+        $this->assertNull($plans->pending_keywords);
+        $this->assertSame(KeywordStatus::Approved, Keyword::query()->where('name', 'glowing card border')->sole()->status);
         $this->assertSame(['headline' => 'Pricing'], $plans->structured_data['copy'] ?? null);
 
         $navbar = $sections[0];
@@ -118,16 +122,16 @@ class StationResultTest extends TestCase
         $page = $this->claimedPage();
 
         $this->postJson("/api/station/pages/{$page->id}/result", $this->validResult(), $headers)
-            ->assertJsonPath('low_confidence', 3);
+            ->assertJsonPath('low_confidence', 2);
 
         $sections = $page->sections()->get();
         // Navbar in a <header>: agrees, nothing flagged.
         $this->assertSame([], $sections[0]->low_confidence_fields);
-        // Station unsure of styles, plus a keyword not in our list.
-        $this->assertSame(['styles', 'keywords'], $sections[1]->low_confidence_fields);
+        // Station unsure of styles. New keywords no longer count: they are approved.
+        $this->assertSame(['styles'], $sections[1]->low_confidence_fields);
         // A <footer> tagged as a pricing table.
         $this->assertSame(['section_type'], $sections[2]->low_confidence_fields);
-        $this->assertSame(3, $page->fresh()?->low_confidence_count);
+        $this->assertSame(2, $page->fresh()?->low_confidence_count);
     }
 
     // ──────────────────────────────────────────────
