@@ -21,6 +21,7 @@
 import { ListTree } from 'lucide-react';
 import { useState } from 'react';
 import CopyToAiButton from '@/components/public/copy-to-ai-button';
+import DownloadImageButton from '@/components/public/download-image-button';
 import {
     Sheet,
     SheetContent,
@@ -74,12 +75,19 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
                             ) : null}
                         </a>
                         {image && payload ? (
-                            <CopyToAiButton
-                                imageUrl={image.src}
-                                payload={payload}
-                                label={name}
-                                compact
-                            />
+                            <>
+                                <DownloadImageButton
+                                    imageUrl={image.src}
+                                    payload={payload}
+                                    label={name}
+                                />
+                                <CopyToAiButton
+                                    imageUrl={image.src}
+                                    payload={payload}
+                                    label={name}
+                                    compact
+                                />
+                            </>
                         ) : null}
                     </li>
                 );
