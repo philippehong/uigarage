@@ -15,12 +15,17 @@
  * 3. Helpers           - stderr log, stdin reader, robots.txt loader,
  *                       prepareBlocking() for ads, chats and consent
  * 4. openPage()        - load a URL, check it is a real page, prepare it
- * 5. screenshotTall()  - full-page PNG built from tiles (no size limit)
+ * 5. screenshotTall()  - one-pass full-page PNG, the fallback when a
+ *                       page keeps changing while scrolled (the normal
+ *                       path is captureTiles() in lib/tiles.mjs)
+ *    shootMaster()     - tiles, measured again if the page grew, else
+ *                       the one-pass fallback
  * 6. discoverPages()   - main-navigation links (menus opened by hover) and all links
  * 7. capturePage()     - one URL on every device, then the result body
  *    readStructures()   - layout tree, tokens and copy per section
  *    snapToWhitespace() - move section lines into the blank space between
- * 8. main()            - read input, run, print output
+ * 8. main()            - start Chrome (lib/browser.mjs), read input,
+ *                       run, print output
  * ---------------------------------------------------------
  *
  * Contract: specs/001-first-real-slice/contracts/station-capture-runner.md
@@ -34,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { attachBlocking, loadBlocker } from './lib/blocking.mjs';
+import { launchBrowser } from './lib/browser.mjs';
 import { attachConsent } from './lib/consent.mjs';
 import {
     collectLinks,
@@ -50,6 +56,7 @@ import { isAllowed, parseRobots } from './lib/robots.mjs';
 import { blockKey, buildSections, mergeIntroBlocks } from './lib/sections.mjs';
 import { rowProfile, snapBoxes } from './lib/snap.mjs';
 import { extractSection } from './lib/structure.mjs';
+import { captureTiles, heightMoved } from './lib/tiles.mjs';
 import {
     cleanPageUrl,
     localePrefix,
@@ -303,6 +310,33 @@ async function screenshotTall(page, cssWidth, height, file) {
         .toFile(file);
 }
 
+const pageHeight = (page) =>
+    page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+
+// Tiles first, so content that only draws on screen is in the master.
+// Scrolling for the tiles can make a page load more and grow, which would
+// put the section boxes in the wrong place: then it is measured and tiled
+// again. A page still changing after that (rows re-rendered as you
+// scroll) gets one pass without scrolling, matching a fresh measure.
+async function shootMaster(page, measure, cssWidth, file) {
+    let measured = await measure();
+    await captureTiles(page, cssWidth, measured.height, DENSITY, file);
+    if (!heightMoved(measured.fullHeight, await pageHeight(page))) {
+        return { ...measured, how: 'tiles' };
+    }
+
+    measured = await measure();
+    await captureTiles(page, cssWidth, measured.height, DENSITY, file);
+    if (!heightMoved(measured.fullHeight, await pageHeight(page))) {
+        return { ...measured, how: 'tiles, measured again after growth' };
+    }
+
+    measured = await measure();
+    await page.evaluate(() => scrollTo(0, 0));
+    await screenshotTall(page, cssWidth, measured.height, file);
+    return { ...measured, how: 'one pass (page kept changing)' };
+}
+
 // ──────────────────────────────────────────────
 // 6. discoverPages()
 // ──────────────────────────────────────────────
@@ -436,40 +470,50 @@ async function capturePage(
             log(
                 `${url} ${device}: ${blocking?.blockedRequests ?? 'no'} request(s) blocked, consent ${answered?.result ?? 'off'}${answered?.cmp ? ` (${answered.cmp})` : ''}`,
             );
-            const fullHeight = await page.evaluate(() =>
-                Math.ceil(document.documentElement.scrollHeight),
-            );
-            const height = Math.min(fullHeight, MAX_PAGE_HEIGHT);
             const cssWidth = settings.viewport.width;
+            if (device === 'desktop') title = pageTitle || null;
 
-            if (device === 'desktop') {
-                title = pageTitle || null;
-                isTruncated = fullHeight > MAX_PAGE_HEIGHT;
-                blocks = (await page.evaluate(findBlocks)).map((block) => ({
-                    ...block,
-                    boxes: { desktop: block.rect },
-                }));
-                if (blocks.length === 0) {
-                    throw new CaptureFailure(
-                        'segment',
-                        'segment_failed',
-                        'No sections found on the page.',
+            // Measures the page height and the section boxes. It can run
+            // again when the screenshot step finds the page has changed.
+            const measure = async () => {
+                const fullHeight = await pageHeight(page);
+                if (device === 'desktop') {
+                    isTruncated = fullHeight > MAX_PAGE_HEIGHT;
+                    blocks = (await page.evaluate(findBlocks)).map((block) => ({
+                        ...block,
+                        boxes: { desktop: block.rect },
+                    }));
+                    if (blocks.length === 0) {
+                        throw new CaptureFailure(
+                            'segment',
+                            'segment_failed',
+                            'No sections found on the page.',
+                        );
+                    }
+                    structures = await readStructures(page, blocks, url);
+                } else {
+                    const rects = await page.evaluate(
+                        measurePaths,
+                        blocks.map((block) => block.path),
                     );
+                    blocks.forEach((block) => {
+                        if (rects[block.path])
+                            block.boxes[device] = rects[block.path];
+                    });
                 }
-                structures = await readStructures(page, blocks, url);
-            } else {
-                const rects = await page.evaluate(
-                    measurePaths,
-                    blocks.map((block) => block.path),
-                );
-                blocks.forEach((block) => {
-                    if (rects[block.path])
-                        block.boxes[device] = rects[block.path];
-                });
-            }
+                return {
+                    fullHeight,
+                    height: Math.min(fullHeight, MAX_PAGE_HEIGHT),
+                };
+            };
 
             const file = join(directory, `${device}.png`);
-            await screenshotTall(page, cssWidth, height, file);
+            const { fullHeight, height, how } = await shootMaster(
+                page,
+                measure,
+                cssWidth,
+                file,
+            );
             masters[device] = {
                 path: file,
                 css_width: cssWidth,
@@ -478,7 +522,7 @@ async function capturePage(
             };
             sizes[device] = { cssWidth, height };
             log(
-                `${url} ${device}: ${cssWidth}x${height}${fullHeight > height ? ' (cut)' : ''}`,
+                `${url} ${device}: ${cssWidth}x${height}${fullHeight > height ? ' (cut)' : ''}, ${how}`,
             );
         } catch (error) {
             if (device === 'desktop') throw error;
@@ -571,7 +615,9 @@ async function main() {
     await rm(input.work_dir, { recursive: true, force: true });
     await mkdir(input.work_dir, { recursive: true });
 
-    const browser = await chromium.launch();
+    // Google Chrome when installed, so H.264 product videos can be drawn
+    // (see lib/browser.mjs). browser_version records which one ran.
+    const { browser, channel } = await launchBrowser(chromium, log);
     const output = [];
     const blocker = await loadBlocker(CACHE_DIR).catch((error) => {
         log(`ad blocking off: ${error.message}`);
@@ -579,7 +625,7 @@ async function main() {
     });
 
     try {
-        const browserVersion = browser.version();
+        const browserVersion = `${channel} ${browser.version()}`;
         const robotsRules = await loadRobotsRules(new URL(homeUrl).origin);
         const { links, navLinks, prefix } = await discoverPages(
             browser,
