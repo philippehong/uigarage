@@ -5,7 +5,7 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import PublicLayout from '@/layouts/public-layout';
-import SettingsLayout from '@/layouts/settings/layout';
+import AccountLayout from '@/layouts/account-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -23,8 +23,9 @@ void createInertiaApp({
                 name.startsWith('pages/') ||
                 name.startsWith('sites/'):
                 return PublicLayout;
+            // The Account section (settings/*) uses the site's own look.
             case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
+                return [PublicLayout, AccountLayout];
             default:
                 return AppLayout;
         }
