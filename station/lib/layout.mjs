@@ -184,6 +184,7 @@ export function structuredData(structure) {
         copy: pickCopy(tree),
         layout: {
             size: structure.size,
+            ...(structure.origin ? { origin: structure.origin } : {}),
             tree,
             truncated: structure.stats?.truncated ?? false,
         },

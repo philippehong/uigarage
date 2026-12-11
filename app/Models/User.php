@@ -9,6 +9,7 @@
  * ---------------------------------------------------------
  * 1. Attributes        - fillable, hidden and casts (role is a UserRole enum)
  * 2. canAccessPanel()  - who may open the Filament admin
+ * 3. isPro()           - the one Pro check (staff until billing ships)
  * ---------------------------------------------------------
  *
  * @see App\Enums\UserRole - roles and what they allow
@@ -84,5 +85,16 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->role->canUseAdmin() && $this->hasVerifiedEmail();
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. isPro()
+    // ──────────────────────────────────────────────
+    // The one Pro check (spec 006, FR-026). Billing is not built yet, so
+    // only staff count as Pro for now. The billing spec adds "has an
+    // active subscription" here and nowhere else.
+    public function isPro(): bool
+    {
+        return $this->role->canUseAdmin();
     }
 }

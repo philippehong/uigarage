@@ -55,6 +55,18 @@ class PageResultRequest extends FormRequest
             'tagger.model' => ['nullable', 'string', 'max:64'],
             'tagger.prompt_version' => ['nullable', 'string', 'max:32'],
 
+            // Fonts that draw the page's text (spec 006). Optional, so an
+            // older station keeps working.
+            'fonts' => ['sometimes', 'array', 'max:20'],
+            'fonts.*.family' => ['required', 'string', 'max:120'],
+            'fonts.*.role' => ['required', 'string', 'in:heading,body,button,code,other'],
+            'fonts.*.weights' => ['sometimes', 'array', 'max:12'],
+            'fonts.*.weights.*' => ['integer', 'between:1,1000'],
+            'fonts.*.uses' => ['sometimes', 'integer', 'min:0'],
+            'fonts.*.source' => ['nullable', 'string', 'in:google,adobe,fontshare,bunny,self_hosted,system,unknown'],
+            'fonts.*.file_host' => ['nullable', 'string', 'max:255'],
+            'fonts.*.uncertain' => ['sometimes', 'boolean'],
+
             'sections' => ['required', 'array', 'min:1', 'max:60'],
             'sections.*.position' => ['required', 'integer', 'min:1', 'distinct'],
             'sections.*.section_type' => ['required', 'string', 'max:64'],
@@ -189,7 +201,7 @@ class PageResultRequest extends FormRequest
     // Builds the writer's input field by field from validated data, so the
     // writer works with a known shape and never sees unvalidated keys.
     /**
-     * @return array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}}
+     * @return array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}, fonts: list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool}>|null}
      */
     public function result(): array
     {
@@ -198,8 +210,28 @@ class PageResultRequest extends FormRequest
             $sections[] = (array) $section;
         }
 
+        // null (not sent) is different from [] (sent, no fonts): the writer
+        // works fonts out from the sections only when nothing was sent.
+        $fonts = null;
+        if ($this->has('fonts')) {
+            $fonts = [];
+            foreach ((array) $this->validated('fonts', []) as $font) {
+                $font = (array) $font;
+                $fonts[] = [
+                    'family' => (string) $font['family'],
+                    'role' => (string) $font['role'],
+                    'weights' => array_values(array_map('intval', (array) ($font['weights'] ?? []))),
+                    'uses' => (int) ($font['uses'] ?? 0),
+                    'source' => isset($font['source']) ? (string) $font['source'] : null,
+                    'file_host' => isset($font['file_host']) ? (string) $font['file_host'] : null,
+                    'uncertain' => (bool) ($font['uncertain'] ?? false),
+                ];
+            }
+        }
+
         return [
             'sections' => $sections,
+            'fonts' => $fonts,
             'title' => $this->filled('title') ? (string) $this->validated('title') : null,
             'page_type' => $this->filled('page_type') ? (string) $this->validated('page_type') : null,
             'is_truncated' => $this->boolean('is_truncated'),

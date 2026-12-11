@@ -8,39 +8,39 @@
 
 ## Phase 1: Setup (PR 1, branch `feature/style-guide`)
 
-- [ ] T001 Read DESIGN.md, `.ai/rules/lessons-*.md`, `.ai/rules/feature-flags.md`, spec 005's merged code (`BrowseFilters`, `global-search/`) before any change (no file change)
-- [ ] T002 Create `app/Features/StyleGuides.php` (`style-guides`, staff only, owner philippe, remove-by 2027-03-31), add to the frontend `FLAG_NAMES`, register `flag:` middleware if not yet there; test `tests/Feature/Features/StyleGuidesFlagTest.php` (staff on, member and guest off)
-- [ ] T003 Add `User::isPro()` (admin or editor) and `app/Http/Middleware/EnsurePro.php` aliased `pro` (403); share `auth.is_pro` with Inertia; test `tests/Feature/Auth/ProEntitlementTest.php`
+- [x] T001 Read DESIGN.md, `.ai/rules/lessons-*.md`, `.ai/rules/feature-flags.md`, spec 005's merged code (`BrowseFilters`, `global-search/`) before any change (no file change)
+- [x] T002 Create `app/Features/StyleGuides.php` (`style-guides`, staff only, owner philippe, remove-by 2027-03-31), add to the frontend `FLAG_NAMES`, register `flag:` middleware if not yet there; test `tests/Feature/Features/StyleGuidesFlagTest.php` (staff on, member and guest off)
+- [x] T003 Add `User::isPro()` (admin or editor) and `app/Http/Middleware/EnsurePro.php` aliased `pro` (403); share `auth.is_pro` with Inertia; test `tests/Feature/Auth/ProEntitlementTest.php`
 
 ## Phase 2: Foundational - fonts (PR 1)
 
-- [ ] T004 Migration `create_fonts_tables`: `fonts`, `font_page` per data-model.md; models `Font`, `Page::fonts()` (pivot role, weights, uses, file_host, is_uncertain), `Website::fonts()` through published pages
-- [ ] T005 [P] Create `app/Support/Fonts/FontName.php` (normalise + slug + system check, research R3); test `tests/Unit/Fonts/FontNameTest.php` with Next.js hashes, "Inter var", "Inter SemiBold", system stacks
-- [ ] T006 [P] Create `station/lib/fonts-source.mjs` (pure: host → source, Google `family=` parsing, icon-font skip) + `fonts-source.test.mjs`
-- [ ] T007 Create `station/lib/fonts.mjs` (in-page: families per text node with `document.fonts.check`, roles, weights, uses, stylesheet and font-file hosts) and call it in `station/capture.mjs` on desktop; post `fonts` per contracts/station-api.md
-- [ ] T008 Update `app/Http/Requests/Station/PageResultRequest.php` and `StationResultWriter` to validate and store `fonts` (optional; upgrade `unknown` source when a better one arrives); test in `tests/Feature/Station/PageResultFontsTest.php` (stored, old payload without fonts still passes, caps)
-- [ ] T009 Create `fonts:backfill` (`app/Console/Commands/FontsBackfillCommand.php`): families and roles from sections' layout tree, source unknown; test `tests/Feature/Console/FontsBackfillCommandTest.php`
+- [x] T004 Migration `create_fonts_tables`: `fonts`, `font_page` per data-model.md; models `Font`, `Page::fonts()` (pivot role, weights, uses, file_host, is_uncertain), `Website::fonts()` through published pages
+- [x] T005 [P] Create `app/Support/Fonts/FontName.php` (normalise + slug + system check, research R3); test `tests/Unit/Fonts/FontNameTest.php` with Next.js hashes, "Inter var", "Inter SemiBold", system stacks
+- [x] T006 [P] Create `station/lib/fonts-source.mjs` (pure: host → source, Google `family=` parsing, icon-font skip) + `fonts-source.test.mjs`
+- [x] T007 Create `station/lib/fonts.mjs` (in-page: families per text node with `document.fonts.check`, roles, weights, uses, stylesheet and font-file hosts) and call it in `station/capture.mjs` on desktop; post `fonts` per contracts/station-api.md
+- [x] T008 Update `app/Http/Requests/Station/PageResultRequest.php` and `StationResultWriter` to validate and store `fonts` (optional; upgrade `unknown` source when a better one arrives); test in `tests/Feature/Station/PageResultFontsTest.php` (stored, old payload without fonts still passes, caps)
+- [x] T009 Create `fonts:backfill` (`app/Console/Commands/FontsBackfillCommand.php`): families and roles from sections' layout tree, source unknown; test `tests/Feature/Console/FontsBackfillCommandTest.php`
 
 ## Phase 3: User Story 1 - Style guide (P1, PR 1)
 
 **Goal**: `/sites/{website}/style-guide` with free and Pro parts and 4 downloads.
 **Independent test**: fixture website with 3 pages → guide values match fixtures; visitor sees free parts and 403 on downloads; Pro gets 4 files.
 
-- [ ] T010 Migration + model `WebsiteStyleGuide` (data-model.md), `Website::styleGuide()`
-- [ ] T011 [P] [US1] `app/Services/StyleGuides/TypeScale.php` (R4) + `tests/Unit/StyleGuides/TypeScaleTest.php` on fixture trees
-- [ ] T012 [P] [US1] `ColorRoles.php` (R5, ΔE merge, bucket slug) + test
-- [ ] T013 [P] [US1] `SpacingScale.php` and radius/shadow tallies (R6) + test
-- [ ] T014 [P] [US1] `ButtonStyles.php` (filled vs outline from button leaves) + test
-- [ ] T015 [P] [US1] `StyleSummary.php` (template sentences, never empty, no AI) + test
-- [ ] T016 [US1] `StyleGuideBuilder.php`: publicly visible pages, desktop, non-hidden sections → JSON v1 (contracts/style-guide-json.md); test `tests/Feature/StyleGuides/StyleGuideBuilderTest.php` (hidden sections ignored, unpublished pages ignored, no paths or file hosts in output)
-- [ ] T017 [US1] `SpecimenCutter.php` through `MasterImageScript` (R7), AVIF under `sites/{id}/style-guide/`; test with a fixture master
-- [ ] T018 [US1] `app/Jobs/BuildStyleGuideJob.php` (unique per website, queue `publish`; deletes the guide when no published page is left); dispatch from `PublishPageJob` and from hide/unpublish in `PageReviewService`; tests in `PublishPageJobTest` and `tests/Feature/StyleGuides/BuildStyleGuideJobTest.php`
-- [ ] T019 [P] [US1] `style-guides:rebuild {--website=}` command + test
-- [ ] T020 [P] [US1] `StyleGuideExporter.php`: `designMd()`, `tailwind()`, `css()`, `json()` (R10); test output contains the guide's values; Vitest parses the CSS outputs with postcss (`resources/js/lib/style-exports.test.ts` on fixture files)
-- [ ] T021 [US1] `StyleGuideController` (`/sites/{website}/style-guide`, locked parts stripped for non-Pro) and `StyleGuideDownloadController` (`pro`, 4 formats, correct content types and filenames); routes per contracts/public-routes.md; test `tests/Feature/PublicSite/StyleGuidePageTest.php` (flag off 404, no guide 404, visitor sees no locked values, Pro sees all, downloads 403/200)
-- [ ] T022 [P] [US1] `resources/js/components/public/pro-lock.tsx` (blurred placeholder + one "Get Pro" button, "Pro is coming soon" until `/pricing` exists) + Vitest
-- [ ] T023 [US1] `resources/js/pages/sites/style-guide.tsx` and `components/public/style-guide/*` (summary, fonts, type scale with specimens, colour roles, spacing, radius, shadows, buttons, download menu); all four data states; Vitest `style-guide.test.tsx`
-- [ ] T024 [US1] Link "Style guide" from `sites/show.tsx` and the page view when the flag is on; update tests
+- [x] T010 Migration + model `WebsiteStyleGuide` (data-model.md), `Website::styleGuide()`
+- [x] T011 [P] [US1] `app/Services/StyleGuides/TypeScale.php` (R4) + `tests/Unit/StyleGuides/TypeScaleTest.php` on fixture trees
+- [x] T012 [P] [US1] `ColorRoles.php` (R5, ΔE merge, bucket slug) + test
+- [x] T013 [P] [US1] `SpacingScale.php` and radius/shadow tallies (R6) + test
+- [x] T014 [P] [US1] `ButtonStyles.php` (filled vs outline from button leaves) + test
+- [x] T015 [P] [US1] `StyleSummary.php` (template sentences, never empty, no AI) + test
+- [x] T016 [US1] `StyleGuideBuilder.php`: publicly visible pages, desktop, non-hidden sections → JSON v1 (contracts/style-guide-json.md); test `tests/Feature/StyleGuides/StyleGuideBuilderTest.php` (hidden sections ignored, unpublished pages ignored, no paths or file hosts in output)
+- [x] T017 [US1] `SpecimenCutter.php` through `MasterImageScript` (R7), AVIF under `sites/{id}/style-guide/`; test with a fixture master
+- [x] T018 [US1] `app/Jobs/BuildStyleGuideJob.php` (unique per website, queue `publish`; deletes the guide when no published page is left); dispatch from `PublishPageJob` and from hide/unpublish in `PageReviewService`; tests in `PublishPageJobTest` and `tests/Feature/StyleGuides/BuildStyleGuideJobTest.php`
+- [x] T019 [P] [US1] `style-guides:rebuild {--website=}` command + test
+- [x] T020 [P] [US1] `StyleGuideExporter.php`: `designMd()`, `tailwind()`, `css()`, `json()` (R10); test output contains the guide's values; Vitest parses the CSS outputs with postcss (`resources/js/lib/style-exports.test.ts` on fixture files)
+- [x] T021 [US1] `StyleGuideController` (`/sites/{website}/style-guide`, locked parts stripped for non-Pro) and `StyleGuideDownloadController` (`pro`, 4 formats, correct content types and filenames); routes per contracts/public-routes.md; test `tests/Feature/PublicSite/StyleGuidePageTest.php` (flag off 404, no guide 404, visitor sees no locked values, Pro sees all, downloads 403/200)
+- [x] T022 [P] [US1] `resources/js/components/public/pro-lock.tsx` (blurred placeholder + one "Get Pro" button, "Pro is coming soon" until `/pricing` exists) + Vitest
+- [x] T023 [US1] `resources/js/pages/sites/style-guide.tsx` and `components/public/style-guide/*` (summary, fonts, type scale with specimens, colour roles, spacing, radius, shadows, buttons, download menu); all four data states; Vitest `style-guide.test.tsx`
+- [x] T024 [US1] Link "Style guide" from `sites/show.tsx` and the page view when the flag is on; update tests
 - [ ] T025 [US1] `demo:seed` gives demo sites fonts and a built guide
 
 ## Phase 3b: User Story 6 - Page meta and social preview (P2, PR 2, branch `feature/page-meta`)
@@ -51,6 +51,7 @@
 - [ ] T046 [US6] `PageDetailPresenter` adds `social` (public image URL, OG title, OG description; no paths); `components/public/social-preview-card.tsx` on the page view, hidden when empty; PHPUnit + Vitest
 - [ ] T047 [US6] Review screen shows the meta and OG image read-only; test in the review screen test
 - [ ] T048 [US6] US3 indexes `original_title` and meta description with the page's sections (add to T031)
+- [ ] T049 [US6] Auto-fill website details (Philippe, 2026-12-11): website description from the home page meta or OG description; the tagger (claude-cli or codex-cli, no API spend) suggests main industry, second industry and styles for the editor to confirm; backfill existing sites (Stripe, GitHub, Linear); tests
 
 ## Phase 4: User Story 2 - Font filter (P2, PR 3, branch `feature/font-filter`)
 

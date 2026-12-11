@@ -24,7 +24,9 @@ use App\Models\Page;
 use App\Models\Style;
 use App\Models\Website;
 use App\Support\PageCategories;
+use App\Support\StyleGuideLink;
 use App\Support\Summaries;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -37,7 +39,7 @@ class WebsiteController extends Controller
     // ──────────────────────────────────────────────
     // A website with no publicly visible page is a 404 too, so a website
     // whose only page was unpublished never shows an empty shell.
-    public function __invoke(Website $website): Response
+    public function __invoke(Request $request, Website $website): Response
     {
         $pages = Page::query()
             ->publiclyVisible()
@@ -81,6 +83,8 @@ class WebsiteController extends Controller
                 'category' => PageCategories::of($page->pageType?->slug),
             ])->all(),
             'categories' => $this->categories($pages),
+            // Shown only with a built guide and the flag on (spec 006).
+            'style_guide_href' => StyleGuideLink::for($website, $request->user()),
             'seo' => [
                 'title' => "{$website->name} website pages",
                 'description' => Str::limit($summary, 160),

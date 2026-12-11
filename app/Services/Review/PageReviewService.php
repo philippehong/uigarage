@@ -16,7 +16,7 @@
  * 4. approve()        - in_review -> approved, then publishing starts
  * 5. reject()         - in_review -> rejected, with a reason
  * 6. approveWebsite() - approve every ready page of a website at once
- * 7. unpublish()      - published -> in_review, off the public site
+ * 7. unpublish()      - published -> in_review, off the public site, style guide rebuilt
  * 8. retake()         - back to the station for a new screenshot
  * 9. findNewPages()   - queue a website to capture the menu pages it lacks
  * 10. rejectSection() / restoreSection() - one section, saved at once
@@ -33,6 +33,7 @@ use App\Enums\KeywordStatus;
 use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Exceptions\InvalidPageTransitionException;
+use App\Jobs\BuildStyleGuideJob;
 use App\Jobs\PublishPageJob;
 use App\Models\Keyword;
 use App\Models\Page;
@@ -300,6 +301,9 @@ class PageReviewService
             $page->published_at = null;
             $page->save();
         });
+
+        // The style guide must stop showing this page's styles (spec 006).
+        BuildStyleGuideJob::dispatch($page->website_id);
     }
 
     // ──────────────────────────────────────────────

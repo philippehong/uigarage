@@ -26,6 +26,8 @@ use App\Http\Presenters\PageDetailPresenter;
 use App\Models\Page;
 use App\Models\Website;
 use App\Support\PageTitle;
+use App\Support\StyleGuideLink;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,7 +39,7 @@ class PageController extends Controller
     // ──────────────────────────────────────────────
     // Scoped bindings already make sure the page belongs to the website.
     // The visibility check reuses the same scope as every list.
-    public function __invoke(Website $website, Page $page): Response
+    public function __invoke(Request $request, Website $website, Page $page): Response
     {
         abort_unless(Page::query()->publiclyVisible()->whereKey($page->id)->exists(), 404);
 
@@ -46,6 +48,8 @@ class PageController extends Controller
         return Inertia::render('sites/page', [
             'page' => PageDetailPresenter::present($page),
             'seo' => $this->seo($page),
+            // Shown only with a built guide and the flag on (spec 006).
+            'style_guide_href' => StyleGuideLink::for($website, $request->user()),
         ]);
     }
 

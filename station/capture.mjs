@@ -23,6 +23,7 @@
  * 6. discoverPages()   - main-navigation links (menus opened by hover) and all links
  * 7. capturePage()     - one URL on every device, then the result body
  *    readStructures()   - layout tree, tokens and copy per section
+ *    readPageFonts()    - fonts and their source (lib/fonts.mjs, fonts-source.mjs)
  *    snapToWhitespace() - move section lines into the blank space between
  * 8. main()            - start Chrome (lib/browser.mjs), read input,
  *                       run, print output
@@ -60,6 +61,8 @@ import {
     titleOnlyLeft,
 } from './lib/sections.mjs';
 import { rowProfile, snapBoxes } from './lib/snap.mjs';
+import { readFonts } from './lib/fonts.mjs';
+import { describeFonts } from './lib/fonts-source.mjs';
 import { extractSection } from './lib/structure.mjs';
 import { captureTiles, heightMoved } from './lib/tiles.mjs';
 import {
@@ -449,6 +452,7 @@ async function capturePage(
     const sizes = {};
     let blocks = [];
     let structures = {};
+    let fonts = [];
     let title = null;
     let isTruncated = false;
 
@@ -501,6 +505,7 @@ async function capturePage(
                         url,
                         input.lessons ?? {},
                     );
+                    fonts = await readPageFonts(page, url);
                 } else {
                     const rects = await page.evaluate(
                         measurePaths,
@@ -570,10 +575,22 @@ async function capturePage(
             title: title ? title.slice(0, 255) : null,
             page_type: pageTypeFromPath(url, prefix),
             is_truncated: isTruncated,
+            fonts,
             tagger: TAGGER,
             sections,
         },
     };
+}
+
+// Fonts that draw the page's text and where they come from (spec 006).
+// Optional: a page whose fonts cannot be read still gets captured.
+async function readPageFonts(page, url) {
+    try {
+        return describeFonts(await page.evaluate(readFonts));
+    } catch (error) {
+        log(`${url}: fonts skipped (${error.message})`);
+        return [];
+    }
 }
 
 // Reads the layout tree of every desktop section, merged the same way

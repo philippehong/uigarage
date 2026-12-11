@@ -16,7 +16,7 @@
  *    b. Helpers          - hex colours, px, boxes, visibility, styles
  *    c. Leaf builders    - text (with "lines"), button, media, illustration
  *    d. walk()           - keeps containers with layout or a surface
- *    e. Result           - { size, background, tree, stats }
+ *    e. Result           - { size, origin, background, tree, stats }
  * ---------------------------------------------------------
  *
  * Tokens and copy are worked out from the tree in node, where they can be
@@ -510,6 +510,12 @@ export function extractSection({ selectors, opts = {} }) {
 
     return {
         size: { width: Math.round(R.width), height: Math.round(R.height) },
+        // Where the section's top-left corner is on the page (CSS px), so
+        // a text box can be found on the master (spec 006 specimens).
+        origin: {
+            x: Math.round(R.left + window.scrollX),
+            y: Math.round(R.top + window.scrollY),
+        },
         background: backgroundOf(root),
         tree,
         stats: { nodes: count, truncated: count >= O.maxNodes },
