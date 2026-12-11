@@ -95,7 +95,7 @@ function Results({
     );
 
     if (navigating) {
-        return <SkeletonGrid count={Math.min(8, pages.items.length || 8)} />;
+        return <SkeletonGrid count={Math.min(9, pages.items.length || 9)} />;
     }
 
     if (pages.items.length === 0) {
