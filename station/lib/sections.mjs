@@ -17,6 +17,7 @@
  * 4. mergeIntroBlocks() - join heading-only strips to the block below
  * 5. buildSections()  - the final list for POST /pages/{page}/result,
  *                      with the lessons learned from review applied
+ * 5b. mergeSameType() - join neighbours of the same type into one section
  * 6. headingKey()     - normalised heading, shared with the server
  * ---------------------------------------------------------
  *
@@ -346,7 +347,68 @@ export function buildSections(blocks, sizes, lessons = {}) {
         }
     }
 
-    return sections;
+    return mergeSameType(sections);
+}
+
+// ──────────────────────────────────────────────
+// 5b. mergeSameType()
+// ──────────────────────────────────────────────
+// Two sections of the same type in a row are one section split by the
+// page's own wrappers (a pricing table, then more pricing cards). They
+// are joined: boxes per device, copy and counts added up, positions
+// renumbered. Example: Hero, Pricing table, Pricing table, Footer
+// becomes Hero, Pricing table, Footer.
+export function mergeSameType(sections) {
+    const merged = [];
+
+    for (const section of sections) {
+        const previous = merged[merged.length - 1];
+        if (!previous || previous.section_type !== section.section_type) {
+            merged.push(section);
+            continue;
+        }
+
+        // A device only one of the two was seen on keeps that one box.
+        const boxes = { ...previous.boxes };
+        for (const [device, box] of Object.entries(section.boxes)) {
+            boxes[device] = boxes[device] ? unionRect(boxes[device], box) : box;
+        }
+        const copy = (key) =>
+            [
+                ...previous.structured_data.copy[key],
+                ...section.structured_data.copy[key],
+            ].slice(0, 6);
+        const count = (key) =>
+            previous.structured_data.counts[key] +
+            section.structured_data.counts[key];
+
+        merged[merged.length - 1] = {
+            ...previous,
+            boxes,
+            structured_data: {
+                ...previous.structured_data,
+                copy: { headings: copy('headings'), buttons: copy('buttons') },
+                counts: {
+                    links: count('links'),
+                    images: count('images'),
+                    buttons: count('buttons'),
+                    inputs: count('inputs'),
+                },
+            },
+            // Unsure if either half was unsure.
+            uncertain_fields: [
+                ...new Set([
+                    ...previous.uncertain_fields,
+                    ...section.uncertain_fields,
+                ]),
+            ],
+        };
+    }
+
+    return merged.map((section, index) => ({
+        ...section,
+        position: index + 1,
+    }));
 }
 
 // ──────────────────────────────────────────────
