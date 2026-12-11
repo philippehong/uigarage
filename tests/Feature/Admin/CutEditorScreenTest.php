@@ -25,6 +25,7 @@ use App\Models\Capture;
 use App\Models\Page;
 use App\Models\Section;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -127,5 +128,33 @@ class CutEditorScreenTest extends TestCase
         Livewire::test(ReviewPage::class, ['record' => $this->page->getRouteKey()])
             ->call('saveCuts', 'watch', [])
             ->assertReturned(false);
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. Remove and delete
+    // ──────────────────────────────────────────────
+    public function test_removing_a_section_in_the_editor_leaves_its_area_uncovered(): void
+    {
+        Livewire::test(ReviewPage::class, ['record' => $this->page->getRouteKey()])
+            ->call('saveCuts', 'desktop', [
+                ['id' => $this->hero->id, 'split_from' => null, 'top' => 0, 'bottom' => 800],
+            ], [$this->features->id])
+            ->assertReturned(true)
+            ->assertNotified('Cuts saved.');
+
+        $this->assertNull(Section::query()->find($this->features->id));
+        $this->assertSame(800, $this->hero->refresh()->boxes['desktop']['height']);
+    }
+
+    public function test_delete_section_on_a_card_removes_it_and_its_card(): void
+    {
+        $component = Livewire::test(ReviewPage::class, ['record' => $this->page->getRouteKey()]);
+        $key = collect($component->get('data.sections'))->search(fn ($item) => (int) $item['id'] === $this->features->id);
+
+        $component->callAction(TestAction::make('deleteSection')->schemaComponent("sections.{$key}.sectionActions"))
+            ->assertNotified('Section deleted.');
+
+        $this->assertNull(Section::query()->find($this->features->id));
+        $this->assertSame([$this->hero->id], collect($component->get('data.sections'))->pluck('id')->map(fn ($id) => (int) $id)->values()->all());
     }
 }

@@ -130,7 +130,7 @@ class ReviewLessonsCommand extends Command
             '',
             '## Cut fixes',
             '',
-            "Moved {$counts->get(SectionCutEdit::MOVE, 0)}, split {$counts->get(SectionCutEdit::SPLIT, 0)}, merged {$counts->get(SectionCutEdit::MERGE, 0)}.",
+            "Moved {$counts->get(SectionCutEdit::MOVE, 0)}, split {$counts->get(SectionCutEdit::SPLIT, 0)}, merged {$counts->get(SectionCutEdit::MERGE, 0)}, added {$counts->get(SectionCutEdit::ADD, 0)}, removed {$counts->get(SectionCutEdit::REMOVE, 0)}.",
             '',
         ];
 
@@ -146,6 +146,8 @@ class ReviewLessonsCommand extends Command
                     ($fix->box_after['y'] ?? 0) - ($fix->box_before['y'] ?? 0),
                     (($fix->box_after['y'] ?? 0) + ($fix->box_after['height'] ?? 0)) - (($fix->box_before['y'] ?? 0) + ($fix->box_before['height'] ?? 0))),
                 SectionCutEdit::SPLIT => "- {$where}: split section{$heading} at {$fix->box_after['y']} px, it was two sections.",
+                SectionCutEdit::REMOVE => "- {$where}: removed section{$heading} at ".($fix->box_before['y'] ?? 0).' px, it was not a section.',
+                SectionCutEdit::ADD => "- {$where}: added a missed section at {$fix->box_after['y']} px, {$fix->box_after['height']} px tall. No section covered it.",
                 default => "- {$where}: merged section{$heading} into the one above, it was not a section of its own.",
             };
         }

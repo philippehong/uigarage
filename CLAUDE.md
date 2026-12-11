@@ -785,6 +785,13 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** `app/Services/Review/SectionCutService.php`
 - **Date:** 2026-12-11
 
+### Eloquent `except()` / `only()` return a list keyed 0, 1, 2
+- **Problem:** Removing a section in the cut editor failed with "A removed section is not a section of this page on this device." although the id was right.
+- **Root Cause:** `$sections->keyBy('id')->except([...])` on an Eloquent Collection matches model keys but returns the remaining models re-indexed from 0, so `->has($id)` looks up a position, not an id. The same bug made the merge code's `$removed->has($id)` check unreliable.
+- **Fix:** Call `->keyBy('id')` again after `except()` / `only()` on an Eloquent Collection before using `has()` or `get($id)`.
+- **Files Affected:** `app/Services/Review/SectionCutService.php`
+- **Date:** 2026-12-11
+
 ---
 
 <!-- Source: .ai/rules/lessons-react.md -->

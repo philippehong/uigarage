@@ -51,6 +51,12 @@ class SectionCutEdit extends Model
 
     public const MERGE = 'merge';
 
+    // A section drawn over an area no section covered (a missed menu bar).
+    public const ADD = 'add';
+
+    // A block removed on purpose: not a section, its area left uncovered.
+    public const REMOVE = 'remove';
+
     // ──────────────────────────────────────────────
     // 2. Attributes
     // ──────────────────────────────────────────────

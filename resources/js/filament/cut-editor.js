@@ -6,6 +6,9 @@
  * drags a line to move a cut, clicks inside a section to split it, or
  * removes a line to merge two sections. Lines snap to blank bands found
  * in the master's own pixels, using the station's rule (station/lib/snap.mjs).
+ * Areas no section covers (a menu bar the station missed) show as gaps,
+ * and "Add section" turns a gap into a new section of a chosen type.
+ * "Remove" turns any section into a gap: deleted, its area left uncovered.
  *
  * Loaded by Filament as an Alpine component (x-load), so this file has no
  * imports. The maths is in named exports, tested by cut-editor.test.ts.
@@ -17,6 +20,7 @@
  * 3. findBands()    - runs of flat rows
  * 4. snapLine()     - the best line near a y, or the y itself
  * 5. Segment maths  - linesOf(), moveLine(), splitAt(), mergeAt()
+ * 5b. Gaps          - withGaps(), addSection(), removeSegment(), removedIds()
  * 6. toPayload()    - the list ReviewPage::saveCuts() receives
  * 7. cutEditor()    - the Alpine component
  * ---------------------------------------------------------
@@ -147,9 +151,13 @@ export function snapLine(y, rows, bands) {
 // 5. Segment maths
 // ──────────────────────────────────────────────
 // A segment is one section on this device: { id, splitFrom, top, bottom,
-// label, hidden }. id is null for a section made by a split; splitFrom
-// then names the saved section it came from. Every function returns a new
-// list and never changes the one it gets, so Cancel can go back.
+// label, hidden, kind, typeId }. id is null for a section made by a split;
+// splitFrom then names the saved section it came from. kind is 'section'
+// (or missing) for those, 'gap' for an area no section covers, and 'added'
+// for a section the editor drew over a gap, with typeId as its type. Every
+// function returns a new list and never changes the one it gets, so
+// Cancel can go back.
+const kindOf = (segment) => segment.kind ?? 'section';
 
 // Line i sits between segment i and i + 1. Station boxes can leave a small
 // gap or overlap, so the line is drawn in the middle until it is moved.
@@ -190,15 +198,22 @@ export function splitAt(segments, y) {
     );
     if (index === -1) return null;
 
+    // A cut in a gap gives two gaps, and a cut in an added section gives
+    // two added sections of the same type: only saved sections have an id
+    // to split from.
     const source = segments[index];
-    const added = {
-        id: null,
-        splitFrom: source.id ?? source.splitFrom,
-        top: cut,
-        bottom: source.bottom,
-        label: 'New section',
-        hidden: false,
-    };
+    const kind = kindOf(source);
+    const added =
+        kind === 'section'
+            ? {
+                  id: null,
+                  splitFrom: source.id ?? source.splitFrom,
+                  top: cut,
+                  bottom: source.bottom,
+                  label: 'New section',
+                  hidden: false,
+              }
+            : { ...source, top: cut };
 
     return [
         ...segments.slice(0, index),
@@ -208,29 +223,118 @@ export function splitAt(segments, y) {
     ];
 }
 
-// The upper section is kept and grows down over the lower one.
+// The upper section is kept and grows down over the lower one. A gap is
+// never kept over a section: the section grows over the gap instead, so
+// "x" on a gap's edge stretches the section next to it.
 export function mergeAt(segments, index) {
     const upper = segments[index];
     const lower = segments[index + 1];
     if (!upper || !lower) return segments;
 
-    return [
-        ...segments.slice(0, index),
-        { ...upper, bottom: lower.bottom },
-        ...segments.slice(index + 2),
-    ];
+    const keepLower = kindOf(upper) === 'gap' && kindOf(lower) !== 'gap';
+    const kept = keepLower
+        ? { ...lower, top: upper.top }
+        : { ...upper, bottom: lower.bottom };
+
+    return [...segments.slice(0, index), kept, ...segments.slice(index + 2)];
+}
+
+// ──────────────────────────────────────────────
+// 5b. Gaps
+// ──────────────────────────────────────────────
+// Station boxes can leave a few px between sections; that is not a missed
+// area, so only a gap tall enough to be a section shows. The page top and
+// bottom count too: a menu bar above the first section is the usual miss.
+export function withGaps(segments, pageHeight) {
+    const gap = (top, bottom) => ({
+        id: null,
+        splitFrom: null,
+        top,
+        bottom,
+        label: 'Not in any section',
+        hidden: false,
+        kind: 'gap',
+    });
+    const result = [];
+    let covered = 0;
+
+    for (const segment of segments) {
+        if (segment.top - covered >= SNAP.minHeight)
+            result.push(gap(covered, segment.top));
+        result.push(segment);
+        covered = Math.max(covered, segment.bottom);
+    }
+    if (pageHeight - covered >= SNAP.minHeight)
+        result.push(gap(covered, pageHeight));
+
+    return result;
+}
+
+export function addSection(segments, index, typeId, label) {
+    if (kindOf(segments[index] ?? {}) !== 'gap') return segments;
+
+    return segments.map((segment, position) =>
+        position === index
+            ? { ...segment, kind: 'added', typeId, label }
+            : segment,
+    );
+}
+
+// Remove: any section becomes a gap. A saved one keeps its id as
+// removedId, so the server knows it was deleted on purpose and not lost.
+// An added section simply goes back to being a gap.
+export function removeSegment(segments, index) {
+    const segment = segments[index];
+    if (!segment || kindOf(segment) === 'gap') return segments;
+
+    return segments.map((item, position) =>
+        position === index
+            ? {
+                  ...item,
+                  id: null,
+                  splitFrom: null,
+                  kind: 'gap',
+                  typeId: null,
+                  label: 'Not in any section',
+                  removedId: item.removedId ?? item.id ?? null,
+              }
+            : item,
+    );
+}
+
+// Saved sections the editor removed. A removed area that got a new
+// section added over it still counts: the new one has its own row.
+export function removedIds(segments) {
+    return segments
+        .filter((segment) => kindOf(segment) !== 'section' && segment.removedId)
+        .map((segment) => segment.removedId);
 }
 
 // ──────────────────────────────────────────────
 // 6. toPayload()
 // ──────────────────────────────────────────────
+// Gaps are not sections, so they are left out. An added section has no
+// id and no source: it carries its type instead.
 export function toPayload(segments) {
-    return segments.map((segment) => ({
-        id: segment.id,
-        split_from: segment.id === null ? segment.splitFrom : null,
-        top: Math.round(segment.top),
-        bottom: Math.round(segment.bottom),
-    }));
+    return segments
+        .filter((segment) => kindOf(segment) !== 'gap')
+        .map((segment) =>
+            kindOf(segment) === 'added'
+                ? {
+                      id: null,
+                      split_from: null,
+                      section_type_id: segment.typeId,
+                      top: Math.round(segment.top),
+                      bottom: Math.round(segment.bottom),
+                  }
+                : {
+                      id: segment.id,
+                      split_from:
+                          segment.id === null ? segment.splitFrom : null,
+                      top: Math.round(segment.top),
+                      bottom: Math.round(segment.bottom),
+                  },
+        );
 }
 
 export function isDirty(original, segments) {
@@ -243,7 +347,8 @@ export function isDirty(original, segments) {
 // ──────────────────────────────────────────────
 // 7. cutEditor()
 // ──────────────────────────────────────────────
-// config: { device, src, cssWidth, cssHeight, segments }. The component
+// config: { device, src, cssWidth, cssHeight, segments, types,
+// navbarTypeId, footerTypeId }. types is [{ id, name, group }]. The component
 // lives inside the review form, so $wire is the ReviewPage component.
 export default function cutEditor(config) {
     return {
@@ -267,8 +372,75 @@ export default function cutEditor(config) {
 
         start() {
             this.editing = true;
-            this.segments = this.original;
+            this.segments = withGaps(this.original, config.cssHeight);
             if (this.rows === null) this.loadProfile();
+        },
+
+        isGap(segment) {
+            return kindOf(segment) === 'gap';
+        },
+
+        // Section numbers skip gaps, so they match the cards.
+        number(index) {
+            return this.segments
+                .slice(0, index + 1)
+                .filter((segment) => kindOf(segment) !== 'gap').length;
+        },
+
+        isAdded(segment) {
+            return kindOf(segment) === 'added';
+        },
+
+        get types() {
+            return config.types ?? [];
+        },
+
+        typeName(typeId) {
+            return (
+                this.types.find((type) => type.id === Number(typeId))?.name ??
+                'New section'
+            );
+        },
+
+        // A miss at the very top is nearly always the menu bar, and at the
+        // very bottom the footer, so those start with that type. Anywhere
+        // else the editor picks one before saving.
+        add(index) {
+            const gap = this.segments[index];
+            const typeId =
+                gap?.top === 0
+                    ? (config.navbarTypeId ?? null)
+                    : gap?.bottom === config.cssHeight
+                      ? (config.footerTypeId ?? null)
+                      : null;
+            this.segments = addSection(
+                this.segments,
+                index,
+                typeId,
+                typeId === null ? 'Pick a type' : this.typeName(typeId),
+            );
+        },
+
+        get missingType() {
+            return this.segments.some(
+                (segment) => kindOf(segment) === 'added' && !segment.typeId,
+            );
+        },
+
+        setType(index, typeId) {
+            this.segments = this.segments.map((segment, position) =>
+                position === index
+                    ? {
+                          ...segment,
+                          typeId: Number(typeId),
+                          label: this.typeName(typeId),
+                      }
+                    : segment,
+            );
+        },
+
+        remove(index) {
+            this.segments = removeSegment(this.segments, index);
         },
 
         cancel() {
@@ -392,15 +564,18 @@ export default function cutEditor(config) {
         },
 
         async save() {
-            if (!this.dirty || this.saving) return;
+            if (!this.dirty || this.saving || this.missingType) return;
             this.saving = true;
             try {
                 const saved = await this.$wire.saveCuts(
                     config.device,
                     toPayload(this.segments),
+                    removedIds(this.segments),
                 );
                 if (saved) {
-                    this.original = this.segments;
+                    this.original = this.segments.filter(
+                        (segment) => kindOf(segment) !== 'gap',
+                    );
                     this.editing = false;
                 }
             } finally {
