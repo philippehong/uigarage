@@ -18,6 +18,7 @@ namespace Tests\Feature\Review;
 
 use App\Enums\KeywordStatus;
 use App\Enums\PageStatus;
+use App\Enums\WebsiteStatus;
 use App\Exceptions\InvalidPageTransitionException;
 use App\Jobs\PublishPageJob;
 use App\Models\Keyword;
@@ -175,5 +176,51 @@ class PageReviewServiceTest extends TestCase
         $page->refresh();
         $this->assertSame(PageStatus::Rejected, $page->status);
         $this->assertSame('Cookie wall covers the page', $page->rejection_reason);
+    }
+
+    // ──────────────────────────────────────────────
+    // Retake screenshot
+    // ──────────────────────────────────────────────
+    public function test_retake_queues_the_page_and_un_rejects_the_section(): void
+    {
+        // Arrange - a section rejected because the video had not loaded
+        $page = Page::factory()->inReview()->create();
+        $page->website->forceFill(['status' => WebsiteStatus::InReview])->save();
+        $section = Section::factory()->for($page)->create(['is_hidden' => true, 'rejection_reason' => 'Blank video']);
+        $other = Section::factory()->for($page)->create(['is_hidden' => true, 'rejection_reason' => 'Cookie banner']);
+
+        // Act
+        $this->service->retake($page, $section->id);
+
+        // Assert - queued for the station; only the retaken section is
+        // un-rejected, so the station does not learn to skip it
+        $this->assertSame(PageStatus::Queued, $page->refresh()->status);
+        $this->assertSame(WebsiteStatus::Queued, $page->website->refresh()->status);
+        $this->assertFalse($section->refresh()->is_hidden);
+        $this->assertNull($section->rejection_reason);
+        $this->assertTrue($other->refresh()->is_hidden);
+    }
+
+    public function test_retake_is_refused_for_a_live_page(): void
+    {
+        $page = Page::factory()->published()->create();
+
+        $this->expectException(InvalidPageTransitionException::class);
+        $this->service->retake($page);
+    }
+
+    public function test_retake_waits_while_the_station_captures_the_website(): void
+    {
+        // Arrange
+        $page = Page::factory()->inReview()->create();
+        $page->website->forceFill(['status' => WebsiteStatus::Capturing])->save();
+
+        // Act + Assert - nothing changes
+        try {
+            $this->service->retake($page);
+            $this->fail('Expected the retake to be refused.');
+        } catch (InvalidPageTransitionException) {
+            $this->assertSame(PageStatus::InReview, $page->refresh()->status);
+        }
     }
 }

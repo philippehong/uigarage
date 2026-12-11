@@ -14,6 +14,7 @@
  * 3. websiteFields()   - industry, styles, description (shared by all pages)
  * 4. sectionsField()   - one repeater item per section, no add or delete;
  *                        a section can be rejected with a reason
+ * 4b. retakeAction()   - Retake screenshot on a rejected section
  * 5. unsureHint()      - marks a field the AI flagged as low confidence
  * 5b. inheritedStyles() - the website styles an empty section field uses
  * 6. sectionFor()      - finds a section of the record by id
@@ -25,12 +26,16 @@
 
 namespace App\Filament\Resources\Pages\Schemas;
 
+use App\Enums\PageStatus;
+use App\Exceptions\InvalidPageTransitionException;
+use App\Filament\Resources\Pages\PageResource;
 use App\Filament\Support\TaxonomyOptions;
 use App\Models\Page;
 use App\Models\Section as SectionModel;
 use App\Models\SectionType;
 use App\Services\Review\PageReviewService;
 use Closure;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -38,11 +43,14 @@ use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Livewire\Component;
 
 class PageReviewForm
 {
@@ -124,6 +132,40 @@ class PageReviewForm
     }
 
     // ──────────────────────────────────────────────
+    // 4b. retakeAction()
+    // ──────────────────────────────────────────────
+    // The station can only capture whole pages, so the modal says what
+    // the editor loses. After it, the page leaves review until the new
+    // capture arrives, so the editor goes back to the list.
+    private static function retakeAction(): Action
+    {
+        return Action::make('retakeScreenshot')
+            ->label('Retake screenshot')
+            ->icon('heroicon-o-camera')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalHeading('Retake the screenshot of this page?')
+            ->modalDescription('The station captures the whole page again and splits it into new sections. Edits and other rejections on this page are replaced. This section will not be skipped next time.')
+            ->modalSubmitActionLabel('Retake screenshot')
+            ->action(function (Get $get, ?Page $record, Component $livewire): void {
+                if ($record === null) {
+                    return;
+                }
+
+                try {
+                    app(PageReviewService::class)->retake($record, (int) $get('id') ?: null);
+                } catch (InvalidPageTransitionException $exception) {
+                    Notification::make()->danger()->title('Could not retake the screenshot')->body($exception->getMessage())->send();
+
+                    return;
+                }
+
+                Notification::make()->success()->title('Queued for a new screenshot. The page comes back to review after the next capture.')->send();
+                $livewire->redirect(PageResource::getUrl('index'));
+            });
+    }
+
+    // ──────────────────────────────────────────────
     // 4. sectionsField()
     // ──────────────────────────────────────────────
     // Sections come from the station. The editor fixes their tags or hides
@@ -199,6 +241,14 @@ class PageReviewForm
                     ->maxLength(1000)
                     ->visible(fn (Get $get) => (bool) $get('is_hidden'))
                     ->required(fn (Get $get) => (bool) $get('is_hidden'))
+                    ->columnSpanFull(),
+                // For a section that came out wrong in the screenshot (a
+                // video still loading, a banner on top). Shown once the
+                // section is rejected, and not on a live page.
+                Actions::make([self::retakeAction()])
+                    ->key('retake')
+                    ->visible(fn (Get $get, ?Page $record) => (bool) $get('is_hidden')
+                        && in_array($record?->status, [PageStatus::InReview, PageStatus::Rejected], true))
                     ->columnSpanFull(),
             ]);
     }

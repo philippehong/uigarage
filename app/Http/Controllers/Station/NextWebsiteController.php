@@ -51,6 +51,12 @@ class NextWebsiteController extends Controller
         return response()->json([
             'website' => ['id' => $website->id, 'domain' => $website->domain, 'name' => $website->name],
             'pages' => $pages,
+            // A website that already has captured pages is a retake: the
+            // station captures the listed pages only, and never touches
+            // pages an editor is reviewing (PageReviewService::retake()).
+            'only_listed' => $website->pages()
+                ->whereIn('status', [PageStatus::InReview, PageStatus::Approved, PageStatus::Published, PageStatus::Rejected])
+                ->exists(),
             // Editor corrections and rejections, applied by the station on
             // this capture (CaptureLessons).
             'lessons' => $lessons->for($website),

@@ -18,6 +18,7 @@ namespace Tests\Feature\Station;
 
 use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
+use App\Models\Page;
 use App\Models\Station;
 use App\Models\Website;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -69,6 +70,24 @@ class StationAuthAndClaimTest extends TestCase
     // ──────────────────────────────────────────────
     // 2. Claim
     // ──────────────────────────────────────────────
+    public function test_a_retake_sends_only_the_queued_page(): void
+    {
+        // Arrange - one page in review, one sent back for a new screenshot
+        $headers = $this->stationHeaders();
+        $website = Website::factory()->create(['status' => WebsiteStatus::Queued]);
+        Page::factory()->inReview()->for($website)->create(['path' => '/']);
+        $retake = Page::factory()->for($website)->create(['path' => '/pricing', 'status' => PageStatus::Queued]);
+
+        // Act
+        $response = $this->postJson('/api/station/next', [], $headers);
+
+        // Assert - the station must not discover and recapture other pages
+        $response->assertOk()
+            ->assertJsonPath('only_listed', true)
+            ->assertJsonCount(1, 'pages')
+            ->assertJsonPath('pages.0.id', $retake->id);
+    }
+
     public function test_next_claims_the_oldest_queued_website_with_its_home_page(): void
     {
         // Arrange
@@ -86,6 +105,8 @@ class StationAuthAndClaimTest extends TestCase
             ->assertJsonPath('pages.0.path', '/')
             ->assertJsonPath('pages.0.url', 'https://linear.app/')
             ->assertJsonPath('lessons.version', 1)
+            // A first capture may discover more pages
+            ->assertJsonPath('only_listed', false)
             ->assertJsonPath('lessons.skip_headings', []);
 
         $oldest->refresh();

@@ -439,9 +439,11 @@ async function main() {
         const browserVersion = browser.version();
         const robotsRules = await loadRobotsRules(new URL(homeUrl).origin);
         const { links, prefix } = await discoverPages(browser, homeUrl, domain);
+        // A retake (input.only_listed) captures the listed pages only, so
+        // pages an editor is reviewing are never captured again by accident.
         const urls = pickPagesToCapture(
             knownUrls.length ? knownUrls : [homeUrl],
-            links,
+            input.only_listed ? [] : links,
             Math.max(1, input.max_pages ?? 8),
             prefix,
         );
