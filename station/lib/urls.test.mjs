@@ -109,6 +109,9 @@ describe('pageTypeFromPath', () => {
         ['/customers', 'customers'],
         ['/customers/shopify', 'case-study'],
         ['/blog/some-post', 'blog-post'],
+        ['/blog/2026/05/launch', 'blog-post'],
+        ['/release-notes', 'changelog'],
+        ['/changelog/2026-05-01', 'changelog'],
         ['/products/payments', 'product-and-features'],
         ['/docs/api/charges', 'docs'],
     ])('guesses %s as %s', (path, type) => {

@@ -21,6 +21,7 @@
  *    shootMaster()     - tiles, measured again if the page grew, else
  *                       the one-pass fallback
  * 6. discoverPages()   - main-navigation links (menus opened by hover) and all links
+ *    findDetailPages() - one article from each listing page (lib/details.mjs)
  * 7. capturePage()     - one URL on every device, then the result body
  *    readStructures()   - layout tree, tokens and copy per section
  *    readPageFonts()    - fonts and their source (lib/fonts.mjs, fonts-source.mjs)
@@ -55,6 +56,11 @@ import {
 } from './lib/measure.mjs';
 import { blockingOverlays } from './lib/overlays.mjs';
 import { isAllowed, parseRobots } from './lib/robots.mjs';
+import {
+    collectContentLinks,
+    listingsToOpen,
+    pickDetailLink,
+} from './lib/details.mjs';
 import {
     blockKey,
     buildSections,
@@ -416,6 +422,68 @@ async function discoverPages(browser, homeUrl, domain) {
     }
 }
 
+// The menu links to /blog but never to a post, so on its own the station
+// never captured an article page. This opens each listing it found
+// (blog, customer stories, changelog), one per kind, and returns the
+// first article on it. Pages already chosen or captured, and pages
+// robots.txt refuses, are passed over.
+async function findDetailPages(
+    browser,
+    candidates,
+    prefix,
+    domain,
+    robotsRules,
+    takenPaths,
+) {
+    const taken = new Set(takenPaths);
+    const found = [];
+    const context = await browser.newContext({
+        viewport: DEVICES.desktop.viewport,
+    });
+    try {
+        for (const { kind, url } of listingsToOpen(candidates, prefix)) {
+            if (!isAllowed(robotsRules, new URL(url).pathname)) {
+                continue;
+            }
+            try {
+                const page = await context.newPage();
+                await page.goto(url, {
+                    waitUntil: 'domcontentloaded',
+                    timeout: NAVIGATION_TIMEOUT,
+                });
+                await page
+                    .waitForLoadState('networkidle', { timeout: 10000 })
+                    .catch(() => {});
+                const links = (await page.evaluate(collectContentLinks))
+                    .map((href) => cleanPageUrl(href, url, domain))
+                    .filter(Boolean);
+                await page.close();
+                const detail = pickDetailLink(
+                    url,
+                    links,
+                    prefix,
+                    (link) =>
+                        !taken.has(new URL(link).pathname) &&
+                        isAllowed(robotsRules, new URL(link).pathname),
+                );
+                if (detail) {
+                    taken.add(new URL(detail).pathname);
+                    found.push(detail);
+                    log(`${kind} detail page: ${detail}`);
+                } else {
+                    log(`${kind}: no article link on ${url}`);
+                }
+            } catch (error) {
+                log(`${kind} listing failed: ${error.message.split('\n')[0]}`);
+            }
+        }
+    } finally {
+        await context.close();
+    }
+
+    return found;
+}
+
 // ──────────────────────────────────────────────
 // 7. capturePage()
 // ──────────────────────────────────────────────
@@ -700,6 +768,23 @@ async function main() {
             input.only_listed ? [] : navLinks,
             input.skip_paths ?? [],
         );
+        // A retake never adds pages. Otherwise one article per listing.
+        if (!input.only_listed) {
+            const takenPaths = [
+                ...(input.skip_paths ?? []),
+                ...urls.map((url) => new URL(url).pathname),
+            ].map((path) => path.replace(/\/+$/, '') || '/');
+            urls.push(
+                ...(await findDetailPages(
+                    browser,
+                    [...urls, ...navLinks, ...links],
+                    prefix,
+                    domain,
+                    robotsRules,
+                    takenPaths,
+                )),
+            );
+        }
         log(`${domain}: capturing ${urls.length} page(s)`);
 
         for (const [index, url] of urls.entries()) {
