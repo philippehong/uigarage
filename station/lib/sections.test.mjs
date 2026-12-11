@@ -1010,7 +1010,11 @@ describe('dropWrappers', () => {
     it('drops a block that wraps the sections below it, as on Stripe Enterprise', () => {
         // Arrange - a wrapper from 1754 to the bottom, 3 sections inside
         const hero = block({ top: 0, height: 1754, headings: ['Enterprise'] });
-        const wrapper = block({ top: 1754, height: 3000, headings: ['Features'] });
+        const wrapper = block({
+            top: 1754,
+            height: 3000,
+            headings: ['Features'],
+        });
         const inside = [
             block({ top: 1754, height: 1200 }),
             block({ top: 2954, height: 1000 }),
@@ -1033,7 +1037,10 @@ describe('dropWrappers', () => {
 
     it('keeps a block whose few inner blocks cover little of it', () => {
         const big = block({ top: 0, height: 2000 });
-        const small = [block({ top: 100, height: 200 }), block({ top: 400, height: 200 })];
+        const small = [
+            block({ top: 100, height: 200 }),
+            block({ top: 400, height: 200 }),
+        ];
 
         expect(dropWrappers([big, ...small])).toContain(big);
     });
@@ -1041,19 +1048,28 @@ describe('dropWrappers', () => {
     it('drops nested wrappers and keeps the real sections', () => {
         const outer = block({ top: 0, height: 2000 });
         const middle = block({ top: 0, height: 1990 });
-        const real = [block({ top: 0, height: 1000 }), block({ top: 1000, height: 990 })];
+        const real = [
+            block({ top: 0, height: 1000 }),
+            block({ top: 1000, height: 990 }),
+        ];
 
         expect(dropWrappers([outer, middle, ...real])).toEqual(real);
     });
 
     it('is part of groupBlocks, so no section is a wrapper', () => {
-        const wrapper = block({ top: 1000, height: 1200, headings: ['Wrapper'] });
+        const wrapper = block({
+            top: 1000,
+            height: 1200,
+            headings: ['Wrapper'],
+        });
         const inside = [
             block({ top: 1000, height: 600, headings: ['First'] }),
             block({ top: 1600, height: 600, headings: ['Second'] }),
         ];
 
-        const headings = groupBlocks([wrapper, ...inside]).map((b) => b.headings[0]);
+        const headings = groupBlocks([wrapper, ...inside]).map(
+            (b) => b.headings[0],
+        );
 
         expect(headings).toEqual(['First', 'Second']);
     });
