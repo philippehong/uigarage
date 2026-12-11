@@ -17,9 +17,11 @@
  * 2. rowProfile()   - per CSS px row of a master: flat or not, and its colour
  * 3. findCut()      - the best line near a DOM boundary, or null
  * 4. snapBoxes()    - moves the boxes of one device in place, returns moves
+ *                      (onlyOverlaps: fix overlapping pairs and nothing else)
  * ---------------------------------------------------------
  *
- * Used by: station/capture.mjs (after buildSections, once per device)
+ * Used by: station/capture.mjs (after buildSections, once per device) and
+ *          resources/node/fix-overlaps.mjs (overlap backfill)
  * Tests: station/lib/snap.test.mjs
  */
 
@@ -149,7 +151,14 @@ export function findCut(rows, y, lo, hi) {
 // margin, a gradient that runs past its block) would show the same pixels
 // in two sections, so it always gets one line: in the blank band nearest
 // the middle of the overlap, or the middle itself when there is none.
-export function snapBoxes(sections, device, rows) {
+// onlyOverlaps leaves every other pair alone: the overlap backfill
+// (resources/node/fix-overlaps.mjs) must not move lines that were fine.
+export function snapBoxes(
+    sections,
+    device,
+    rows,
+    { onlyOverlaps = false } = {},
+) {
     const placed = sections
         .filter((section) => section.boxes[device])
         .sort((a, b) => a.boxes[device].y - b.boxes[device].y);
@@ -166,6 +175,7 @@ export function snapBoxes(sections, device, rows) {
             lower.y >= upper.y + SNAP.keepPx &&
             lowerBottom >= upperBottom + SNAP.keepPx;
         if (overlap > SNAP.maxOverlapPx && !partial) continue;
+        if (onlyOverlaps && !partial) continue;
         if (lower.y - upperBottom > SNAP.maxGapPx) continue;
 
         const near = Math.min(upperBottom, lower.y);

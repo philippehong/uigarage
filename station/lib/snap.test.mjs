@@ -121,6 +121,46 @@ describe('snapBoxes()', () => {
         });
     });
 
+    it('with onlyOverlaps, leaves neighbours that do not overlap alone', () => {
+        // Same page as above, but the backfill only fixes overlaps.
+        const rows = profile([
+            [400, 'content'],
+            [80, WHITE],
+            [400, 'content'],
+        ]);
+        const upper = { x: 0, y: 0, width: 1440, height: 420 };
+        const lower = { x: 0, y: 460, width: 1440, height: 420 };
+        const sections = [
+            section(1, { desktop: { ...upper } }),
+            section(2, { desktop: { ...lower } }),
+        ];
+
+        expect(
+            snapBoxes(sections, 'desktop', rows, { onlyOverlaps: true }),
+        ).toBe(0);
+        expect(sections[0].boxes.desktop).toEqual(upper);
+        expect(sections[1].boxes.desktop).toEqual(lower);
+    });
+
+    it('with onlyOverlaps, still fixes a partial overlap', () => {
+        const rows = profile([
+            [520, 'content'],
+            [60, WHITE],
+            [620, 'content'],
+        ]);
+        const sections = [
+            section(1, { desktop: { x: 0, y: 0, width: 1440, height: 700 } }),
+            section(2, { desktop: { x: 0, y: 400, width: 1440, height: 800 } }),
+        ];
+
+        expect(
+            snapBoxes(sections, 'desktop', rows, { onlyOverlaps: true }),
+        ).toBe(1);
+        expect(
+            sections[0].boxes.desktop.y + sections[0].boxes.desktop.height,
+        ).toBe(sections[1].boxes.desktop.y);
+    });
+
     it('keeps the DOM boxes when there is no blank band', () => {
         const rows = profile([[900, 'content']]);
         const upper = { x: 0, y: 0, width: 390, height: 400 };
