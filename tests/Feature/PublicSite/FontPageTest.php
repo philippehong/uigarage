@@ -120,7 +120,7 @@ class FontPageTest extends TestCase
     // ──────────────────────────────────────────────
     // 4. Specimen
     // ──────────────────────────────────────────────
-    public function test_the_specimen_comes_from_a_guide_that_set_the_font(): void
+    public function test_the_text_samples_come_from_a_guide_that_set_the_font(): void
     {
         // Arrange
         $inter = Font::findOrMake('Inter', 'google');
@@ -131,15 +131,20 @@ class FontPageTest extends TestCase
             'page_count' => 1,
             'section_count' => 1,
             'built_at' => now(),
-            'data' => ['type_scale' => [
-                ['role' => 'h1', 'font' => 'Georgia', 'specimen' => 'https://cdn.test/georgia.avif'],
-                ['role' => 'body', 'font' => 'Inter', 'specimen' => 'https://cdn.test/inter.avif'],
+            'data' => ['fonts' => [['name' => 'Inter', 'weights' => [400, 600]]], 'type_scale' => [
+                ['role' => 'h1', 'font' => 'Georgia', 'size' => 48, 'weight' => 700, 'sample' => 'Not this one'],
+                ['role' => 'body', 'font' => 'Inter', 'size' => 18, 'weight' => 400, 'line_height' => 1.5, 'letter_spacing' => 0, 'sample' => 'Plan your week'],
             ]],
         ]);
 
         // Act + Assert
         $this->get('/fonts/inter')->assertInertia(fn (Assert $page) => $page
-            ->where('font.specimen.src', 'https://cdn.test/inter.avif')
-            ->where('font.specimen.website', $website->name));
+            ->where('font.sourceKey', 'google')
+            ->where('font.specimen.website', $website->name)
+            ->where('font.specimen.weights', [400, 600])
+            ->has('font.specimen.roles', 1)
+            ->where('font.specimen.roles.0.role', 'body')
+            ->where('font.specimen.roles.0.sample', 'Plan your week')
+            ->where('font.specimen.roles.0.size', 18));
     }
 }
