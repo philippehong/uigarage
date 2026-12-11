@@ -1,0 +1,331 @@
+/**
+ * sections
+ *
+ * Turns the blocks measured in the browser into the "sections" list the
+ * station API expects: a section type guess, boxes per device that always
+ * fit inside the master image, colours and structured data for Copy to AI.
+ *
+ * This is the "heuristic" tagger: rules on the DOM, no AI. Every guess
+ * that is not certain is listed in uncertain_fields, so the review queue
+ * shows the editor what to check first.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. classifyBlock()  - section type slug from measured block features
+ * 2. clampBox()       - whole CSS px box that fits the master, or null
+ * 3. colorsFor()      - background bucket, accent bucket and tone
+ * 4. mergeIntroBlocks() - join heading-only strips to the block below
+ * 5. buildSections()  - the final list for POST /pages/{page}/result
+ * ---------------------------------------------------------
+ *
+ * Used by: station/capture.mjs (features come from station/lib/measure.mjs)
+ * Tests: station/lib/sections.test.mjs
+ * Contract: specs/001-first-real-slice/contracts/station-api.md
+ */
+
+import { hueBucket, parseCssColor, toneOf } from './colors.mjs';
+
+export const MAX_SECTIONS = 60;
+
+// ──────────────────────────────────────────────
+// 1. classifyBlock()
+// ──────────────────────────────────────────────
+// Rules run from most to least specific, and the first match wins. Only
+// landmarks (<header>, <footer>) are trusted enough to be "certain".
+// Every slug returned here must exist in section_types (TaxonomySeeder).
+// A plan price is a price per period ("$20/mo", "per user per month").
+// A bare amount is not enough: product mockups and stats show amounts too.
+const PLAN_PRICE_PATTERN =
+    /(?:\/\s?(?:mo|month|yr|year|user|seat)\b)|(?:per (?:month|year|user|seat))|(?:billed (?:monthly|annually|yearly))/gi;
+const STAT_PATTERN = /\b\d[\d,.]*\s?(?:%|\+|k\b|m\b|b\b|x\b|million|billion)/gi;
+
+function countMatches(text, pattern) {
+    return (String(text).match(pattern) ?? []).length;
+}
+
+export function classifyBlock(block) {
+    const heading = (block.headings[0] ?? '').toLowerCase();
+    const text = String(block.text ?? '').toLowerCase();
+    const isLandmarkHeader = block.tag === 'header' || block.role === 'banner';
+    const isLandmarkFooter =
+        block.tag === 'footer' || block.role === 'contentinfo';
+
+    if (isLandmarkHeader && block.isFirst)
+        return { type: 'navbar', certain: true };
+    if (isLandmarkFooter) return { type: 'footer', certain: true };
+    if (
+        block.isFirst &&
+        block.top < 10 &&
+        block.height <= 160 &&
+        block.links >= 3
+    )
+        return { type: 'navbar', certain: false };
+    if (block.isLast && block.links >= 8)
+        return { type: 'footer', certain: false };
+    if (block.isFirstContent) return { type: 'hero', certain: false };
+
+    if (
+        countMatches(text, PLAN_PRICE_PATTERN) >= 2 ||
+        /\bpricing\b|\b(?:choose|compare) (?:a |your )?plans?\b/.test(heading)
+    ) {
+        return { type: 'pricing-table', certain: false };
+    }
+    if (block.details >= 3 || /faq|frequently asked|questions/.test(heading)) {
+        return { type: 'faq', certain: false };
+    }
+    if (block.emailInputs >= 1 && block.inputs <= 3)
+        return { type: 'newsletter-signup', certain: false };
+    if (block.inputs >= 3) return { type: 'contact-form', certain: false };
+    if (
+        block.quotes >= 1 ||
+        /testimonial|customers say|loved by|what .{0,30} say/.test(heading)
+    ) {
+        return { type: 'testimonials', certain: false };
+    }
+    if (
+        block.images >= 5 &&
+        block.headings.length <= 1 &&
+        block.textLength < 300
+    )
+        return { type: 'logo-cloud', certain: false };
+    if (
+        /trusted by|used by|backed by|our customers/.test(heading) &&
+        block.images >= 3
+    ) {
+        return { type: 'logo-cloud', certain: false };
+    }
+    if (countMatches(text, STAT_PATTERN) >= 3 && block.textLength < 700)
+        return { type: 'stats-and-metrics', certain: false };
+    if (/integrat/.test(heading))
+        return { type: 'integrations', certain: false };
+    if (/how it works|in \d+ (?:simple )?steps/.test(heading))
+        return { type: 'how-it-works', certain: false };
+    if (block.videos >= 1 && block.textLength < 400)
+        return { type: 'video', certain: false };
+    if (block.isBeforeFooter && block.buttons >= 1 && block.textLength < 600)
+        return { type: 'cta-banner', certain: false };
+    if (block.headings.length >= 4)
+        return { type: 'features-grid', certain: false };
+
+    return { type: 'feature-highlight', certain: false };
+}
+
+// ──────────────────────────────────────────────
+// 2. clampBox()
+// ──────────────────────────────────────────────
+// The server refuses a box that leaves the master (x + width > css_width
+// or y + height > master height / density). Pages can be cut at the
+// height limit, so boxes are trimmed, and a box that starts below the
+// cut, or ends up thinner than 24 px, is dropped.
+const MIN_BOX_HEIGHT = 24;
+
+export function clampBox(rect, cssWidth, pageHeight) {
+    const x = Math.max(0, Math.floor(rect.x));
+    const y = Math.max(0, Math.floor(rect.y));
+
+    if (x >= cssWidth || y >= pageHeight) {
+        return null;
+    }
+
+    const width = Math.min(Math.ceil(rect.x + rect.width) - x, cssWidth - x);
+    const height = Math.min(
+        Math.ceil(rect.y + rect.height) - y,
+        pageHeight - y,
+    );
+
+    if (width < 1 || height < MIN_BOX_HEIGHT) {
+        return null;
+    }
+
+    return { x, y, width, height };
+}
+
+// ──────────────────────────────────────────────
+// 3. colorsFor()
+// ──────────────────────────────────────────────
+// Background is the block's own painted colour (the browser code already
+// walked up to the first non-transparent one). Accent is the first
+// button colour that differs from the background.
+export function colorsFor(block) {
+    const background = parseCssColor(block.background);
+    if (!background || background.a < 0.5) {
+        return { colors: null, palette: [] };
+    }
+
+    const backgroundBucket = hueBucket(background);
+    const accent = (block.accents ?? [])
+        .map(parseCssColor)
+        .find(
+            (color) =>
+                color &&
+                color.a >= 0.5 &&
+                hueBucket(color) !== backgroundBucket,
+        );
+
+    return {
+        colors: {
+            background: backgroundBucket,
+            accent: accent ? hueBucket(accent) : null,
+            tones: [toneOf(background)],
+        },
+        palette: [],
+    };
+}
+
+// ──────────────────────────────────────────────
+// 4. mergeIntroBlocks()
+// ──────────────────────────────────────────────
+// Many sites put a section's heading in its own short wrapper above the
+// content ("Powering businesses of all sizes." then the cards). Alone it
+// would be a useless 70 px section, so a short block with no images is
+// joined to the block below it. Boxes are joined per device.
+const INTRO_MAX_HEIGHT = 200;
+
+function unionRect(a, b) {
+    const x = Math.min(a.x, b.x);
+    const y = Math.min(a.y, b.y);
+    return {
+        x,
+        y,
+        width: Math.max(a.x + a.width, b.x + b.width) - x,
+        height: Math.max(a.y + a.height, b.y + b.height) - y,
+    };
+}
+
+export function mergeIntroBlocks(blocks) {
+    const merged = [];
+
+    for (let index = 0; index < blocks.length; index++) {
+        const block = blocks[index];
+        const next = blocks[index + 1];
+        const isLandmark = ['header', 'footer', 'nav'].includes(block.tag);
+        const isIntro =
+            !block.isFirst &&
+            !isLandmark &&
+            next &&
+            block.height < INTRO_MAX_HEIGHT &&
+            block.images === 0 &&
+            block.inputs === 0;
+
+        if (!isIntro) {
+            merged.push(block);
+            continue;
+        }
+
+        const boxes = {};
+        for (const [device, rect] of Object.entries(next.boxes)) {
+            boxes[device] = block.boxes[device]
+                ? unionRect(block.boxes[device], rect)
+                : rect;
+        }
+
+        // The joined block replaces `next`, so the loop handles it next.
+        blocks[index + 1] = {
+            ...next,
+            top: block.top,
+            height: next.top + next.height - block.top,
+            boxes,
+            headings: [...block.headings, ...next.headings],
+            buttonLabels: [...block.buttonLabels, ...next.buttonLabels],
+            buttons: block.buttons + next.buttons,
+            links: block.links + next.links,
+            text: `${block.text} ${next.text}`,
+            textLength: block.textLength + next.textLength + 1,
+        };
+    }
+
+    return merged;
+}
+
+// ──────────────────────────────────────────────
+// 5. buildSections()
+// ──────────────────────────────────────────────
+// `blocks` are the desktop blocks in page order. Each carries `boxes`,
+// the rects measured on every device where the same element was visible.
+// `sizes` holds the CSS width and captured height of each device master.
+export function buildSections(blocks, sizes) {
+    const sections = [];
+    let hasContent = false;
+
+    for (const block of mergeIntroBlocks(
+        blocks.map((block) => ({ ...block, boxes: { ...block.boxes } })),
+    )) {
+        const boxes = {};
+        for (const [device, rect] of Object.entries(block.boxes)) {
+            const size = sizes[device];
+            const box = size
+                ? clampBox(rect, size.cssWidth, size.height)
+                : null;
+            if (box) {
+                boxes[device] = box;
+            }
+        }
+
+        // Desktop is the reference view; a block that does not fit there
+        // (below the height cut) is left out entirely.
+        if (!boxes.desktop) {
+            continue;
+        }
+
+        // The first block that is not the navbar is taken as the hero.
+        const { type, certain } = classifyBlock({
+            ...block,
+            isFirstContent: !hasContent,
+        });
+        hasContent = hasContent || type !== 'navbar';
+        const { colors, palette } = colorsFor(block);
+        const title =
+            (block.headings[0] ?? '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 120) || null;
+
+        sections.push({
+            position: sections.length + 1,
+            section_type: type,
+            title,
+            description: null,
+            layout_notes: null,
+            landmark: [
+                'header',
+                'nav',
+                'main',
+                'section',
+                'footer',
+                'form',
+                'aside',
+            ].includes(block.tag)
+                ? block.tag
+                : 'div',
+            boxes,
+            styles: [],
+            keywords: [],
+            palette,
+            ...(colors ? { colors } : {}),
+            structured_data: {
+                copy: {
+                    headings: block.headings.slice(0, 6),
+                    buttons: block.buttonLabels.slice(0, 6),
+                },
+                counts: {
+                    links: block.links,
+                    images: block.images,
+                    buttons: block.buttons,
+                    inputs: block.inputs,
+                },
+            },
+            uncertain_fields: [
+                ...(certain ? [] : ['section_type']),
+                ...(title ? [] : ['title']),
+                'description',
+                'styles',
+            ],
+        });
+
+        if (sections.length === MAX_SECTIONS) {
+            break;
+        }
+    }
+
+    return sections;
+}

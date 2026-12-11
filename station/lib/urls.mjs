@@ -1,0 +1,191 @@
+/**
+ * urls
+ *
+ * URL helpers for the capture script: which links on a website are worth
+ * capturing, how to clean them, and which page type a path suggests.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. bareHost()          - host without "www." for same-site checks
+ * 2. cleanPageUrl()      - drop query, hash and trailing slash; null when off-site
+ * 3. PRIORITY_PATTERNS   - paths we want first, in order
+ * 4. localePrefix()      - "/au" when the home page redirected to a locale
+ * 5. pickPagesToCapture()- choose up to max pages from the known and found links
+ * 6. pageTypeFromPath()  - page type slug guessed from the URL path
+ * ---------------------------------------------------------
+ *
+ * Used by: station/capture.mjs
+ * Tests: station/lib/urls.test.mjs
+ */
+
+// ──────────────────────────────────────────────
+// 1. bareHost()
+// ──────────────────────────────────────────────
+// The server treats "www.stripe.com" and "stripe.com" as the same website
+// (DomainNormaliser), so the script compares hosts the same way.
+export function bareHost(host) {
+    return String(host)
+        .toLowerCase()
+        .replace(/^www\./, '');
+}
+
+// ──────────────────────────────────────────────
+// 2. cleanPageUrl()
+// ──────────────────────────────────────────────
+// The station API refuses query strings, and the same page reached with
+// and without a trailing slash must not be captured twice. Links to files
+// (PDF, images) and to other sites return null.
+const FILE_EXTENSION =
+    /\.(pdf|png|jpe?g|gif|svg|webp|zip|dmg|exe|mp4|mov|xml|json|txt|rss)$/i;
+
+export function cleanPageUrl(href, baseUrl, websiteDomain) {
+    let url;
+    try {
+        url = new URL(href, baseUrl);
+    } catch {
+        return null;
+    }
+
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+        return null;
+    }
+
+    if (bareHost(url.hostname) !== bareHost(websiteDomain)) {
+        return null;
+    }
+
+    if (FILE_EXTENSION.test(url.pathname)) {
+        return null;
+    }
+
+    url.search = '';
+    url.hash = '';
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    return `${url.protocol}//${url.host}${path}`;
+}
+
+// ──────────────────────────────────────────────
+// 3. PRIORITY_PATTERNS
+// ──────────────────────────────────────────────
+// Marketing pages carry the most varied, useful sections. Legal pages,
+// single blog posts and account pages carry little, so they never make it
+// in. Earlier patterns win when there are more candidates than room.
+export const PRIORITY_PATTERNS = [
+    /^\/pricing$/,
+    /^\/(product|products|features|platform)$/,
+    /^\/(about|about-us|company)$/,
+    /^\/(customers|case-studies|stories)$/,
+    /^\/enterprise$/,
+    /^\/(integrations|marketplace)$/,
+    /^\/(contact|contact-us|contact-sales)$/,
+    /^\/(blog|news)$/,
+    /^\/changelog$/,
+    /^\/(careers|jobs)$/,
+    /^\/security$/,
+    /^\/(product|products|features|solutions)\/[^/]+$/,
+];
+
+const SKIP_PATTERN =
+    /^\/(legal|privacy|terms|cookies?|login|log-in|signin|sign-in|signup|sign-up|register|account|dashboard|cart|checkout|search|tag|tags|author|cdn-cgi)(\/|$)/i;
+
+// ──────────────────────────────────────────────
+// 4. localePrefix()
+// ──────────────────────────────────────────────
+// Some sites send visitors to a country version: stripe.com becomes
+// stripe.com/au, and every link starts with /au. We only treat a first
+// path part as a locale when the home page itself redirected there, so
+// a real page such as /ai is never mistaken for one.
+const LOCALE_SEGMENT = /^\/[a-z]{2}(?:[-_][a-z]{2,4})?$/i;
+
+export function localePrefix(homePath) {
+    const clean = String(homePath).replace(/\/+$/, '');
+
+    return LOCALE_SEGMENT.test(clean) ? clean.toLowerCase() : '';
+}
+
+// Accepts a full URL or a bare path ("/pricing").
+function pathWithoutLocale(url, prefix) {
+    const raw = String(url).startsWith('/')
+        ? String(url)
+        : new URL(url).pathname;
+    const path = raw.replace(/\/+$/, '') || '/';
+    if (
+        prefix &&
+        (path.toLowerCase() === prefix ||
+            path.toLowerCase().startsWith(`${prefix}/`))
+    ) {
+        return path.slice(prefix.length) || '/';
+    }
+
+    return path;
+}
+
+// ──────────────────────────────────────────────
+// 5. pickPagesToCapture()
+// ──────────────────────────────────────────────
+// Pages the server already knows always come first (they carry an id).
+// Found links fill the rest, best pattern first, then in page order.
+// Paths are compared without the locale, so "/" and "/au" are one page.
+export function pickPagesToCapture(knownUrls, foundUrls, max, prefix = '') {
+    const chosen = [];
+    const seen = new Set();
+
+    const add = (url) => {
+        const key = pathWithoutLocale(url, prefix);
+        if (seen.has(key) || chosen.length >= max) {
+            return;
+        }
+        seen.add(key);
+        chosen.push(url);
+    };
+
+    knownUrls.forEach(add);
+
+    const ranked = foundUrls
+        .map((url, order) => {
+            const path = pathWithoutLocale(url, prefix);
+            const rank = PRIORITY_PATTERNS.findIndex((pattern) =>
+                pattern.test(path),
+            );
+            return { url, path, order, rank };
+        })
+        .filter((link) => link.rank !== -1 && !SKIP_PATTERN.test(link.path))
+        .sort((a, b) => a.rank - b.rank || a.order - b.order);
+
+    ranked.forEach((link) => add(link.url));
+
+    return chosen;
+}
+
+// ──────────────────────────────────────────────
+// 6. pageTypeFromPath()
+// ──────────────────────────────────────────────
+// A first guess the editor confirms in review. Slugs must exist in the
+// page_types table (TaxonomySeeder), or the server refuses the result,
+// so anything unclear returns null instead of a wrong slug.
+const PAGE_TYPE_RULES = [
+    [/^\/$/, 'home'],
+    [/^\/pricing$/, 'pricing'],
+    [/^\/(about|about-us|company)$/, 'about'],
+    [/^\/(customers|case-studies|stories)$/, 'customers'],
+    [/^\/(customers|case-studies|stories)\/[^/]+$/, 'case-study'],
+    [/^\/(contact|contact-us|contact-sales)$/, 'contact'],
+    [/^\/(blog|news)$/, 'blog-index'],
+    [/^\/(blog|news)\/[^/]+$/, 'blog-post'],
+    [/^\/changelog$/, 'changelog'],
+    [/^\/(careers|jobs)$/, 'careers'],
+    [/^\/(integrations|marketplace)$/, 'integrations'],
+    [
+        /^\/(product|products|features|platform|enterprise|security|solutions)(\/[^/]+)?$/,
+        'product-and-features',
+    ],
+    [/^\/docs(\/|$)/, 'docs'],
+];
+
+export function pageTypeFromPath(url, prefix = '') {
+    const clean = pathWithoutLocale(url, prefix);
+    const rule = PAGE_TYPE_RULES.find(([pattern]) => pattern.test(clean));
+
+    return rule ? rule[1] : null;
+}

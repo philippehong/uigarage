@@ -1,0 +1,269 @@
+// @vitest-environment node
+/**
+ * sections.test
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. Helpers          - a block shaped like measure.mjs output
+ * 2. classifyBlock()  - landmark and content rules
+ * 3. clampBox()       - boxes always fit the master
+ * 4. buildSections()  - the result list the server validates
+ * ---------------------------------------------------------
+ */
+
+import { describe, expect, it } from 'vitest';
+import {
+    buildSections,
+    clampBox,
+    classifyBlock,
+    MAX_SECTIONS,
+    mergeIntroBlocks,
+} from './sections.mjs';
+
+// ──────────────────────────────────────────────
+// 1. Helpers
+// ──────────────────────────────────────────────
+function block(overrides = {}) {
+    const top = overrides.top ?? 1000;
+    const height = overrides.height ?? 600;
+    return {
+        path: `body > :nth-child(${top})`,
+        tag: 'section',
+        role: null,
+        top,
+        height,
+        isFirst: false,
+        isLast: false,
+        isBeforeFooter: false,
+        text: 'Some words about the product.',
+        textLength: 300,
+        headings: ['A heading'],
+        buttons: 0,
+        buttonLabels: [],
+        links: 0,
+        images: 0,
+        videos: 0,
+        details: 0,
+        quotes: 0,
+        inputs: 0,
+        emailInputs: 0,
+        background: 'rgb(255, 255, 255)',
+        accents: [],
+        boxes: { desktop: { x: 0, y: top, width: 1440, height } },
+        ...overrides,
+    };
+}
+
+const SIZES = {
+    desktop: { cssWidth: 1440, height: 5000 },
+    mobile: { cssWidth: 390, height: 9000 },
+};
+
+// ──────────────────────────────────────────────
+// 2. classifyBlock()
+// ──────────────────────────────────────────────
+describe('classifyBlock', () => {
+    it('trusts header and footer landmarks', () => {
+        expect(classifyBlock(block({ tag: 'header', isFirst: true }))).toEqual({
+            type: 'navbar',
+            certain: true,
+        });
+        expect(classifyBlock(block({ tag: 'footer' }))).toEqual({
+            type: 'footer',
+            certain: true,
+        });
+    });
+
+    it('calls the first content block the hero', () => {
+        expect(classifyBlock(block({ isFirstContent: true })).type).toBe(
+            'hero',
+        );
+    });
+
+    it('needs prices per period for a pricing table', () => {
+        const pricing = block({
+            text: '$29 / month billed annually. $99 per month for teams.',
+        });
+        const mockup = block({ text: 'Total $1,240.00 Paid $95.00' });
+
+        expect(classifyBlock(pricing).type).toBe('pricing-table');
+        expect(classifyBlock(mockup).type).not.toBe('pricing-table');
+    });
+
+    it.each([
+        [{ details: 4 }, 'faq'],
+        [{ inputs: 1, emailInputs: 1 }, 'newsletter-signup'],
+        [{ inputs: 4 }, 'contact-form'],
+        [{ quotes: 2 }, 'testimonials'],
+        [{ images: 8, textLength: 50, headings: [] }, 'logo-cloud'],
+        [
+            {
+                text: '135+ countries, 99.999% uptime, 200M+ users',
+                textLength: 60,
+            },
+            'stats-and-metrics',
+        ],
+        [{ isBeforeFooter: true, buttons: 2, textLength: 120 }, 'cta-banner'],
+        [{ headings: ['a', 'b', 'c', 'd'] }, 'features-grid'],
+        [{}, 'feature-highlight'],
+    ])('reads %o as %s', (features, type) => {
+        expect(classifyBlock(block(features)).type).toBe(type);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 3. clampBox()
+// ──────────────────────────────────────────────
+describe('clampBox', () => {
+    it('rounds outwards to whole pixels', () => {
+        expect(
+            clampBox(
+                { x: 0.4, y: 10.6, width: 100.2, height: 50.1 },
+                1440,
+                5000,
+            ),
+        ).toEqual({ x: 0, y: 10, width: 101, height: 51 });
+    });
+
+    it('trims a box at the right edge and at the height cut', () => {
+        expect(
+            clampBox({ x: -20, y: 4900, width: 1500, height: 400 }, 1440, 5000),
+        ).toEqual({ x: 0, y: 4900, width: 1440, height: 100 });
+    });
+
+    it('drops boxes below the cut or too thin to use', () => {
+        expect(
+            clampBox({ x: 0, y: 6000, width: 1440, height: 400 }, 1440, 5000),
+        ).toBeNull();
+        expect(
+            clampBox({ x: 0, y: 4990, width: 1440, height: 400 }, 1440, 5000),
+        ).toBeNull();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 4. buildSections()
+// ──────────────────────────────────────────────
+describe('buildSections', () => {
+    it('builds positions, types and per-device boxes', () => {
+        const blocks = [
+            block({
+                tag: 'header',
+                isFirst: true,
+                top: 0,
+                height: 80,
+                links: 6,
+            }),
+            block({
+                top: 80,
+                height: 700,
+                boxes: {
+                    desktop: { x: 0, y: 80, width: 1440, height: 700 },
+                    mobile: { x: 0, y: 80, width: 390, height: 1200 },
+                },
+            }),
+            block({ tag: 'footer', top: 780, height: 400, isLast: true }),
+        ];
+
+        const sections = buildSections(blocks, SIZES);
+
+        expect(
+            sections.map((section) => [section.position, section.section_type]),
+        ).toEqual([
+            [1, 'navbar'],
+            [2, 'hero'],
+            [3, 'footer'],
+        ]);
+        expect(sections[1].boxes.mobile).toEqual({
+            x: 0,
+            y: 80,
+            width: 390,
+            height: 1200,
+        });
+        expect(sections[1].uncertain_fields).toContain('section_type');
+        expect(sections[0].uncertain_fields).not.toContain('section_type');
+    });
+
+    it('drops a box for a device that has no master', () => {
+        const blocks = [
+            block({
+                boxes: {
+                    desktop: { x: 0, y: 0, width: 1440, height: 500 },
+                    tablet: { x: 0, y: 0, width: 768, height: 500 },
+                },
+            }),
+        ];
+
+        expect(Object.keys(buildSections(blocks, SIZES)[0].boxes)).toEqual([
+            'desktop',
+        ]);
+    });
+
+    it('leaves out blocks below the desktop height cut', () => {
+        const blocks = [
+            block({ top: 100 }),
+            block({
+                top: 6000,
+                boxes: { desktop: { x: 0, y: 6000, width: 1440, height: 500 } },
+            }),
+        ];
+
+        expect(buildSections(blocks, SIZES)).toHaveLength(1);
+    });
+
+    it('reads the background colour into buckets', () => {
+        const [section] = buildSections(
+            [
+                block({
+                    background: 'rgb(10, 37, 64)',
+                    accents: ['rgb(10, 37, 64)', 'rgb(251, 140, 0)'],
+                }),
+            ],
+            SIZES,
+        );
+
+        expect(section.colors).toEqual({
+            background: 'blue',
+            accent: 'orange',
+            tones: ['dark'],
+        });
+    });
+
+    it('never returns more than the API allows', () => {
+        const blocks = Array.from({ length: 80 }, (_, index) =>
+            block({ top: index * 60, height: 50, images: 1 }),
+        );
+
+        expect(
+            buildSections(blocks, {
+                desktop: { cssWidth: 1440, height: 99999 },
+            }),
+        ).toHaveLength(MAX_SECTIONS);
+    });
+});
+
+describe('mergeIntroBlocks', () => {
+    it('joins a short heading strip to the block below it', () => {
+        const intro = block({
+            top: 1000,
+            height: 80,
+            headings: ['Powering businesses'],
+        });
+        const content = block({
+            top: 1100,
+            height: 900,
+            headings: ['Card one'],
+            images: 3,
+        });
+
+        const [merged] = mergeIntroBlocks([intro, content]);
+
+        expect(merged.headings).toEqual(['Powering businesses', 'Card one']);
+        expect(merged.boxes.desktop).toEqual({
+            x: 0,
+            y: 1000,
+            width: 1440,
+            height: 1000,
+        });
+    });
+});
