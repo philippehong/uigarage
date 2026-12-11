@@ -12,6 +12,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. present()   - the whole page
+ * 1b. summary()  - two-sentence TLDR (Summaries), also the meta description
  * 2. devices()   - devices that have tiles, desktop first
  * 3. section()   - one visible section
  * 4. facets()    - titled category groups: page type, industry, style, colors
@@ -32,6 +33,7 @@ use App\Models\Page;
 use App\Models\Section;
 use App\Models\Style;
 use App\Support\PageTitle;
+use App\Support\Summaries;
 use Illuminate\Database\Eloquent\Collection;
 
 class PageDetailPresenter
@@ -59,7 +61,8 @@ class PageDetailPresenter
             'title' => PageTitle::display($page),
             'label' => PageCardPresenter::label($page),
             'path' => $page->path ?: '/',
-            'description' => $page->description,
+            // The editor's description, else a TLDR built from our data.
+            'description' => self::summary($page),
             'liveUrl' => $page->url,
             'type' => $page->pageType ? ['name' => $page->pageType->name, 'slug' => $page->pageType->slug] : null,
             'website' => PageCardPresenter::website($website),
@@ -68,6 +71,16 @@ class PageDetailPresenter
             'devices' => self::devices($page),
             'sections' => $sections->map(fn (Section $section) => self::section($section))->values()->all(),
         ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 1b. summary()
+    // ──────────────────────────────────────────────
+    // Shared with the meta description in PageController, so the page and
+    // Google show the same two sentences.
+    public static function summary(Page $page): string
+    {
+        return Summaries::page($page, array_column(self::devices($page), 'label'));
     }
 
     // ──────────────────────────────────────────────

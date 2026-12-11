@@ -179,6 +179,18 @@ describe('PageView', () => {
         ).toHaveLength(2);
     });
 
+    it('shows the TLDR under the heading only when there is one', () => {
+        const tldr =
+            'Acme Home is the home page of Acme, at acme.test. It has 2 sections.';
+        const { rerender } = render(
+            <PageView page={page({ description: tldr })} seo={seo} />,
+        );
+        expect(screen.getByText(tldr)).toBeTruthy();
+
+        rerender(<PageView page={page()} seo={seo} />);
+        expect(screen.queryByText(tldr)).toBeNull();
+    });
+
     it('offers a full page download in the section list', () => {
         render(<PageView page={page()} seo={seo} />);
 

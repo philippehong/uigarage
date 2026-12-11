@@ -24,6 +24,7 @@ use App\Models\Page;
 use App\Models\Style;
 use App\Models\Website;
 use App\Support\PageCategories;
+use App\Support\Summaries;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -55,13 +56,15 @@ class WebsiteController extends Controller
         abort_if($website->published_at === null || $pages->isEmpty(), 404);
 
         $website->loadMissing(['industry', 'styles']);
+        // The TLDR under the heading and in the meta description (SEO).
+        $summary = Summaries::website($website, $pages);
 
         return Inertia::render('sites/show', [
             'website' => [
                 'name' => $website->name,
                 'domain' => $website->domain,
                 'icon' => PageCardPresenter::icon($website),
-                'description' => $website->description,
+                'description' => $summary,
                 'industry' => $website->industry ? [
                     'name' => $website->industry->name,
                     'href' => route('pages.index', ['industry' => $website->industry->slug]),
@@ -80,7 +83,7 @@ class WebsiteController extends Controller
             'categories' => $this->categories($pages),
             'seo' => [
                 'title' => "{$website->name} website pages",
-                'description' => Str::limit($website->description ?: "Pages of {$website->name}, captured from the live site with every section outlined and tagged.", 155),
+                'description' => Str::limit($summary, 160),
                 'canonical' => route('sites.show', ['website' => $website->slug]),
                 'noindex' => false,
                 'image' => PageCardPresenter::card($pages->first())['src'] ?? null,
