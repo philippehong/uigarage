@@ -52,6 +52,7 @@ class StationWorker
                 // Older servers send no lessons; the script then uses its
                 // plain rules.
                 'lessons' => $work['lessons'] ?? null,
+                'only_listed' => (bool) ($work['only_listed'] ?? false),
             ]);
         } catch (CaptureRunnerException $e) {
             Log::error('Capture script failed', ['website_id' => $website['id'], 'error' => $e->getMessage()]);

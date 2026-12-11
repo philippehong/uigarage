@@ -34,6 +34,7 @@ use App\Models\Style;
 use App\Models\User;
 use App\Models\Website;
 use App\Services\Review\PageReviewService;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -298,5 +299,25 @@ class ReviewScreenTest extends TestCase
         $this->actingAs(User::factory()->editor()->create())
             ->get(route('review.master', ['page' => $page, 'device' => 'mobile']))
             ->assertNotFound();
+    }
+
+    public function test_a_rejected_section_can_retake_the_screenshot(): void
+    {
+        // Arrange - a rejected section shows the button
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+        $section = $page->sections()->firstOrFail();
+        $section->forceFill(['is_hidden' => true, 'rejection_reason' => 'Video still loading'])->save();
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
+        $key = array_key_first($component->get('data.sections'));
+        $action = TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.retake");
+
+        // Act
+        $component->assertActionVisible($action)->callAction($action);
+
+        // Assert - queued, back to the list
+        $this->assertSame(PageStatus::Queued, $page->refresh()->status);
+        $this->assertFalse($section->refresh()->is_hidden);
+        $component->assertRedirect(PageResource::getUrl('index'));
     }
 }

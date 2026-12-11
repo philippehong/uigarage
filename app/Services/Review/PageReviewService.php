@@ -5,8 +5,8 @@
  *
  * Everything an editor does on the review screen: save edits (keeping the
  * AI's original values for accuracy stats), reject single sections with
- * a reason, approve and reject pages, approve a whole website, and
- * unpublish a page.
+ * a reason, approve and reject pages, approve a whole website,
+ * unpublish a page, and send a page back for a new screenshot.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -17,6 +17,7 @@
  * 5. reject()         - in_review -> rejected, with a reason
  * 6. approveWebsite() - approve every ready page of a website at once
  * 7. unpublish()      - published -> in_review, off the public site
+ * 8. retake()         - back to the station for a new screenshot
  * ---------------------------------------------------------
  *
  * @see App\Filament\Resources\Pages\Pages\ReviewPage - the screen
@@ -27,6 +28,7 @@ namespace App\Services\Review;
 
 use App\Enums\KeywordStatus;
 use App\Enums\PageStatus;
+use App\Enums\WebsiteStatus;
 use App\Exceptions\InvalidPageTransitionException;
 use App\Jobs\PublishPageJob;
 use App\Models\Keyword;
@@ -275,6 +277,44 @@ class PageReviewService
             $page->status = PageStatus::InReview;
             $page->published_at = null;
             $page->save();
+        });
+    }
+
+    // ──────────────────────────────────────────────
+    // 8. retake()
+    // ──────────────────────────────────────────────
+    // Sends the page back to the station for a new screenshot, for a
+    // section that came out wrong (a video still loading, a cookie
+    // banner). The station captures the whole page again and its result
+    // replaces every section, so review edits on this page are lost.
+    // The section that asked for the retake is un-rejected first:
+    // otherwise CaptureLessons would tell the station to skip its heading.
+    public function retake(Page $page, ?int $sectionId = null): void
+    {
+        if (! in_array($page->status, [PageStatus::InReview, PageStatus::Rejected], true)) {
+            throw new InvalidPageTransitionException("Only pages in review or rejected can be captured again. This page is {$page->status->label()}.");
+        }
+
+        $website = $page->website;
+        if ($website->status === WebsiteStatus::Capturing) {
+            throw new InvalidPageTransitionException("The station is capturing {$website->name} right now. Try again when it finishes.");
+        }
+
+        DB::transaction(function () use ($page, $website, $sectionId) {
+            if ($sectionId !== null) {
+                $page->sections()->whereKey($sectionId)->update(['is_hidden' => false, 'rejection_reason' => null]);
+            }
+
+            $page->status = PageStatus::Queued;
+            $page->failed_step = null;
+            $page->failure_reason = null;
+            $page->failure_message = null;
+            $page->save();
+
+            // The station claims websites, not pages. Only this page is
+            // queued, so NextWebsiteController sends it alone.
+            $website->status = WebsiteStatus::Queued;
+            $website->save();
         });
     }
 
