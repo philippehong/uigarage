@@ -97,10 +97,11 @@ export default function PageCard({
 // ──────────────────────────────────────────────
 // 2. PageCardGrid
 // ──────────────────────────────────────────────
-// 1 column under 640, 2 under 1024, 3 under 1280, 4 above (DESIGN.md).
+// 1 column under 640, 2 under 1024, 3 above (DESIGN.md). Three wide
+// columns keep each screenshot big enough to read.
 export function PageCardGrid({ children }: { children: ReactNode }) {
     return (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {children}
         </div>
     );
@@ -109,7 +110,8 @@ export function PageCardGrid({ children }: { children: ReactNode }) {
 // ──────────────────────────────────────────────
 // 3. SkeletonGrid
 // ──────────────────────────────────────────────
-export function SkeletonGrid({ count = 8 }: { count?: number }) {
+// 9 fills three full rows of three.
+export function SkeletonGrid({ count = 9 }: { count?: number }) {
     return (
         <PageCardGrid>
             {Array.from({ length: count }, (_, index) => (

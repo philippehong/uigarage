@@ -99,7 +99,7 @@ function Results({
         Object.values(filters.active).some((values) => values.length > 0);
 
     if (navigating) {
-        return <SkeletonGrid count={Math.min(8, sites.items.length || 8)} />;
+        return <SkeletonGrid count={Math.min(9, sites.items.length || 9)} />;
     }
 
     if (sites.items.length === 0) {
