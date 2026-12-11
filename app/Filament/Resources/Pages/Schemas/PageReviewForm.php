@@ -25,7 +25,6 @@
 
 namespace App\Filament\Resources\Pages\Schemas;
 
-use App\Enums\PageStatus;
 use App\Filament\Support\TaxonomyOptions;
 use App\Models\Page;
 use App\Models\Section as SectionModel;
@@ -61,7 +60,7 @@ class PageReviewForm
                     self::pageFields(),
                     self::websiteFields(),
                     self::sectionsField(),
-                ])->disabled(fn (?Page $record) => $record?->status !== PageStatus::InReview),
+                ])->disabled(fn (?Page $record) => ! ($record?->status->tagsAreEditable() ?? false)),
             ]);
     }
 
@@ -188,7 +187,10 @@ class PageReviewForm
                 // records why, so the tagger can learn (review:lessons).
                 Toggle::make('is_hidden')
                     ->label('Reject this section')
-                    ->helperText('Rejected sections are never published.')
+                    ->helperText(fn (?Page $record) => ($record?->status->sectionsAreLocked() ?? false)
+                        ? 'This page is live. Unpublish it first to reject or restore a section.'
+                        : 'Rejected sections are never published.')
+                    ->disabled(fn (?Page $record) => $record?->status->sectionsAreLocked() ?? false)
                     ->live(),
                 Textarea::make('rejection_reason')
                     ->label('Why is this section rejected?')

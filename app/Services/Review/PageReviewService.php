@@ -81,7 +81,16 @@ class PageReviewService
     /** @param array<string, mixed> $data the review form state */
     public function saveEdits(Page $page, array $data, bool $includeWebsite): void
     {
-        DB::transaction(function () use ($page, $data, $includeWebsite) {
+        // The server enforces what the form shows: a page still capturing
+        // has nothing an editor should change yet.
+        if (! $page->status->tagsAreEditable()) {
+            throw new InvalidPageTransitionException("This page cannot be edited while it is {$page->status->label()}.");
+        }
+
+        // On a live page, which sections show is fixed by its images.
+        $lockSections = $page->status->sectionsAreLocked();
+
+        DB::transaction(function () use ($page, $data, $includeWebsite, $lockSections) {
             $page->page_type_id = $data['page_type_id'] ?? $page->page_type_id;
             $page->description = $data['description'] ?? null;
             $page->save();
@@ -106,7 +115,7 @@ class PageReviewService
                 // An id from another page is ignored: the form can only edit
                 // this page's sections.
                 if ($section !== null) {
-                    $this->saveSection($section, (array) $sectionData);
+                    $this->saveSection($section, (array) $sectionData, $lockSections);
                 }
             }
         });
@@ -119,8 +128,14 @@ class PageReviewService
     // into ai_suggestions. Later edits leave that copy alone, so it always
     // holds what the model said, which is what accuracy stats need.
     /** @param array<string, mixed> $data */
-    private function saveSection(Section $section, array $data): void
+    private function saveSection(Section $section, array $data, bool $lockVisibility = false): void
     {
+        // Keep the current reject state on a live page, whatever was sent.
+        if ($lockVisibility) {
+            $data['is_hidden'] = $section->is_hidden;
+            $data['rejection_reason'] = $section->rejection_reason;
+        }
+
         $suggestions = $section->ai_suggestions ?? [];
 
         $remember = function (string $field, mixed $before, mixed $after) use (&$suggestions): void {

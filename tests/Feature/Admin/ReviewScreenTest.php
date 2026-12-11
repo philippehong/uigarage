@@ -19,6 +19,8 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\Device;
 use App\Enums\PageStatus;
+use App\Exceptions\InvalidPageTransitionException;
+use App\Filament\Resources\Pages\PageResource;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Filament\Resources\Pages\Pages\ReviewPage;
 use App\Filament\Resources\Pages\Schemas\PageReviewForm;
@@ -31,6 +33,7 @@ use App\Models\Section;
 use App\Models\Style;
 use App\Models\User;
 use App\Models\Website;
+use App\Services\Review\PageReviewService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -158,17 +161,53 @@ class ReviewScreenTest extends TestCase
         $this->assertSame('Cookie banner covers the hero', $page->rejection_reason);
     }
 
-    public function test_a_published_page_is_read_only(): void
+    public function test_a_published_page_stays_editable(): void
+    {
+        // Arrange - a live page with one live section
+        $this->actingAs(User::factory()->editor()->create());
+        $industry = Industry::factory()->create(['parent_id' => Industry::factory()->create()->id]);
+        $page = Page::factory()->published()->for(Website::factory()->published()->state(['industry_id' => $industry->id]))
+            ->create(['page_type_id' => PageType::factory()->create()->id]);
+        $section = Section::factory()->published()->for($page)->create(['title' => null, 'is_hidden' => false]);
+
+        // Act - rename the section, and try to reject it through the form
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
+            ->assertActionHidden('approve')
+            ->assertFormFieldIsEnabled('page_type_id');
+        $itemKey = array_key_first($component->get('data.sections'));
+        $component
+            ->set("data.sections.{$itemKey}.title", 'Product walkthrough')
+            ->set("data.sections.{$itemKey}.is_hidden", true)
+            ->set("data.sections.{$itemKey}.rejection_reason", 'Not wanted')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        // Assert - the name changed, the page is still live, the section still shows
+        $section->refresh();
+        $this->assertSame('Product walkthrough', $section->title);
+        $this->assertFalse($section->is_hidden);
+        $this->assertSame(PageStatus::Published, $page->refresh()->status);
+    }
+
+    public function test_a_queued_page_is_read_only(): void
     {
         // Arrange
         $this->actingAs(User::factory()->editor()->create());
-        $page = Page::factory()->published()->create();
+        $page = Page::factory()->create(['status' => PageStatus::Queued]);
 
-        // Act + Assert
+        // Act + Assert - the form is locked and the service refuses edits
         Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
-            ->assertActionHidden('approve')
-            ->assertActionHidden('reject')
             ->assertFormFieldIsDisabled('page_type_id');
+        $this->expectException(InvalidPageTransitionException::class);
+        app(PageReviewService::class)->saveEdits($page, [], includeWebsite: false);
+    }
+
+    public function test_row_buttons_say_review_edit_or_open(): void
+    {
+        $this->assertSame('Review', PageResource::actionLabel(Page::factory()->inReview()->make()));
+        $this->assertSame('Edit', PageResource::actionLabel(Page::factory()->make(['status' => PageStatus::Published])));
+        $this->assertSame('Edit', PageResource::actionLabel(Page::factory()->make(['status' => PageStatus::Approved])));
+        $this->assertSame('Open', PageResource::actionLabel(Page::factory()->make(['status' => PageStatus::Capturing])));
     }
 
     public function test_section_boxes_link_to_their_settings(): void

@@ -11,6 +11,8 @@
  * 1. Cases                  - queued .. rejected
  * 2. acceptsStationWrites() - can the station still (re)post this page?
  * 3. label() / color()      - admin display
+ * 4. tagsAreEditable()      - can an editor change tags and names?
+ * 5. sectionsAreLocked()    - is the set of visible sections fixed?
  * ---------------------------------------------------------
  *
  * @see specs/001-first-real-slice/data-model.md - allowed transitions
@@ -67,5 +69,27 @@ enum PageStatus: string
             self::Approved, self::Published => 'success',
             self::Failed, self::Rejected => 'danger',
         };
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. tagsAreEditable()
+    // ──────────────────────────────────────────────
+    // Tags, names and descriptions can be fixed at any time after capture,
+    // also once a page is live: the public pages read them straight from
+    // the database. Queued, capturing and failed pages have nothing to edit.
+    public function tagsAreEditable(): bool
+    {
+        return in_array($this, [self::InReview, self::Approved, self::Published, self::Rejected], true);
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. sectionsAreLocked()
+    // ──────────────────────────────────────────────
+    // Publishing builds images for the visible sections only. Showing a
+    // section again afterwards would show one with no image, so on an
+    // approved or published page, rejecting sections needs Unpublish first.
+    public function sectionsAreLocked(): bool
+    {
+        return in_array($this, [self::Approved, self::Published], true);
     }
 }
