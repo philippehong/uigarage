@@ -50,7 +50,7 @@
 - [x] T045 [US6] `PageResultRequest` + `StationResultWriter`: validate and store meta; resize OG image to max 1,200 px AVIF on the public disk; test `tests/Feature/Station/PageResultMetaTest.php` (stored, bad file type rejected, old payload still passes)
 - [x] T046 [US6] `PageDetailPresenter` adds `social` (public image URL, OG title, OG description; no paths); `components/public/social-preview-card.tsx` on the page view, hidden when empty; PHPUnit + Vitest
 - [x] T047 [US6] Review screen shows the meta and OG image read-only; test in the review screen test
-- [ ] T048 [US6] US3 indexes `original_title` and meta description with the page's sections (add to T031)
+- [x] T048 [US6] US3 indexes `original_title` and meta description with the page's sections (add to T031)
 - [x] T049a [US6] Page type auto-fill (Philippe, 2026-12-11): address rules (incl. /homepage), then title, OG title and h1 rules (`App\Support\PageTypeGuesser`), then the AI for pages still untyped; `websites:autofill` and `pages:fetch-meta` backfill
 - [x] T049 [US6] Auto-fill website details (Philippe, 2026-12-11): website description from the home page meta or OG description; the tagger (claude-cli or codex-cli, no API spend) suggests main industry, second industry and styles for the editor to confirm; backfill existing sites (Stripe, GitHub, Linear); tests
 
@@ -62,12 +62,12 @@
 
 ## Phase 5: User Story 3 - Text search (P3, PR 4, branch `feature/text-search`)
 
-- [ ] T029 [US3] `composer require laravel/scout`, `config/scout.php` (driver `database`), `.env.example`; migration `sections.search_text` + MySQL-only full-text index
-- [ ] T030 [P] [US3] `station/lib/text.mjs` (R9) + Vitest on fixture DOM; `sections.mjs` adds `structured_data.text`; request validation (max 5,000) + test
-- [ ] T031 [US3] `Section` searchable (`toSearchableArray`, `shouldBeSearchable`, `SearchUsingFullText`); `search_text` filled in `StationResultWriter`; test visibility rules
-- [ ] T032 [P] [US3] `sections:index-text` (from layout tree + copy) + test
-- [ ] T033 [US3] `app/Services/PublicSite/SectionTextSearch.php`: replaces spec 005's LIKE `q` in `BrowseFilters`/suggest/preview, returns pages with snippet and first matching section slug; tests (heading text in top 5, hidden/unpublished never, filters respected)
-- [ ] T034 [US3] Dialog "Words in screenshots" rows show the snippet; result links to the section anchor; Vitest
+- [x] T029 [US3] (Done without Scout: `SectionTextSearch` uses MySQL FULLTEXT in boolean mode plus LIKE per word, LIKE alone on SQLite. One less package; swap to Scout later if we move to Meilisearch.) `composer require laravel/scout`, `config/scout.php` (driver `database`), `.env.example`; migration `sections.search_text` + MySQL-only full-text index
+- [x] T030 [P] [US3] `station/lib/text.mjs` (R9) + Vitest on fixture DOM; `sections.mjs` adds `structured_data.text`; request validation (max 5,000) + test
+- [x] T031 [US3] `Section` searchable (`toSearchableArray`, `shouldBeSearchable`, `SearchUsingFullText`); `search_text` filled in `StationResultWriter`; test visibility rules
+- [x] T032 [P] [US3] `sections:index-text` (from layout tree + copy) + test
+- [x] T033 [US3] (Order stays newest first, like /pages; relevance ranking left for later.) `app/Services/PublicSite/SectionTextSearch.php`: replaces spec 005's LIKE `q` in `BrowseFilters`/suggest/preview, returns pages with snippet and first matching section slug; tests (heading text in top 5, hidden/unpublished never, filters respected)
+- [x] T034 [US3] Dialog "Words in screenshots" rows show the snippet; result links to the section anchor; Vitest
 
 ## Phase 6: User Story 4 - Style card (P4, PR 5, branch `feature/section-style-card`)
 

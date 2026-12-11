@@ -989,6 +989,11 @@ function PreviewPane({
                             {page.website.name}
                         </span>
                     </span>
+                    {page.match ? (
+                        <p className="line-clamp-2 text-small text-ink-muted">
+                            {page.match.snippet}
+                        </p>
+                    ) : null}
                 </div>
             ))}
             {preview.data && items.length === 0 ? (

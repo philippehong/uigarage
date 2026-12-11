@@ -28,6 +28,7 @@ use App\Models\Page;
 use App\Models\PageType;
 use App\Models\SectionType;
 use App\Models\Style;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Validator;
@@ -104,7 +105,16 @@ class PageResultRequest extends FormRequest
             'sections.*.colors.accent' => ['nullable', 'string', 'max:32'],
             'sections.*.colors.tones' => ['sometimes', 'array', 'max:2'],
             'sections.*.colors.tones.*' => ['string', 'max:32'],
-            'sections.*.structured_data' => ['nullable', 'array'],
+            // The words on screen (structured_data.text) feed text search;
+            // station/lib/text.mjs caps them at 5,000. Checked by a closure,
+            // because a rule on a child key would make validated() keep
+            // only that child and drop the rest of structured_data.
+            'sections.*.structured_data' => ['nullable', 'array', function (string $attribute, mixed $value, Closure $fail) {
+                $text = is_array($value) ? ($value['text'] ?? null) : null;
+                if ($text !== null && (! is_string($text) || mb_strlen($text) > 5000)) {
+                    $fail('The section text must be a string of at most 5,000 characters.');
+                }
+            }],
             'sections.*.uncertain_fields' => ['sometimes', 'array'],
             'sections.*.uncertain_fields.*' => ['string', 'in:section_type,title,description,styles,keywords,colors,layout_notes'],
         ];

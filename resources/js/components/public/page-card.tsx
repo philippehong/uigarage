@@ -5,10 +5,13 @@
  * the website and the page type. The whole card is one link to the page
  * view (spec 002, US1). On a website's own page every card is the same
  * site, so the "path" variant shows the URL path ("/pricing") instead.
+ * After a word search the card quotes the section that matched, and its
+ * link opens the page on that section.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. PageCard      - the card
+ *    MatchQuote    - the words a search found, under the card
  * 2. PageCardGrid  - the responsive grid around cards
  * 3. SkeletonGrid  - loading state in the real layout
  * ---------------------------------------------------------
@@ -89,8 +92,22 @@ export default function PageCard({
                         </span>
                     </figcaption>
                 )}
+                {page.match ? (
+                    <MatchQuote snippet={page.match.snippet} />
+                ) : null}
             </figure>
         </Link>
+    );
+}
+
+// The words a search matched, two lines at most. Plain text: React
+// escapes it, so nothing from a captured site can become markup.
+export function MatchQuote({ snippet }: { snippet: string }) {
+    return (
+        <p className="line-clamp-2 px-1 pt-2 text-small text-ink-muted">
+            <span className="sr-only">Says: </span>
+            {snippet}
+        </p>
     );
 }
 

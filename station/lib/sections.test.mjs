@@ -496,6 +496,7 @@ describe('buildSections with structures', () => {
         expect(Object.keys(section.structured_data)).toEqual([
             'copy',
             'counts',
+            'text',
         ]);
     });
 
@@ -517,6 +518,53 @@ describe('buildSections with structures', () => {
 // ──────────────────────────────────────────────
 // headingKey()
 // ──────────────────────────────────────────────
+describe('buildSections text for search', () => {
+    it('stores the words, image alts and icon labels as structured_data.text', () => {
+        const [section] = buildSections(
+            [
+                block({
+                    top: 0,
+                    searchParts: [
+                        'Pay  online\nfast',
+                        'Card reader photo',
+                        'Search',
+                    ],
+                }),
+            ],
+            SIZES,
+        );
+
+        expect(section.structured_data.text).toBe(
+            'Pay online fast Card reader photo Search',
+        );
+    });
+
+    it('keeps the text of both halves when same-type sections merge', () => {
+        const lessons = {
+            type_by_heading: { one: 'pricing-table', two: 'pricing-table' },
+        };
+        const sections = buildSections(
+            [
+                block({
+                    top: 0,
+                    headings: ['One'],
+                    searchParts: ['Starter plan'],
+                }),
+                block({
+                    top: 600,
+                    headings: ['Two'],
+                    searchParts: ['Team plan'],
+                }),
+            ],
+            SIZES,
+            lessons,
+        );
+
+        expect(sections).toHaveLength(1);
+        expect(sections[0].structured_data.text).toBe('Starter plan Team plan');
+    });
+});
+
 describe('headingKey', () => {
     it('matches the server: lowercase, spaces collapsed, 120 chars', () => {
         expect(headingKey('  What our\n Customers  SAY ')).toBe(
