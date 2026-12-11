@@ -59,6 +59,12 @@ class StyleSample
 
     public int $sectionCount = 0;
 
+    /** Sections captured with a layout tree (style data). Older ones have none. */
+    public int $styledSectionCount = 0;
+
+    /** @var array<int, true> pages with at least one styled section */
+    public array $styledPageIds = [];
+
     /** @var array<int, true> */
     public array $pageIds = [];
 
@@ -79,6 +85,8 @@ class StyleSample
         if (! is_array($tree)) {
             return;
         }
+        $this->styledSectionCount++;
+        $this->styledPageIds[$section->page_id] = true;
 
         foreach (TextNode::fromTree($tree, $section->id) as $node) {
             if ($node->type === 'button') {
