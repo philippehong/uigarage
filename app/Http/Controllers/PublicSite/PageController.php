@@ -55,14 +55,10 @@ class PageController extends Controller
     /** @return array<string, mixed> */
     private function seo(Page $page): array
     {
-        $label = PageCardPresenter::label($page);
-        $visible = $page->visibleSections();
-        $sections = $visible->map(fn ($section) => Str::lower($section->sectionType->name))->unique()->take(4)->implode(', ');
-
         return [
             // "GitHub Pricing page design"; the layout adds " - UI Garage".
             'title' => PageTitle::seo($page),
-            'description' => Str::limit($page->description ?: "The {$label}, captured from the live site and split into sections".($sections !== '' ? ": {$sections}." : '.'), 155),
+            'description' => Str::limit(PageDetailPresenter::summary($page), 160),
             'canonical' => PageCardPresenter::url($page),
             'noindex' => false,
             'image' => PageCardPresenter::card($page)['src'] ?? null,

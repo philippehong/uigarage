@@ -11,7 +11,7 @@
  * 1. Types          - page props
  * 2. useAnchor()    - read the hash, scroll, highlight for 2 seconds
  * 3. PageView       - the page
- * 4. Header         - title, website icon and link, live link, category groups
+ * 4. Header         - title, TLDR, website icon and link, live link, category groups
  * 5. DeviceTabs     - icon + label, only when the page has 2+ devices
  * 6. SiblingNav     - previous and next page of the same website
  * 7. livePath()     - "github.com/pricing" for the live link
@@ -172,6 +172,12 @@ function Header({ page, seo }: Props) {
         <div className="grid gap-3">
             <Crumbs items={seo.breadcrumbs} />
             <h1 className="text-h1">{page.title}</h1>
+            {/* Two-sentence TLDR, also the meta description (SEO). */}
+            {page.description ? (
+                <p className="max-w-prose text-body-l text-ink-muted">
+                    {page.description}
+                </p>
+            ) : null}
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted">
                 <Link
                     href={page.website.url}
