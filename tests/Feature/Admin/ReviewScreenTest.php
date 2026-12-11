@@ -327,4 +327,26 @@ class ReviewScreenTest extends TestCase
         $this->assertSame('Video still loading', $page->retake_reason);
         $component->assertRedirect(PageResource::getUrl('index'));
     }
+
+    public function test_retake_uses_the_rejection_reason_already_written(): void
+    {
+        // Arrange - the editor rejected the section and wrote why
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
+        $key = array_key_first($component->get('data.sections'));
+        $component->fillForm([
+            "sections.{$key}.is_hidden" => true,
+            "sections.{$key}.rejection_reason" => "A section can't be just a small title",
+        ]);
+
+        // Act - no second reason typed in the modal
+        $component->callAction(TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.retake"));
+
+        // Assert - queued with the reason from the section
+        $page->refresh();
+        $component->assertHasNoActionErrors();
+        $this->assertSame(PageStatus::Queued, $page->status);
+        $this->assertSame("A section can't be just a small title", $page->retake_reason);
+    }
 }

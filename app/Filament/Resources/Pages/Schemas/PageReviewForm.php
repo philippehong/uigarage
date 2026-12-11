@@ -158,8 +158,11 @@ class PageReviewForm
             ->icon('heroicon-o-camera')
             ->color('gray')
             ->modalHeading('Reject and retake the screenshot')
-            ->modalDescription('The station captures the whole page again and splits it into new sections. Edits and other rejections on this page are replaced.')
-            ->schema([
+            ->modalDescription(fn (Get $get): string => 'The station captures the whole page again and splits it into new sections. Edits and other rejections on this page are replaced.'
+                .(filled($get('rejection_reason')) ? " Reason: {$get('rejection_reason')}" : ''))
+            // Asked once only: when the editor already rejected this section
+            // and wrote why, that reason is used and the modal just confirms.
+            ->schema(fn (Get $get): array => filled($get('rejection_reason')) ? [] : [
                 Textarea::make('reason')
                     ->label('Why retake it?')
                     ->placeholder('For example: the video had not loaded yet.')
@@ -174,7 +177,7 @@ class PageReviewForm
                 }
 
                 try {
-                    app(PageReviewService::class)->retake($record, (int) $get('id') ?: null, (string) $data['reason']);
+                    app(PageReviewService::class)->retake($record, (int) $get('id') ?: null, trim((string) ($data['reason'] ?? '')) ?: (string) $get('rejection_reason'));
                 } catch (InvalidPageTransitionException $exception) {
                     Notification::make()->danger()->title('Could not retake the screenshot')->body($exception->getMessage())->send();
 
