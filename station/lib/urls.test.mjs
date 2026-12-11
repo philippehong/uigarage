@@ -206,6 +206,17 @@ describe('pickPagesToCapture with a main navigation', () => {
         ).toEqual(['https://a.com/', 'https://a.com/pricing']);
     });
 
+    it('never picks a page the server already has', () => {
+        const nav = [
+            'https://stripe.com/au/pricing',
+            'https://stripe.com/au/billing',
+        ];
+
+        expect(
+            pickPagesToCapture([], [], 25, '/au', nav, ['/au/pricing']),
+        ).toEqual(['https://stripe.com/au/billing']);
+    });
+
     it('compares navigation paths without the locale', () => {
         const nav = ['https://stripe.com/au', 'https://stripe.com/au/billing'];
 

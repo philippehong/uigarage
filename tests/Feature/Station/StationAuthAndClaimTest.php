@@ -88,6 +88,23 @@ class StationAuthAndClaimTest extends TestCase
             ->assertJsonPath('pages.0.id', $retake->id);
     }
 
+    public function test_find_new_pages_lets_the_station_read_the_menu_and_skip_known_pages(): void
+    {
+        // Arrange - a website with one page in review, queued by "Find new pages"
+        $headers = $this->stationHeaders();
+        $website = Website::factory()->create(['status' => WebsiteStatus::Queued]);
+        $website->forceFill(['find_new_pages' => true])->save();
+        Page::factory()->inReview()->for($website)->create(['path' => '/pricing']);
+
+        // Act
+        $response = $this->postJson('/api/station/next', [], $headers);
+
+        // Assert - discovery is on, and the page we have is on the skip list
+        $response->assertOk()
+            ->assertJsonPath('only_listed', false)
+            ->assertJsonPath('skip_paths', ['/pricing']);
+    }
+
     public function test_next_claims_the_oldest_queued_website_with_its_home_page(): void
     {
         // Arrange

@@ -52,6 +52,8 @@ class WebsiteFinishController extends StationController
             ->exists();
 
         $website->status = $anyReviewable ? WebsiteStatus::InReview : WebsiteStatus::Failed;
+        // "Find new pages" is a one-time request: the next run is a retake again.
+        $website->find_new_pages = false;
         $website->save();
 
         // The server fetches the icon itself (a few small downloads), so the

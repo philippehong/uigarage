@@ -18,6 +18,7 @@
  * 6. approveWebsite() - approve every ready page of a website at once
  * 7. unpublish()      - published -> in_review, off the public site
  * 8. retake()         - back to the station for a new screenshot
+ * 9. findNewPages()   - queue a website to capture the menu pages it lacks
  * ---------------------------------------------------------
  *
  * @see App\Filament\Resources\Pages\Pages\ReviewPage - the screen
@@ -324,6 +325,24 @@ class PageReviewService
             $website->status = WebsiteStatus::Queued;
             $website->save();
         });
+    }
+
+    // ──────────────────────────────────────────────
+    // 9. findNewPages()
+    // ──────────────────────────────────────────────
+    // A website captured before the station read the main navigation
+    // (or one whose menu changed) has pages we never took. This queues
+    // it once: the station reads the menu, skips every page we already
+    // have, and captures the rest. Pages in review are left untouched.
+    public function findNewPages(Website $website): void
+    {
+        if (in_array($website->status, [WebsiteStatus::Queued, WebsiteStatus::Capturing], true)) {
+            throw new InvalidPageTransitionException("{$website->name} is already waiting for the station.");
+        }
+
+        $website->find_new_pages = true;
+        $website->status = WebsiteStatus::Queued;
+        $website->save();
     }
 
     private function ensureInReview(Page $page): void

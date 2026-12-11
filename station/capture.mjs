@@ -655,6 +655,7 @@ async function main() {
             Math.max(1, input.max_pages ?? 25),
             prefix,
             input.only_listed ? [] : navLinks,
+            input.skip_paths ?? [],
         );
         log(`${domain}: capturing ${urls.length} page(s)`);
 

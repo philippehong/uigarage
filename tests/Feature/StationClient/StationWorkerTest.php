@@ -48,7 +48,7 @@ class StationWorkerTest extends TestCase
         // Arrange - one claimable website, a script that returns one good
         // page and one blocked page
         Http::fake([
-            'ui.test/api/station/next' => Http::response(['website' => ['id' => 7, 'domain' => 'linear.app', 'name' => 'Linear'], 'pages' => [['id' => 1, 'url' => 'https://linear.app/', 'path' => '/']], 'lessons' => ['version' => 1, 'type_by_heading' => [], 'skip_headings' => ['join us at sessions']], 'only_listed' => true]),
+            'ui.test/api/station/next' => Http::response(['website' => ['id' => 7, 'domain' => 'linear.app', 'name' => 'Linear'], 'pages' => [['id' => 1, 'url' => 'https://linear.app/', 'path' => '/']], 'lessons' => ['version' => 1, 'type_by_heading' => [], 'skip_headings' => ['join us at sessions']], 'only_listed' => true, 'skip_paths' => ['/pricing']]),
             'ui.test/api/station/websites/7/pages' => Http::sequence()->push(['id' => 1])->push(['id' => 2], 201),
             'ui.test/api/station/*' => Http::response(['ok' => true]),
         ]);
@@ -77,6 +77,7 @@ class StationWorkerTest extends TestCase
         // The lessons from the server reach the capture script.
         Process::assertRan(fn ($process) => str_contains((string) $process->input, '"skip_headings":["join us at sessions"]'));
         Process::assertRan(fn ($process) => str_contains((string) $process->input, '"only_listed":true'));
+        Process::assertRan(fn ($process) => str_contains((string) $process->input, '"skip_paths":["\\/pricing"]'));
     }
 
     // ──────────────────────────────────────────────

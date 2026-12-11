@@ -53,6 +53,8 @@ class StationWorker
                 // plain rules.
                 'lessons' => $work['lessons'] ?? null,
                 'only_listed' => (bool) ($work['only_listed'] ?? false),
+                // Pages the server already has, so "Find new pages" skips them.
+                'skip_paths' => $work['skip_paths'] ?? [],
             ]);
         } catch (CaptureRunnerException $e) {
             Log::error('Capture script failed', ['website_id' => $website['id'], 'error' => $e->getMessage()]);

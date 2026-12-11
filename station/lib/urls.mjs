@@ -125,6 +125,7 @@ function pathWithoutLocale(url, prefix) {
 // 5. pickPagesToCapture()
 // ──────────────────────────────────────────────
 // Pages the server already knows always come first (they carry an id).
+// skipPaths are pages already captured, never picked again.
 // Then every page in the main navigation, in menu order: that is where
 // a site lists its top pages (Stripe: Payments, Billing, Connect...).
 // Account and legal pages are skipped, and so are deep paths
@@ -141,9 +142,14 @@ export function pickPagesToCapture(
     max,
     prefix = '',
     navUrls = [],
+    skipPaths = [],
 ) {
     const chosen = [];
-    const seen = new Set();
+    // Pages the server already has (in review or published) count as
+    // seen, so "Find new pages" never captures them again.
+    const seen = new Set(
+        skipPaths.map((path) => pathWithoutLocale(path, prefix)),
+    );
 
     const add = (url) => {
         const key = pathWithoutLocale(url, prefix);
