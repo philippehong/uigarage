@@ -183,6 +183,54 @@ describe('StyleGuidePage', () => {
         expect(screen.queryByText('Pro is coming soon')).toBeNull();
     });
 
+    it('explains a guide with no style data instead of empty blocks', () => {
+        render(
+            <StyleGuidePage
+                {...base}
+                guide={{
+                    ...free,
+                    built_from: {
+                        pages: 7,
+                        sections: 55,
+                        styled_pages: 0,
+                        styled_sections: 0,
+                    },
+                }}
+                locked={[]}
+                is_pro
+                downloads={[{ format: 'css', href: '/x' }]}
+            />,
+        );
+
+        expect(screen.getByText('No style data yet')).toBeTruthy();
+        expect(screen.getByText(/7 pages were captured before/)).toBeTruthy();
+        expect(screen.queryByRole('heading', { name: 'Fonts' })).toBeNull();
+        expect(screen.queryByRole('list', { name: 'Downloads' })).toBeNull();
+    });
+
+    it('says how many pages the guide used when some lack style data', () => {
+        render(
+            <StyleGuidePage
+                {...base}
+                guide={{
+                    ...free,
+                    built_from: {
+                        pages: 9,
+                        sections: 60,
+                        styled_pages: 2,
+                        styled_sections: 10,
+                    },
+                }}
+                locked={[]}
+                is_pro={false}
+                downloads={[]}
+            />,
+        );
+
+        expect(screen.getByText('Built from 2 of 9 pages')).toBeTruthy();
+        expect(screen.getByRole('heading', { name: 'Fonts' })).toBeTruthy();
+    });
+
     it('explains when no font is recorded yet', () => {
         render(
             <StyleGuidePage

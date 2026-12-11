@@ -11,6 +11,7 @@
  * 1. Types        - page props
  * 2. StyleGuide   - header, summary, then one block per part
  * 3. Locked       - ProLock with the wording for one part
+ * 4. MissingData  - notice when some or all pages have no style data
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/style-guide/parts, components/public/pro-lock
@@ -62,6 +63,9 @@ export default function StyleGuidePage({
     seo,
 }: Props) {
     const built = guide.built_from;
+    // Guides built before styled_pages existed count every page as styled.
+    const styledPages = built.styled_pages ?? built.pages;
+    const hasData = styledPages > 0;
 
     return (
         <>
@@ -92,49 +96,56 @@ export default function StyleGuidePage({
                             </p>
                         </div>
                     </div>
-                    <p className="max-w-prose text-body-l text-ink-muted">
-                        {guide.summary}
-                    </p>
-                    {downloads.length > 0 ? (
+                    {hasData ? (
+                        <p className="max-w-prose text-body-l text-ink-muted">
+                            {guide.summary}
+                        </p>
+                    ) : null}
+                    <MissingData styled={styledPages} total={built.pages} />
+                    {hasData && downloads.length > 0 ? (
                         <DownloadLinks downloads={downloads} />
                     ) : null}
                 </header>
 
-                <Block id="fonts" title="Fonts">
-                    <FontList fonts={guide.fonts} />
-                </Block>
+                {hasData ? (
+                    <>
+                        <Block id="fonts" title="Fonts">
+                            <FontList fonts={guide.fonts} />
+                        </Block>
 
-                <Block id="type-scale" title="Type scale">
-                    {guide.type_scale ? (
-                        <TypeScaleList roles={guide.type_scale} />
-                    ) : (
-                        <Locked part="the type scale" />
-                    )}
-                </Block>
+                        <Block id="type-scale" title="Type scale">
+                            {guide.type_scale ? (
+                                <TypeScaleList roles={guide.type_scale} />
+                            ) : (
+                                <Locked part="the type scale" />
+                            )}
+                        </Block>
 
-                <Block id="colours" title="Colours">
-                    <ColorRoles colors={guide.colors} />
-                </Block>
+                        <Block id="colours" title="Colours">
+                            <ColorRoles colors={guide.colors} />
+                        </Block>
 
-                <Block id="spacing" title="Spacing, radius and shadows">
-                    {guide.radius && guide.shadows ? (
-                        <SpacingPanel
-                            spacing={guide.spacing}
-                            radius={guide.radius}
-                            shadows={guide.shadows}
-                        />
-                    ) : (
-                        <Locked part="spacing, radius and shadows" />
-                    )}
-                </Block>
+                        <Block id="spacing" title="Spacing, radius and shadows">
+                            {guide.radius && guide.shadows ? (
+                                <SpacingPanel
+                                    spacing={guide.spacing}
+                                    radius={guide.radius}
+                                    shadows={guide.shadows}
+                                />
+                            ) : (
+                                <Locked part="spacing, radius and shadows" />
+                            )}
+                        </Block>
 
-                <Block id="buttons" title="Buttons">
-                    {guide.buttons ? (
-                        <ButtonList buttons={guide.buttons} />
-                    ) : (
-                        <Locked part="the button styles" />
-                    )}
-                </Block>
+                        <Block id="buttons" title="Buttons">
+                            {guide.buttons ? (
+                                <ButtonList buttons={guide.buttons} />
+                            ) : (
+                                <Locked part="the button styles" />
+                            )}
+                        </Block>
+                    </>
+                ) : null}
             </div>
         </>
     );
@@ -149,5 +160,36 @@ function Locked({ part }: { part: string }) {
             title={`See ${part} with Pro`}
             description="Pro shows every value and adds DESIGN.md, Tailwind, CSS and tokens.json downloads."
         />
+    );
+}
+
+// ──────────────────────────────────────────────
+// 4. MissingData
+// ──────────────────────────────────────────────
+// Pages captured before the station read styles (fonts, colours, layout)
+// add nothing to the guide. Say so, instead of showing empty blocks.
+function MissingData({ styled, total }: { styled: number; total: number }) {
+    if (styled >= total) {
+        return null;
+    }
+    const missing = total - styled;
+
+    return (
+        <div
+            role="status"
+            className="grid max-w-prose gap-1 rounded-lg border border-line bg-surface p-5"
+        >
+            <p className="text-label text-ink">
+                {styled === 0
+                    ? 'No style data yet'
+                    : `Built from ${styled} of ${total} pages`}
+            </p>
+            <p className="text-body text-ink-muted">
+                {missing} {missing === 1 ? 'page was' : 'pages were'} captured
+                before we recorded fonts, colours and layout. Approve newer
+                captures, or use Reject and retake on these pages, and the guide
+                rebuilds on its own.
+            </p>
+        </div>
     );
 }

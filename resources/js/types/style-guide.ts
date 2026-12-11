@@ -72,7 +72,13 @@ export type GuideButton = {
 export type StyleGuide = {
     version: number;
     website: { name: string; domain: string; url: string };
-    built_from: { pages: number; sections: number };
+    built_from: {
+        pages: number;
+        sections: number;
+        /** Pages and sections with style data. Missing on guides built before it existed. */
+        styled_pages?: number;
+        styled_sections?: number;
+    };
     summary: string;
     fonts: GuideFont[];
     type_scale: TypeRole[] | null;

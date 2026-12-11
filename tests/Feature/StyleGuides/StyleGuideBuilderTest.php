@@ -74,7 +74,7 @@ class StyleGuideBuilderTest extends TestCase
         $this->assertInstanceOf(WebsiteStyleGuide::class, $guide);
         $data = $guide->data;
         $this->assertSame(1, $data['version']);
-        $this->assertSame(['pages' => 1, 'sections' => 2], $data['built_from']);
+        $this->assertSame(['pages' => 1, 'sections' => 2, 'styled_pages' => 1, 'styled_sections' => 2], $data['built_from']);
         $this->assertSame(['name' => 'Inter', 'slug' => 'inter', 'source' => 'google', 'source_url' => 'https://fonts.google.com/specimen/Inter', 'roles' => ['heading'], 'weights' => [400, 600]], $data['fonts'][0]);
         $this->assertSame('h1', $data['type_scale'][0]['role']);
         $this->assertStringContainsString('style-guide/h1.avif?v=', (string) $data['type_scale'][0]['specimen']);
@@ -107,6 +107,19 @@ class StyleGuideBuilderTest extends TestCase
         $this->assertStringNotContainsString('file_host', $json);
         $this->assertStringNotContainsString('fonts.gstatic.com', $json);
         $this->assertStringNotContainsString('"sites\/', $json);
+    }
+
+    // Pages captured before the station read styles have no layout tree.
+    public function test_pages_without_style_data_are_counted_apart(): void
+    {
+        $this->fakeSpecimens();
+        $website = $this->websiteWithGuideData();
+        $old = $this->publishedPage([], $website);
+        $this->publishedSection($old, ['structured_data' => ['copy' => [], 'counts' => []]]);
+
+        $built = app(StyleGuideBuilder::class)->build($website)?->data['built_from'];
+
+        $this->assertSame(['pages' => 2, 'sections' => 3, 'styled_pages' => 1, 'styled_sections' => 2], $built);
     }
 
     // ──────────────────────────────────────────────

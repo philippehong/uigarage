@@ -6,7 +6,7 @@ Stored in `website_style_guides.data`. Also the `tokens.json` source and, later,
 {
   "version": 1,
   "website": { "name": "Stripe", "domain": "stripe.com", "url": "https://uigarage.net/sites/stripe" },
-  "built_from": { "pages": 8, "sections": 61 },
+  "built_from": { "pages": 8, "sections": 61, "styled_pages": 6, "styled_sections": 48 },
   "summary": "Stripe uses Söhne for headings and body text on a white surface, with a purple brand colour (#635BFF) and pill buttons.",
   "fonts": [
     { "name": "Söhne", "slug": "sohne", "source": "self_hosted", "roles": ["heading", "body"], "weights": [400, 500] }
@@ -26,5 +26,7 @@ Stored in `website_style_guides.data`. Also the `tokens.json` source and, later,
   ]
 }
 ```
+
+`styled_pages` / `styled_sections` count only sections with a layout tree (captured after the station recorded styles). Older guides lack them: read them as equal to `pages` / `sections`.
 
 Rules: no storage paths (specimens are public URLs), no font file URLs, no `file_host`. Any shape change bumps `version`.

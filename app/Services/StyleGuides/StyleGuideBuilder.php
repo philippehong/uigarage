@@ -184,7 +184,14 @@ class StyleGuideBuilder
                 'domain' => $website->domain,
                 'url' => route('sites.show', $website),
             ],
-            'built_from' => ['pages' => count($sample->pageIds), 'sections' => $sample->sectionCount],
+            // Pages captured before the station read styles have no layout
+            // tree. The page says how many, so an empty guide is explained.
+            'built_from' => [
+                'pages' => count($sample->pageIds),
+                'sections' => $sample->sectionCount,
+                'styled_pages' => count($sample->styledPageIds),
+                'styled_sections' => $sample->styledSectionCount,
+            ],
             'summary' => $this->summary->build($website->name, $typeScale, $colors, $buttons),
             'fonts' => $this->fonts(array_keys($sample->pageIds)),
             'type_scale' => $typeScale,
