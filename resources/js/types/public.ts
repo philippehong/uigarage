@@ -83,7 +83,8 @@ export type FilterOption = {
 // and the /sites list still type-check.
 export type ActiveValue = { slug: string; name: string };
 
-export type SearchFilterKey = 'site' | 'section' | 'keyword';
+// Font (spec 006) is optional too: older fixtures have no font list.
+export type SearchFilterKey = 'site' | 'section' | 'keyword' | 'font';
 
 export type ActiveFilters = Record<FilterKey | 'type', ActiveValue[]> &
     Partial<Record<SearchFilterKey, ActiveValue[]>>;
@@ -100,6 +101,8 @@ export type BrowseFilters = {
         industries: FilterOption[];
         styles: FilterOption[];
         colors: FilterOption[];
+        // Fonts found by the capture, grouped by source (spec 006).
+        fonts: FilterOption[];
     };
     types: FilterOption[];
 };

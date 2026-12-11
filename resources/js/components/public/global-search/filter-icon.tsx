@@ -30,6 +30,7 @@ import {
     Smartphone,
     Sparkles,
     Tablet,
+    Type,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { swatchStyle } from '@/lib/browse-url';
@@ -47,6 +48,7 @@ export type SearchType =
     | 'industry'
     | 'color'
     | 'style'
+    | 'font'
     | 'keyword';
 
 // "text" is the word search: words in the screenshot and its page copy.
@@ -85,6 +87,7 @@ export const SEARCH_TYPES: {
     },
     { key: 'color', label: 'Color', plural: 'Colors', icon: Droplet },
     { key: 'style', label: 'Style', plural: 'Styles', icon: Sparkles },
+    { key: 'font', label: 'Font', plural: 'Fonts', icon: Type },
     { key: 'keyword', label: 'Keyword', plural: 'Keywords', icon: Hash },
 ];
 

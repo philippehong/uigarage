@@ -13,7 +13,7 @@
  * 2. FilterBar      - the pill row and the active tags
  * 3. FilterPill     - one category menu
  * 4. pillLabel()    - "Color", "Color: Blue", "Color: Blue +2"
- * 5. groupOptions() - industries grouped under their parent
+ * 5. groupOptions() - industries under their parent, fonts under their source
  * 6. ActiveTags     - removable tags, Clear all, live result count
  * ---------------------------------------------------------
  *
@@ -145,6 +145,15 @@ export default function FilterBar({
                         },
                     ]}
                 />
+                {/* Only once a capture found fonts (spec 006), so the bar
+                    never shows a pill with an empty menu. */}
+                {options.fonts.length > 0 || (active.font ?? []).length > 0 ? (
+                    <FilterPill
+                        label="Font"
+                        picked={active.font ?? []}
+                        groups={groupOptions(options.fonts.map(asItem('font')))}
+                    />
+                ) : null}
             </div>
             <ActiveTags
                 filters={filters}

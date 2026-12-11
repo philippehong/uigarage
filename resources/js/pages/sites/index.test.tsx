@@ -66,7 +66,7 @@ function props(
         sites,
         filters: {
             active: { industry: [], style: [], color: [], type: [], ...active },
-            options: { industries: [], styles: [], colors: [] },
+            options: { industries: [], styles: [], colors: [], fonts: [] },
             types: [],
         },
         search,

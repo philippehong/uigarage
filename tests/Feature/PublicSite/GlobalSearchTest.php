@@ -13,7 +13,7 @@
  * 2. Word search  - section copy on /pages, website only on /sites
  * 3. Device       - the picked device's card, fallback to another
  * 4. Suggest      - groups, counts with picked filters, scope, browse,
- *                   industries found by their parent's name
+ *                   industries found by their parent's name, fonts (spec 006)
  * 5. Preview      - total and three cards, hidden sites stay hidden
  * 6. Validation   - bad scope, bad device, long words
  * ---------------------------------------------------------
@@ -22,6 +22,7 @@
 namespace Tests\Feature\PublicSite;
 
 use App\Enums\KeywordStatus;
+use App\Models\Font;
 use App\Models\Industry;
 use App\Models\Keyword;
 use App\Models\Page;
@@ -183,6 +184,23 @@ class GlobalSearchTest extends TestCase
         $this->assertSame('pricing-table', $groups['section']['items'][0]['value']);
         $this->assertSame('Priceline', $groups['site']['items'][0]['label']);
         $this->assertNull($response->json('browse'));
+    }
+
+    public function test_suggest_offers_fonts_and_the_preview_takes_a_font(): void
+    {
+        // Arrange
+        $inter = Font::findOrMake('Inter', 'google');
+        $page = $this->publishedPage();
+        $page->fonts()->attach($inter, ['role' => 'body', 'weights' => '[400]', 'uses' => 5]);
+        $this->publishedPage();
+
+        // Act
+        $groups = collect($this->getJson('/search/suggest?term=int')->assertOk()->json('groups'))->keyBy('key');
+
+        // Assert
+        $this->assertSame('Inter', $groups['font']['items'][0]['label']);
+        $this->assertSame('Fonts', $groups['font']['title']);
+        $this->getJson('/search/preview?font=inter')->assertOk()->assertJsonPath('total', 1);
     }
 
     public function test_suggest_finds_industries_by_their_parent_name(): void
