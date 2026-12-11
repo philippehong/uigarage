@@ -34,6 +34,7 @@ use App\Models\Page;
 use App\Models\Section as SectionModel;
 use App\Models\SectionType;
 use App\Services\Review\PageReviewService;
+use App\Support\PageTitle;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
@@ -84,6 +85,14 @@ class PageReviewForm
             ->schema([
                 View::make('filament.review.master-preview')
                     ->viewData(fn (?Page $record) => ['page' => $record])
+                    ->columnSpanFull(),
+                // Our own name for the page. Empty means the default built
+                // from the URL; the site's own title is shown as a hint.
+                TextInput::make('title')
+                    ->label('Page name')
+                    ->maxLength(255)
+                    ->placeholder(fn (?Page $record) => $record ? PageTitle::for($record) : null)
+                    ->helperText(fn (?Page $record) => $record?->original_title ? "Site's own title: {$record->original_title}" : null)
                     ->columnSpanFull(),
                 Select::make('page_type_id')
                     ->label('Page type')
