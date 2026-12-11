@@ -14,6 +14,8 @@
  * 5. measurePaths()      - find the same blocks again on another device
  * 6. collectLinks()      - every <a href> for page discovery
  * 6b. collectNavLinks()  - links in the main navigation (header, nav), not the footer
+ * 7. findOverlayCandidates() - layers that may still cover the first
+ *                          screen (judged by station/lib/overlays.mjs)
  * ---------------------------------------------------------
  *
  * Used by: station/capture.mjs
@@ -348,4 +350,53 @@ export function collectNavLinks() {
     return [...document.querySelectorAll(selector)]
         .filter((link) => !link.closest('footer, [role="contentinfo"]'))
         .map((link) => link.href);
+}
+
+// ──────────────────────────────────────────────
+// 7. findOverlayCandidates()
+// ──────────────────────────────────────────────
+// Runs after hideFloatingLayers(), so most fixed layers are already
+// hidden. What is left: fixed layers it kept (top bars) and modal dialogs,
+// which can be absolute or sit in the top layer. Each candidate is a plain
+// object; blockingOverlays() in overlays.mjs decides which ones block.
+export function findOverlayCandidates() {
+    const candidates = [];
+    const seen = [];
+    const isModal = (element) =>
+        (element.matches('[role="dialog"], [role="alertdialog"]') &&
+            element.getAttribute('aria-modal') === 'true') ||
+        (element.tagName === 'DIALOG' && element.open);
+
+    for (const element of document.querySelectorAll('body *')) {
+        const style = getComputedStyle(element);
+        if (style.position !== 'fixed' && !isModal(element)) continue;
+        if (
+            style.display === 'none' ||
+            style.visibility === 'hidden' ||
+            Number(style.opacity) === 0
+        )
+            continue;
+        // A child of a layer we already have is part of that layer.
+        if (seen.some((parent) => parent.contains(element))) continue;
+
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        seen.push(element);
+
+        const text = (element.innerText ?? '').replace(/\s+/g, ' ').trim();
+        candidates.push({
+            rect: {
+                top: rect.top,
+                left: rect.left,
+                width: rect.width,
+                height: rect.height,
+            },
+            zIndex: Number.parseInt(style.zIndex, 10) || 0,
+            pointerEvents: style.pointerEvents,
+            hasText: text.length > 0,
+            label: `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}: ${text.slice(0, 80)}`,
+        });
+    }
+
+    return candidates;
 }

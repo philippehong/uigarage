@@ -15,6 +15,14 @@
  * 2. clampBox()       - full-width CSS px box that fits the master, or null
  * 3. colorsFor()      - background bucket, accent bucket and tone
  * 4. mergeIntroBlocks() - join heading-only and tiny strips to a neighbour
+ *    blockKey()       - one id per (merged) block, for structures
+ *    isTitleOnly()    - a heading or eyebrow with nothing else
+ *    tidyBlocks()     - after mergeIntroBlocks(): taller title-only
+ *                       blocks and empty spacers join a neighbour, so
+ *                       no section is only a small title
+ *    groupBlocks()    - intro merge, lesson skips, tidy: the blocks
+ *                       each section is made of
+ *    titleOnlyLeft()  - final check: title-only groups left (0 normally)
  * 5. buildSections()  - the final list for POST /pages/{page}/result,
  *                      with the lessons learned from review applied
  * 5b. mergeSameType() - join neighbours of the same type into one section
@@ -27,6 +35,7 @@
  */
 
 import { hueBucket, parseCssColor, toneOf } from './colors.mjs';
+import { structuredData } from './layout.mjs';
 
 export const MAX_SECTIONS = 60;
 
@@ -123,13 +132,16 @@ export function classifyBlock(block) {
 // The server refuses a box that leaves the master (y + height > master
 // height / density). Pages can be cut at the height limit, so boxes are
 // trimmed, and a box that starts below the cut, or ends up thinner than
-// 24 px, is dropped.
+// 24 px, is dropped. So is a block that lies wholly beside the page (an
+// off-screen carousel slide): widened, it would become a full-width
+// section over content that is really something else.
 const MIN_BOX_HEIGHT = 24;
 
 export function clampBox(rect, cssWidth, pageHeight) {
     const y = Math.max(0, Math.floor(rect.y));
+    const isBesideThePage = rect.x >= cssWidth || rect.x + rect.width <= 0;
 
-    if (y >= pageHeight) {
+    if (isBesideThePage || y >= pageHeight) {
         return null;
     }
 
@@ -205,15 +217,20 @@ function unionRect(a, b) {
 }
 
 // `upper` sits above `lower` on the page; the result covers both.
-function joinBlocks(upper, lower) {
+// `keep` names the block whose identity wins (tag, path, background and
+// lesson key): the lower one by default, as a title belongs to the
+// content under it; the upper one when a spacer joins the block above.
+function joinBlocks(upper, lower, keep = 'lower') {
     const boxes = { ...upper.boxes };
     for (const [device, rect] of Object.entries(lower.boxes)) {
         boxes[device] = boxes[device] ? unionRect(boxes[device], rect) : rect;
     }
 
     return {
-        ...lower,
+        ...(keep === 'upper' ? upper : lower),
         isFirst: upper.isFirst,
+        isLast: lower.isLast,
+        videos: (upper.videos ?? 0) + (lower.videos ?? 0),
         top: upper.top,
         height: lower.top + lower.height - upper.top,
         boxes,
@@ -225,6 +242,12 @@ function joinBlocks(upper, lower) {
         inputs: upper.inputs + lower.inputs,
         text: `${upper.text} ${lower.text}`,
         textLength: upper.textLength + lower.textLength + 1,
+        // Every element the joined block came from, in page order, so
+        // the structure reader can walk all of them as one section.
+        paths: [
+            ...(upper.paths ?? [upper.path]),
+            ...(lower.paths ?? [lower.path]),
+        ],
     };
 }
 
@@ -258,7 +281,7 @@ export function mergeIntroBlocks(blocks) {
             previous &&
             !['header', 'footer', 'nav'].includes(previous.tag)
         ) {
-            merged[merged.length - 1] = joinBlocks(previous, block);
+            merged[merged.length - 1] = joinBlocks(previous, block, 'upper');
             continue;
         }
 
@@ -274,6 +297,162 @@ export function mergeIntroBlocks(blocks) {
     return merged;
 }
 
+// The same id whether a block was merged or not: capture.mjs keys the
+// structure it reads with it, and buildSections() looks it up the same way.
+export function blockKey(block) {
+    return (block.paths ?? [block.path]).join(' + ');
+}
+
+// ──────────────────────────────────────────────
+// 4b. tidyBlocks()
+// ──────────────────────────────────────────────
+// Editors reject a section that is "just a small title".
+// mergeIntroBlocks() already joins every block under 120 px, and those
+// under 200 px with no pictures or form fields. These rules, from the
+// Mac mini prototype, catch what is left: a title with a line of text up
+// to about half a screen, and empty spacers. They run after it. All sizes are desktop CSS px: blocks are measured
+// on the 1440 x 900 desktop view.
+//   titleMaxPx   a title block is under about half a screen (0.45 x 900)
+//   titleMaxText a title block has little text (a heading, one line)
+//   eyebrowMaxText  a block with no heading but this little text is an
+//                eyebrow label ("COMPANIES USING GITHUB")
+//   titleMaxButtons  a title row may carry a button or two ("Contact
+//                sales"); more is a toolbar or a menu, not a title
+//   spacerMaxPx  an empty block under half a screen is a spacer
+export const TIDY = {
+    titleMaxButtons: 2,
+    titleMaxPx: 405,
+    titleMaxText: 320,
+    eyebrowMaxText: 80,
+    spacerMaxPx: 450,
+};
+
+const isLandmarkBlock = (block) =>
+    ['header', 'footer', 'nav'].includes(block.tag) ||
+    block.role === 'contentinfo';
+const isFooterBlock = (block) =>
+    block.tag === 'footer' || block.role === 'contentinfo';
+const hasMedia = (block) => block.images > 0 || (block.videos ?? 0) > 0;
+
+// One heading (or a short eyebrow label) and little else: no pictures,
+// video or form fields, at most two buttons, little text, and short.
+// Landmarks and the first block (the navbar or hero) never count.
+export function isTitleOnly(block) {
+    // Two or more headings are a title with items under it ("More ways to
+    // get started" then "Custom pricing"): a small section, not a title.
+    if (block.headings.length > 1) return false;
+    const hasHeading = block.headings.length === 1;
+    const isEyebrow =
+        !hasHeading &&
+        block.textLength > 0 &&
+        block.textLength <= TIDY.eyebrowMaxText;
+    return (
+        !block.isFirst &&
+        !isLandmarkBlock(block) &&
+        (hasHeading || isEyebrow) &&
+        block.height < TIDY.titleMaxPx &&
+        block.textLength < TIDY.titleMaxText &&
+        !hasMedia(block) &&
+        block.buttons <= TIDY.titleMaxButtons &&
+        block.inputs === 0
+    );
+}
+
+// No words and no pictures: an empty slider track or a spacer div.
+function isSpacer(block) {
+    return (
+        !block.isFirst &&
+        !isLandmarkBlock(block) &&
+        block.textLength < 3 &&
+        !hasMedia(block) &&
+        block.inputs === 0 &&
+        block.height < TIDY.spacerMaxPx
+    );
+}
+
+export function tidyBlocks(input) {
+    // Joined blocks replace their neighbour in the working copy, so the
+    // caller's array is left as it was.
+    const list = [...input];
+
+    // A title-only block joins the content below it, or the block above
+    // when the next one is the footer or there is none. Two titles in a
+    // row join each other first, then the joined block is checked again
+    // when the loop reaches it. Spacers join the block above.
+    const tidy = [];
+    for (let index = 0; index < list.length; index++) {
+        const block = list[index];
+        const prev = tidy[tidy.length - 1];
+        const next = list[index + 1];
+        // A title with buttons right above the footer is a closing call
+        // to action ("Ready to start? [Sign up]"), a section of its own.
+        const isClosingCta = block.buttons > 0 && next && isFooterBlock(next);
+        // Two titles joined still make a title (two headings, nothing
+        // else), so the pair carries on down to the content.
+        const isTitle = isTitleOnly(block) || block.isTitlePair === true;
+        if (isTitle && !isClosingCta) {
+            if (next && !isFooterBlock(next)) {
+                list[index + 1] = {
+                    ...joinBlocks(block, next, 'lower'),
+                    isTitlePair: isTitleOnly(next),
+                };
+                continue;
+            }
+            if (prev) {
+                tidy[tidy.length - 1] = joinBlocks(prev, block, 'upper');
+                continue;
+            }
+        } else if (prev && isSpacer(block)) {
+            tidy[tidy.length - 1] = joinBlocks(prev, block, 'upper');
+            continue;
+        }
+        tidy.push(block);
+    }
+
+    return tidy;
+}
+
+// ──────────────────────────────────────────────
+// 4c. groupBlocks()
+// ──────────────────────────────────────────────
+// The measured blocks grouped into sections: intro merge, lesson skips,
+// then tidyBlocks(). buildSections() and capture.mjs (readStructures)
+// both use it, so a structure is read for exactly the blocks a section
+// is made of. Inputs are copied, never changed.
+//
+// Lessons are matched on each block's first heading after the intro
+// merge, as before. The key is fixed here so the title merge (which puts
+// a title's heading first) does not change which block a lesson applies
+// to. Skipped blocks are removed before tidying, so their neighbours can
+// still join each other.
+export function groupBlocks(blocks, lessons = {}) {
+    const skip = new Set(lessons.skip_headings ?? []);
+    const kept = mergeIntroBlocks(
+        blocks.map((block) => ({ ...block, boxes: { ...block.boxes } })),
+    )
+        .map((block) => ({
+            ...block,
+            lessonKey: headingKey(block.headings[0]),
+        }))
+        .filter(
+            (block) => !(block.lessonKey !== '' && skip.has(block.lessonKey)),
+        );
+
+    return tidyBlocks(kept);
+}
+
+// The final check: how many title-only groups are left after grouping.
+// Only a closing call to action above the footer, or a page that is just
+// a title, may keep one; capture.mjs logs the number for every page.
+export function titleOnlyLeft(blocks, lessons = {}) {
+    const groups = groupBlocks(blocks, lessons);
+    return groups.filter((group, index) => {
+        const next = groups[index + 1];
+        const isClosingCta = group.buttons > 0 && next && isFooterBlock(next);
+        return isTitleOnly(group) && !isClosingCta;
+    }).length;
+}
+
 // ──────────────────────────────────────────────
 // 5. buildSections()
 // ──────────────────────────────────────────────
@@ -284,15 +463,14 @@ export function mergeIntroBlocks(blocks) {
 // headings editors rejected are skipped, and headings whose type an
 // editor corrected get that type. Both stay marked uncertain, so an
 // editor still checks them.
-export function buildSections(blocks, sizes, lessons = {}) {
-    const skip = new Set(lessons.skip_headings ?? []);
+// `structures` (optional) maps blockKey() to what structure.mjs read on
+// desktop; it adds layout, tokens and richer copy to structured_data.
+export function buildSections(blocks, sizes, lessons = {}, structures = {}) {
     const learnedTypes = lessons.type_by_heading ?? {};
     const sections = [];
     let hasContent = false;
 
-    for (const block of mergeIntroBlocks(
-        blocks.map((block) => ({ ...block, boxes: { ...block.boxes } })),
-    )) {
+    for (const block of groupBlocks(blocks, lessons)) {
         const boxes = {};
         for (const [device, rect] of Object.entries(block.boxes)) {
             const size = sizes[device];
@@ -310,10 +488,7 @@ export function buildSections(blocks, sizes, lessons = {}) {
             continue;
         }
 
-        const key = headingKey(block.headings[0]);
-        if (key !== '' && skip.has(key)) {
-            continue;
-        }
+        const key = block.lessonKey;
 
         // The first block that is not the navbar is taken as the hero.
         const classified = classifyBlock({
@@ -327,6 +502,7 @@ export function buildSections(blocks, sizes, lessons = {}) {
         const certain = classified.certain;
         hasContent = hasContent || type !== 'navbar';
         const { colors, palette } = colorsFor(block);
+        const extra = structuredData(structures[blockKey(block)]);
         // No title from the page's own heading: "GitHub Platform" only
         // fits one site. A section is named by its generic type (Hero,
         // Logo cloud), which is also the filter. The headings stay in
@@ -359,6 +535,7 @@ export function buildSections(blocks, sizes, lessons = {}) {
                 copy: {
                     headings: block.headings.slice(0, 6),
                     buttons: block.buttonLabels.slice(0, 6),
+                    ...extra?.copy,
                 },
                 counts: {
                     links: block.links,
@@ -366,6 +543,13 @@ export function buildSections(blocks, sizes, lessons = {}) {
                     buttons: block.buttons,
                     inputs: block.inputs,
                 },
+                ...(extra
+                    ? {
+                          layout: extra.layout,
+                          tokens: extra.tokens,
+                          background: extra.background,
+                      }
+                    : {}),
             },
             uncertain_fields: [
                 ...(certain ? [] : ['section_type']),
@@ -379,6 +563,10 @@ export function buildSections(blocks, sizes, lessons = {}) {
         }
     }
 
+    // Order: titles were joined to their content block by block above
+    // (groupBlocks); same-type neighbours are joined last, on whole
+    // sections. A title is never merged twice: once joined, it is part of
+    // a content block and moves with it.
     return mergeSameType(sections);
 }
 
@@ -419,7 +607,12 @@ export function mergeSameType(sections) {
             boxes,
             structured_data: {
                 ...previous.structured_data,
-                copy: { headings: copy('headings'), buttons: copy('buttons') },
+                // The first half's richer copy (headline, body) stays.
+                copy: {
+                    ...previous.structured_data.copy,
+                    headings: copy('headings'),
+                    buttons: copy('buttons'),
+                },
                 counts: {
                     links: count('links'),
                     images: count('images'),

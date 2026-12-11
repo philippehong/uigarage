@@ -12,12 +12,20 @@
  * ---------------------------------------------------------
  * 1. Settings          - devices, density, height limit, timeouts
  * 2. CaptureFailure    - an error that carries a step and a reason
- * 3. Helpers           - stderr log, stdin reader, robots.txt loader
+ * 3. Helpers           - stderr log, stdin reader, robots.txt loader,
+ *                       prepareBlocking() for ads, chats and consent
  * 4. openPage()        - load a URL, check it is a real page, prepare it
- * 5. screenshotTall()  - full-page PNG built from tiles (no size limit)
+ * 5. screenshotTall()  - one-pass full-page PNG, the fallback when a
+ *                       page keeps changing while scrolled (the normal
+ *                       path is captureTiles() in lib/tiles.mjs)
+ *    shootMaster()     - tiles, measured again if the page grew, else
+ *                       the one-pass fallback
  * 6. discoverPages()   - main-navigation links (menus opened by hover) and all links
  * 7. capturePage()     - one URL on every device, then the result body
- * 8. main()            - read input, run, print output
+ *    readStructures()   - layout tree, tokens and copy per section
+ *    snapToWhitespace() - move section lines into the blank space between
+ * 8. main()            - start Chrome (lib/browser.mjs), read input,
+ *                       run, print output
  * ---------------------------------------------------------
  *
  * Contract: specs/001-first-real-slice/contracts/station-capture-runner.md
@@ -27,19 +35,33 @@
 
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
+import { attachBlocking, loadBlocker } from './lib/blocking.mjs';
+import { launchBrowser } from './lib/browser.mjs';
+import { attachConsent } from './lib/consent.mjs';
 import {
     collectLinks,
     collectNavLinks,
     dismissOverlays,
     findBlocks,
+    findOverlayCandidates,
     FREEZE_CSS,
     hideFloatingLayers,
     measurePaths,
 } from './lib/measure.mjs';
+import { blockingOverlays } from './lib/overlays.mjs';
 import { isAllowed, parseRobots } from './lib/robots.mjs';
-import { buildSections } from './lib/sections.mjs';
+import {
+    blockKey,
+    buildSections,
+    groupBlocks,
+    titleOnlyLeft,
+} from './lib/sections.mjs';
+import { rowProfile, snapBoxes } from './lib/snap.mjs';
+import { extractSection } from './lib/structure.mjs';
+import { captureTiles, heightMoved } from './lib/tiles.mjs';
 import {
     cleanPageUrl,
     localePrefix,
@@ -76,6 +98,8 @@ const TILE_HEIGHT = 4000;
 const NAVIGATION_TIMEOUT = 45000;
 // h2: rules plus the lessons learned from review (input.lessons).
 const TAGGER = { driver: 'heuristic', model: null, prompt_version: 'h2' };
+// The compiled ad-block engine is cached here for a day (git-ignored).
+const CACHE_DIR = fileURLToPath(new URL('./.cache', import.meta.url));
 
 // ──────────────────────────────────────────────
 // 2. CaptureFailure
@@ -121,6 +145,26 @@ async function loadRobotsRules(origin) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Turns on ad, tracker and chat blocking (when the engine loaded) and the
+// consent pop-up answerer for one page, before it navigates. Neither is
+// required: if one cannot start, the capture goes on without it and the
+// older DOM clean-up in openPage() still runs.
+async function prepareBlocking(page, blocker, url) {
+    let blocking = null;
+    let consent = null;
+    if (blocker) {
+        blocking = await attachBlocking(page, blocker).catch((error) => {
+            log(`${url}: blocking off (${error.message})`);
+            return null;
+        });
+    }
+    consent = await attachConsent(page).catch((error) => {
+        log(`${url}: consent answering off (${error.message})`);
+        return null;
+    });
+    return { blocking, consent };
+}
+
 // ──────────────────────────────────────────────
 // 4. openPage()
 // ──────────────────────────────────────────────
@@ -128,7 +172,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // bot walls, error pages and login redirects. Then it scrolls through
 // the page so lazy images load, closes consent banners and hides
 // floating widgets, and returns to the top.
-async function openPage(page, url) {
+async function openPage(page, url, consent = null) {
     let response;
     try {
         response = await page.goto(url, {
@@ -151,9 +195,13 @@ async function openPage(page, url) {
         throw new CaptureFailure('capture', 'blank_page', `HTTP ${status}`);
     }
 
+    // Frames that loaded before the listener fired get the consent script
+    // now; then autoconsent gets a few seconds to click "reject".
+    await consent?.injectAll();
     await page
         .waitForLoadState('networkidle', { timeout: 15000 })
         .catch(() => log(`network never went idle on ${url}`));
+    await consent?.waitForDone();
 
     const title = await page.title();
     if (
@@ -206,6 +254,20 @@ async function openPage(page, url) {
     await page.evaluate(() => scrollTo(0, 0));
     await wait(400);
 
+    // A pop-up that survived every clean-up step would cover the hero in
+    // the master, so the page fails instead of being saved that way.
+    const overlays = blockingOverlays(
+        await page.evaluate(findOverlayCandidates),
+        page.viewportSize(),
+    );
+    if (overlays.length > 0) {
+        throw new CaptureFailure(
+            'capture',
+            'overlay_not_closed',
+            `A layer still covers ${Math.round(overlays[0].cover * 100)}% of the first screen: ${overlays[0].label}`,
+        );
+    }
+
     const textLength = await page.evaluate(
         () => (document.body?.innerText ?? '').trim().length,
     );
@@ -251,6 +313,33 @@ async function screenshotTall(page, cssWidth, height, file) {
         .composite(tiles)
         .png({ compressionLevel: 9 })
         .toFile(file);
+}
+
+const pageHeight = (page) =>
+    page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+
+// Tiles first, so content that only draws on screen is in the master.
+// Scrolling for the tiles can make a page load more and grow, which would
+// put the section boxes in the wrong place: then it is measured and tiled
+// again. A page still changing after that (rows re-rendered as you
+// scroll) gets one pass without scrolling, matching a fresh measure.
+async function shootMaster(page, measure, cssWidth, file) {
+    let measured = await measure();
+    await captureTiles(page, cssWidth, measured.height, DENSITY, file);
+    if (!heightMoved(measured.fullHeight, await pageHeight(page))) {
+        return { ...measured, how: 'tiles' };
+    }
+
+    measured = await measure();
+    await captureTiles(page, cssWidth, measured.height, DENSITY, file);
+    if (!heightMoved(measured.fullHeight, await pageHeight(page))) {
+        return { ...measured, how: 'tiles, measured again after growth' };
+    }
+
+    measured = await measure();
+    await page.evaluate(() => scrollTo(0, 0));
+    await screenshotTall(page, cssWidth, measured.height, file);
+    return { ...measured, how: 'one pass (page kept changing)' };
 }
 
 // ──────────────────────────────────────────────
@@ -330,6 +419,7 @@ async function discoverPages(browser, homeUrl, domain) {
 // page; a failure on tablet or mobile only drops that device.
 async function capturePage(
     browser,
+    blocker,
     url,
     index,
     input,
@@ -358,6 +448,7 @@ async function capturePage(
     const masters = {};
     const sizes = {};
     let blocks = [];
+    let structures = {};
     let title = null;
     let isTruncated = false;
 
@@ -374,40 +465,65 @@ async function capturePage(
 
         try {
             const page = await context.newPage();
-            const pageTitle = await openPage(page, url);
-            const fullHeight = await page.evaluate(() =>
-                Math.ceil(document.documentElement.scrollHeight),
+            const { blocking, consent } = await prepareBlocking(
+                page,
+                blocker,
+                url,
             );
-            const height = Math.min(fullHeight, MAX_PAGE_HEIGHT);
+            const pageTitle = await openPage(page, url, consent);
+            const answered = consent?.summary();
+            log(
+                `${url} ${device}: ${blocking?.blockedRequests ?? 'no'} request(s) blocked, consent ${answered?.result ?? 'off'}${answered?.cmp ? ` (${answered.cmp})` : ''}`,
+            );
             const cssWidth = settings.viewport.width;
+            if (device === 'desktop') title = pageTitle || null;
 
-            if (device === 'desktop') {
-                title = pageTitle || null;
-                isTruncated = fullHeight > MAX_PAGE_HEIGHT;
-                blocks = (await page.evaluate(findBlocks)).map((block) => ({
-                    ...block,
-                    boxes: { desktop: block.rect },
-                }));
-                if (blocks.length === 0) {
-                    throw new CaptureFailure(
-                        'segment',
-                        'segment_failed',
-                        'No sections found on the page.',
+            // Measures the page height and the section boxes. It can run
+            // again when the screenshot step finds the page has changed.
+            const measure = async () => {
+                const fullHeight = await pageHeight(page);
+                if (device === 'desktop') {
+                    isTruncated = fullHeight > MAX_PAGE_HEIGHT;
+                    blocks = (await page.evaluate(findBlocks)).map((block) => ({
+                        ...block,
+                        boxes: { desktop: block.rect },
+                    }));
+                    if (blocks.length === 0) {
+                        throw new CaptureFailure(
+                            'segment',
+                            'segment_failed',
+                            'No sections found on the page.',
+                        );
+                    }
+                    structures = await readStructures(
+                        page,
+                        blocks,
+                        url,
+                        input.lessons ?? {},
                     );
+                } else {
+                    const rects = await page.evaluate(
+                        measurePaths,
+                        blocks.map((block) => block.path),
+                    );
+                    blocks.forEach((block) => {
+                        if (rects[block.path])
+                            block.boxes[device] = rects[block.path];
+                    });
                 }
-            } else {
-                const rects = await page.evaluate(
-                    measurePaths,
-                    blocks.map((block) => block.path),
-                );
-                blocks.forEach((block) => {
-                    if (rects[block.path])
-                        block.boxes[device] = rects[block.path];
-                });
-            }
+                return {
+                    fullHeight,
+                    height: Math.min(fullHeight, MAX_PAGE_HEIGHT),
+                };
+            };
 
             const file = join(directory, `${device}.png`);
-            await screenshotTall(page, cssWidth, height, file);
+            const { fullHeight, height, how } = await shootMaster(
+                page,
+                measure,
+                cssWidth,
+                file,
+            );
             masters[device] = {
                 path: file,
                 css_width: cssWidth,
@@ -416,7 +532,7 @@ async function capturePage(
             };
             sizes[device] = { cssWidth, height };
             log(
-                `${url} ${device}: ${cssWidth}x${height}${fullHeight > height ? ' (cut)' : ''}`,
+                `${url} ${device}: ${cssWidth}x${height}${fullHeight > height ? ' (cut)' : ''}, ${how}`,
             );
         } catch (error) {
             if (device === 'desktop') throw error;
@@ -426,7 +542,17 @@ async function capturePage(
         }
     }
 
-    const sections = buildSections(blocks, sizes, input.lessons ?? {});
+    const sections = buildSections(
+        blocks,
+        sizes,
+        input.lessons ?? {},
+        structures,
+    );
+    // Final check: a section that is only a small title is rejected in
+    // review, so the log says how many are left (it should be 0).
+    log(
+        `${url}: ${sections.length} section(s), ${titleOnlyLeft(blocks, input.lessons ?? {})} title-only`,
+    );
     if (sections.length === 0) {
         throw new CaptureFailure(
             'segment',
@@ -434,6 +560,7 @@ async function capturePage(
             'No section fits inside the captured page.',
         );
     }
+    await snapToWhitespace(sections, masters, sizes, url);
 
     return {
         url,
@@ -447,6 +574,43 @@ async function capturePage(
             sections,
         },
     };
+}
+
+// Reads the layout tree of every desktop section, merged the same way
+// buildSections() merges them. Only adds detail, so a section that cannot
+// be read keeps the station's basic structured_data.
+async function readStructures(page, blocks, url, lessons) {
+    const structures = {};
+    // The same grouping as buildSections(), so every section finds its
+    // structure under blockKey().
+    const groups = groupBlocks(blocks, lessons);
+    for (const group of groups) {
+        try {
+            structures[blockKey(group)] = await page.evaluate(extractSection, {
+                selectors: group.paths ?? [group.path],
+            });
+        } catch (error) {
+            log(
+                `${url}: structure of ${group.path} skipped (${error.message})`,
+            );
+        }
+    }
+    return structures;
+}
+
+// The DOM boxes often stop short of the blank space between sections.
+// Reading each master's pixels moves the shared line into that space. A
+// failure here only costs the nicer crop, so it is logged, not thrown.
+async function snapToWhitespace(sections, masters, sizes, url) {
+    for (const [device, master] of Object.entries(masters)) {
+        try {
+            const rows = await rowProfile(master.path, sizes[device].height);
+            const moved = snapBoxes(sections, device, rows);
+            log(`${url} ${device}: ${moved} section line(s) snapped`);
+        } catch (error) {
+            log(`${url} ${device}: snapping skipped (${error.message})`);
+        }
+    }
 }
 
 // ──────────────────────────────────────────────
@@ -466,11 +630,17 @@ async function main() {
     await rm(input.work_dir, { recursive: true, force: true });
     await mkdir(input.work_dir, { recursive: true });
 
-    const browser = await chromium.launch();
+    // Google Chrome when installed, so H.264 product videos can be drawn
+    // (see lib/browser.mjs). browser_version records which one ran.
+    const { browser, channel } = await launchBrowser(chromium, log);
     const output = [];
+    const blocker = await loadBlocker(CACHE_DIR).catch((error) => {
+        log(`ad blocking off: ${error.message}`);
+        return null;
+    });
 
     try {
-        const browserVersion = browser.version();
+        const browserVersion = `${channel} ${browser.version()}`;
         const robotsRules = await loadRobotsRules(new URL(homeUrl).origin);
         const { links, navLinks, prefix } = await discoverPages(
             browser,
@@ -493,6 +663,7 @@ async function main() {
                 output.push(
                     await capturePage(
                         browser,
+                        blocker,
                         url,
                         index,
                         input,
