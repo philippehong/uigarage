@@ -17,6 +17,7 @@
  * 5. screenshotTall()  - full-page PNG built from tiles (no size limit)
  * 6. discoverPages()   - main-navigation links (menus opened by hover) and all links
  * 7. capturePage()     - one URL on every device, then the result body
+ *    snapToWhitespace() - move section lines into the blank space between
  * 8. main()            - read input, run, print output
  * ---------------------------------------------------------
  *
@@ -40,6 +41,7 @@ import {
 } from './lib/measure.mjs';
 import { isAllowed, parseRobots } from './lib/robots.mjs';
 import { buildSections } from './lib/sections.mjs';
+import { rowProfile, snapBoxes } from './lib/snap.mjs';
 import {
     cleanPageUrl,
     localePrefix,
@@ -434,6 +436,7 @@ async function capturePage(
             'No section fits inside the captured page.',
         );
     }
+    await snapToWhitespace(sections, masters, sizes, url);
 
     return {
         url,
@@ -447,6 +450,21 @@ async function capturePage(
             sections,
         },
     };
+}
+
+// The DOM boxes often stop short of the blank space between sections.
+// Reading each master's pixels moves the shared line into that space. A
+// failure here only costs the nicer crop, so it is logged, not thrown.
+async function snapToWhitespace(sections, masters, sizes, url) {
+    for (const [device, master] of Object.entries(masters)) {
+        try {
+            const rows = await rowProfile(master.path, sizes[device].height);
+            const moved = snapBoxes(sections, device, rows);
+            log(`${url} ${device}: ${moved} section line(s) snapped`);
+        } catch (error) {
+            log(`${url} ${device}: snapping skipped (${error.message})`);
+        }
+    }
 }
 
 // ──────────────────────────────────────────────
