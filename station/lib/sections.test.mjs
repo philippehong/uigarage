@@ -458,6 +458,30 @@ describe('buildSections with structures', () => {
         expect(data.background.color).toBe('#0a2540');
     });
 
+    it('applies lessons and structures together', () => {
+        // Arrange: review taught this heading's type, and the page read
+        // gave the same block a structure.
+        const hero = block({ top: 0, isFirst: true });
+        const quotes = block({
+            top: 700,
+            height: 500,
+            headings: ['What our customers say'],
+        });
+        const lessons = {
+            type_by_heading: { 'what our customers say': 'testimonials' },
+        };
+
+        // Act
+        const sections = buildSections([hero, quotes], SIZES, lessons, {
+            [blockKey(quotes)]: structure,
+        });
+
+        // Assert
+        expect(sections[1].section_type).toBe('testimonials');
+        expect(sections[1].structured_data.layout).toBeDefined();
+        expect(sections[0].structured_data.layout).toBeUndefined();
+    });
+
     it('keeps the station fields alone when there is no structure', () => {
         const [section] = buildSections([block({ top: 0 })], SIZES, {}, {});
 
