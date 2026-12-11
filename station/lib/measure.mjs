@@ -51,15 +51,24 @@ export function dismissOverlays() {
         /cookie|consent|gdpr|privacy|cmp|onetrust|didomi|cookiebot|usercentrics/i;
     let handled = 0;
 
+    // The site's own header is never a banner, unless its own name says
+    // so. Vercel's sticky header holds <script> tags that mention
+    // "cookie", and it was hidden on every page.
+    const isSiteHeader = (element) =>
+        element.matches('header, nav, [role="banner"], [role="navigation"]') ||
+        element.querySelector('nav, [role="navigation"]') !== null;
+
     const candidates = [...document.querySelectorAll('body *')].filter(
         (element) => {
             const style = getComputedStyle(element);
             if (style.position !== 'fixed' && style.position !== 'sticky')
                 return false;
             const hint = `${element.id} ${element.className} ${element.getAttribute('aria-label') ?? ''}`;
-            return (
-                bannerHint.test(hint) ||
-                bannerHint.test((element.textContent ?? '').slice(0, 600))
+            if (bannerHint.test(hint)) return true;
+            if (isSiteHeader(element)) return false;
+            // innerText is what a visitor reads: no script or style code.
+            return bannerHint.test(
+                (element.innerText ?? element.textContent ?? '').slice(0, 600),
             );
         },
     );
