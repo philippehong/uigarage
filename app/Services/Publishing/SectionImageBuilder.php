@@ -3,7 +3,7 @@
 /**
  * SectionImageBuilder
  *
- * Builds the public, watermarked WebP images of every visible section of a
+ * Builds the public WebP images of every visible section of a
  * page, from the private masters, and stores them on the public disk.
  *
  * Table of Contents:
@@ -61,7 +61,7 @@ class SectionImageBuilder
                     'outputs' => collect(config()->array('uigarage.publishing.sizes'))->map(fn (array $size, string $name) => [
                         'name' => $name,
                         'width' => $size['width'],
-                        'pattern' => $size['pattern'],
+                        'mark' => $size['mark'],
                         'path' => "{$tempDir}/{$section->id}-{$device->value}-{$name}.webp",
                     ])->values()->all(),
                 ])->values()->all();
@@ -69,7 +69,7 @@ class SectionImageBuilder
                 $this->script->run([
                     'master' => $masterPath,
                     'density' => $capture->density,
-                    'watermark' => config('uigarage.publishing.watermark'),
+                    'footer' => config('uigarage.publishing.footer'),
                     'crops' => $crops,
                 ]);
 

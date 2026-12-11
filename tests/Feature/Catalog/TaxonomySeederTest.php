@@ -44,7 +44,8 @@ class TaxonomySeederTest extends TestCase
         $this->assertSame(29, PageType::count());
         $this->assertSame(16, Industry::whereNull('parent_id')->count());
         $this->assertSame(76, Industry::whereNotNull('parent_id')->count());
-        $this->assertSame(19, Style::count());
+        // 19 from the PRD plus 24 added in spec 004.
+        $this->assertSame(43, Style::count());
         $this->assertSame(12, ColorBucket::where('kind', ColorBucketKind::Hue)->count());
         $this->assertSame(7, ColorBucket::where('kind', ColorBucketKind::Tone)->count());
         $this->assertSame(28, Keyword::count());

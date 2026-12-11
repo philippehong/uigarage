@@ -7,6 +7,8 @@
  * 2. outlineStyle  - box to percentages
  * 3. PageView      - outlines, list, device tabs, empty and preparing states
  * 4. Anchor        - #slug highlights the section
+ * 5. Categories    - each group under its title
+ * 6. SiblingNav    - previous and next page of the website
  * ---------------------------------------------------------
  */
 
@@ -63,8 +65,28 @@ function page(overrides: Partial<PageDetail> = {}): PageDetail {
         liveUrl: 'https://acme.test',
         type: { name: 'Home', slug: 'home' },
         website: { name: 'Acme', domain: 'acme.test', url: '/sites/acme' },
-        tags: [{ label: 'Home', href: '/pages/home' }],
-        hues: [],
+        facets: [
+            {
+                label: 'Page type',
+                items: [{ label: 'Home', href: '/pages/home', swatch: null }],
+            },
+            {
+                label: 'Style',
+                items: [
+                    {
+                        label: 'Modern',
+                        href: '/pages?style=modern',
+                        swatch: null,
+                    },
+                    {
+                        label: 'Retro',
+                        href: '/pages?style=retro',
+                        swatch: null,
+                    },
+                ],
+            },
+        ],
+        siblings: { previous: null, next: null },
         devices: [
             {
                 device: 'desktop',
@@ -136,12 +158,23 @@ describe('PageView', () => {
                 seo={seo}
             />,
         );
-        const tab = screen.getByRole('tab', { name: 'Mobile' });
+        const tab = screen.getByRole('tab', { name: /Mobile/ });
+        // Each tab carries its device icon next to the label.
+        expect(tab.querySelector('svg')).not.toBeNull();
         await userEvent.click(tab);
 
         expect(tab?.getAttribute('aria-selected')).toBe('true');
         // No section has a mobile box, so nothing is outlined there.
         expect(screen.queryAllByRole('region')).toHaveLength(0);
+    });
+
+    it('hides outlines until hover, so the design shows clean', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        // The label inside the hero's outline (the side list repeats it).
+        const label = document.getElementById('hero')?.querySelector('span');
+        expect(label?.className).toContain('opacity-0');
+        expect(label?.className).toContain('group-hover:opacity-100');
     });
 
     it('says when there are no sections or no images yet', () => {
@@ -197,5 +230,85 @@ describe('section anchors', () => {
 
         expect(document.querySelector('[data-active]')).toBeNull();
         vi.useRealTimers();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 5. Categories
+// ──────────────────────────────────────────────
+describe('page categories', () => {
+    it('shows each category under its own title', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        const terms = screen.getAllByRole('term').map((el) => el.textContent);
+        expect(terms).toEqual(['Page type', 'Style']);
+        expect(
+            screen.getByRole('link', { name: 'Retro' }).getAttribute('href'),
+        ).toBe('/pages?style=retro');
+    });
+
+    it('leaves the block out when the page has no categories', () => {
+        render(<PageView page={page({ facets: [] })} seo={seo} />);
+
+        expect(screen.queryAllByRole('term')).toHaveLength(0);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 6. SiblingNav
+// ──────────────────────────────────────────────
+describe('previous and next page', () => {
+    it('links both sides with the page names', () => {
+        render(
+            <PageView
+                page={page({
+                    siblings: {
+                        previous: {
+                            label: 'Pricing',
+                            url: '/sites/acme/pricing',
+                        },
+                        next: { label: 'About', url: '/sites/acme/about' },
+                    },
+                })}
+                seo={seo}
+            />,
+        );
+
+        const nav = screen.getByRole('navigation', {
+            name: 'Other pages of this website',
+        });
+        const links = nav.querySelectorAll('a');
+        expect(links).toHaveLength(2);
+        expect(links[0].getAttribute('href')).toBe('/sites/acme/pricing');
+        expect(links[0].textContent).toContain('Pricing');
+        expect(links[1].getAttribute('href')).toBe('/sites/acme/about');
+        expect(links[1].textContent).toContain('About');
+    });
+
+    it('shows only the side that exists', () => {
+        render(
+            <PageView
+                page={page({
+                    siblings: {
+                        previous: null,
+                        next: { label: 'About', url: '/sites/acme/about' },
+                    },
+                })}
+                seo={seo}
+            />,
+        );
+
+        expect(screen.queryByText('Previous page:')).toBeNull();
+        expect(screen.getByText('Next page:')).toBeTruthy();
+    });
+
+    it('hides the nav on a single-page website', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        expect(
+            screen.queryByRole('navigation', {
+                name: 'Other pages of this website',
+            }),
+        ).toBeNull();
     });
 });

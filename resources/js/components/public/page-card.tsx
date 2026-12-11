@@ -1,7 +1,7 @@
 /**
  * PageCard
  *
- * One page card: the watermarked top of the page in a fixed 4:3 well,
+ * One page card: the top of the page in a fixed 4:3 well,
  * the website and the page type. The whole card is one link to the page
  * view (spec 002, US1).
  *

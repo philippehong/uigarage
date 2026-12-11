@@ -8,21 +8,21 @@
 {
   "master": "/tmp/ug-publish-41/desktop.png",
   "density": 2,
-  "watermark": "UI Garage",
+  "footer": "Found on UI Garage",
   "crops": [
     {
       "key": "12-desktop",
       "box": {"x": 0, "y": 720, "width": 1440, "height": 860},
       "outputs": [
-        {"width": 480, "path": "/tmp/ug-publish-41/12-desktop-thumb.webp", "pattern": false},
-        {"width": 1440, "path": "/tmp/ug-publish-41/12-desktop-large.webp", "pattern": true}
+        {"width": 480, "path": "/tmp/ug-publish-41/12-desktop-thumb.webp", "mark": "none"},
+        {"width": 1440, "path": "/tmp/ug-publish-41/12-desktop-large.webp", "mark": "footer"}
       ]
     }
   ]
 }
 ```
 
-`box` is in CSS px. The script multiplies by `density` to cut device pixels, clamps to the image bounds, then resizes to `width` (never upscales past the crop width), adds the corner mark, and adds the faint tiled pattern when `pattern` is true. WebP quality 85.
+`box` is in CSS px. The script multiplies by `density` to cut device pixels, clamps to the image bounds, then resizes to `width` (never upscales past the crop width), and, when `mark` is `footer`, adds a dark bar below the image with the `footer` text (the returned height includes the bar). `mark: none` writes the crop as it is. WebP quality 85. (Changed in spec 004: no corner mark or tiled pattern any more.)
 
 ## Output
 

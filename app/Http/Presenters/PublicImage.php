@@ -4,7 +4,7 @@
  * PublicImage
  *
  * Turns stored public image paths into URLs with sizes. Only paths on the
- * public disk (watermarked files) ever go through here, so masters can
+ * public disk (public files) ever go through here, so masters can
  * never reach a visitor this way.
  *
  * Table of Contents:

@@ -45,18 +45,19 @@ return [
     // ──────────────────────────────────────────────
     // 3. Publishing
     // ──────────────────────────────────────────────
-    // Public crops are cut from the private master at publish time. The
-    // watermark text is temporary until the logo SVG is redrawn.
+    // Public crops are cut from the private master at publish time. Images
+    // shown on the site carry no mark. Images people take away (Copy to AI,
+    // download: the "large" size) get a footer bar below the picture.
     'publishing' => [
         'masters_disk' => 'masters',
         'public_disk' => env('PUBLIC_IMAGES_DISK', 'public'),
         'script' => resource_path('node/publish-images.mjs'),
         'node_binary' => env('NODE_BINARY', 'node'),
         'timeout' => 600,
-        'watermark' => 'UI Garage',
+        'footer' => 'Found on UI Garage',
         'sizes' => [
-            'thumb' => ['width' => 480, 'pattern' => false],
-            'large' => ['width' => 1440, 'pattern' => true],
+            'thumb' => ['width' => 480, 'mark' => 'none'],
+            'large' => ['width' => 1440, 'mark' => 'footer'],
         ],
         // Page tiles (spec 002): full-width bands of the page at 1x, so a
         // tall page loads progressively and every file stays far under the

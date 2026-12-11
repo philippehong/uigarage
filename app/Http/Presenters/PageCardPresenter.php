@@ -5,7 +5,7 @@
  *
  * Turns a publicly visible page into the small array a page card needs:
  * the 4:3 card image, the website and the page type (spec 002, US1).
- * Only public, watermarked image URLs go out.
+ * Only public image URLs go out.
  *
  * Table of Contents:
  * ---------------------------------------------------------

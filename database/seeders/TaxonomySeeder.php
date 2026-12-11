@@ -152,6 +152,11 @@ class TaxonomySeeder extends Seeder
         'Minimal', 'Corporate', 'Bold', 'Brutalist', 'Playful', 'Illustrated', 'Editorial', 'Luxury', 'Retro',
         'Futuristic', 'Glassmorphism', 'Neumorphism', '3D', 'Gradient', 'Photography-led', 'Typographic',
         'Hand-drawn', 'Swiss grid', 'Organic',
+        // Added in spec 004: a website mixes several of these, so the list
+        // covers the overall feel (Modern, Tech) as well as techniques.
+        'Modern', 'Tech', 'Clean', 'Dark mode', 'Elegant', 'Friendly', 'Vintage', 'Y2K', 'Cyberpunk',
+        'Geometric', 'Colorful', 'Monochrome', 'Pastel', 'Grainy', 'Collage', 'Art deco', 'Scandinavian',
+        'Data-heavy', 'Spacious', 'Dense', 'Cinematic', 'Warm', 'Startup', 'Enterprise',
     ];
 
     // Each hue carries the DESIGN.md swatch token used to draw it in the

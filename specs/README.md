@@ -19,8 +19,12 @@ Specs:
   section has Copy to AI; section search and section pages removed.
 - 003-capture-station (implemented, heuristic tagger): the station's
   Playwright script `station/capture.mjs`.
+- 004-review-and-page-polish (implemented): approve a whole website,
+  reject one section with a reason (`review:lessons`), several styles per
+  website, footer bar instead of watermarks, hover-only outlines, titled
+  categories, device icons, previous and next page.
 
 Planned next:
 - AI tagger drivers for the station (claude-cli, anthropic-api...)
-- 004-pro-billing: Cashier, Pro $10/mo or $50/yr, watermark vs clean HD
-- 005-mcp-access: laravel/mcp + Passport for Pro
+- 005-pro-billing: Cashier, Pro $10/mo or $50/yr, footer bar vs clean HD
+- 006-mcp-access: laravel/mcp + Passport for Pro

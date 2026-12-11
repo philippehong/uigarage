@@ -1,7 +1,7 @@
 /**
  * CopyToAiButton
  *
- * The "Copy to AI" pill of one section. One click copies the watermarked
+ * The "Copy to AI" pill of one section. One click copies the footer-marked
  * section image and its JSON, or downloads both when the browser cannot
  * copy images, and a toast says which happened (spec 002, US3).
  *
@@ -46,11 +46,14 @@ export default function CopyToAiButton({
     payload,
     label,
     className,
+    compact = false,
 }: {
     imageUrl: string;
     payload: CopyPayload;
     label: string;
     className?: string;
+    // Icon only (a 36 px circle), for narrow places like the section list.
+    compact?: boolean;
 }) {
     const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
 
@@ -77,8 +80,11 @@ export default function CopyToAiButton({
             onClick={handleClick}
             disabled={state === 'busy'}
             aria-label={`Copy ${label} to AI`}
+            title={compact ? 'Copy to AI' : undefined}
             className={cn(
-                'inline-flex h-9 shrink-0 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-label text-ink transition-transform duration-150 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50',
+                'inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-pill border border-line bg-surface text-label',
+                compact ? 'w-9' : 'px-3',
+                'text-ink transition-transform duration-150 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50',
                 className,
             )}
         >
@@ -86,7 +92,7 @@ export default function CopyToAiButton({
                 aria-hidden="true"
                 className={cn('size-4', state === 'busy' && 'animate-spin')}
             />
-            Copy to AI
+            {compact ? null : 'Copy to AI'}
         </button>
     );
 }

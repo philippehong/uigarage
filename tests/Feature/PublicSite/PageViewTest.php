@@ -14,14 +14,18 @@
  * 3. Hidden     - hidden sections are not outlined, listed or copyable
  * 4. Copy       - payload contract, version 1, no paths or ids
  * 5. Privacy    - no master path in any public page
+ * 6. Facets     - categories grouped under their titles (spec 004)
+ * 7. Siblings   - previous and next public page of the website
  * ---------------------------------------------------------
  */
 
 namespace Tests\Feature\PublicSite;
 
 use App\Models\Capture;
+use App\Models\Industry;
 use App\Models\Keyword;
 use App\Models\Page;
+use App\Models\PageType;
 use App\Models\SectionType;
 use App\Models\Style;
 use App\Models\Website;
@@ -156,6 +160,19 @@ class PageViewTest extends TestCase
         $this->assertStringNotContainsString('.webp', (string) $payload);
     }
 
+    public function test_a_section_without_styles_uses_the_website_styles(): void
+    {
+        // Arrange - style belongs to the website (spec 004)
+        $page = $this->publishedPage();
+        $page->website->styles()->attach(Style::factory()->create(['name' => 'Retro']));
+        $this->publishedSection($page);
+
+        // Act + Assert
+        $this->get($this->urlOf($page))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.sections.0.copy.desktop.website.styles', ['Retro'])
+            ->where('page.sections.0.copy.desktop.section.styles', ['Retro']));
+    }
+
     public function test_empty_copy_fields_are_present_as_null_or_empty_lists(): void
     {
         $page = $this->publishedPage();
@@ -184,5 +201,59 @@ class PageViewTest extends TestCase
             $this->assertStringNotContainsString('master-path', $content, $url);
             $this->assertStringNotContainsString('captures/', $content, $url);
         }
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. Facets
+    // ──────────────────────────────────────────────
+    public function test_categories_are_grouped_under_their_titles(): void
+    {
+        // Arrange
+        $website = Website::factory()->published()->create();
+        $industry = Industry::factory()->create(['name' => 'Payments', 'slug' => 'payments']);
+        $website->forceFill(['industry_id' => $industry->id])->save();
+        $website->styles()->attach([
+            Style::factory()->create(['name' => 'Modern', 'slug' => 'modern'])->id,
+            Style::factory()->create(['name' => 'Tech', 'slug' => 'tech'])->id,
+        ]);
+        $page = $this->publishedPage(website: $website);
+        $page->forceFill(['page_type_id' => PageType::factory()->create(['name' => 'Pricing', 'slug' => 'pricing'])->id])->save();
+
+        // Act + Assert - no section has a hue, so "Colors" is left out
+        $this->get($this->urlOf($page))->assertInertia(fn (Assert $inertia) => $inertia
+            ->has('page.facets', 3)
+            ->where('page.facets.0.label', 'Page type')
+            ->where('page.facets.0.items.0.href', route('pages.type', ['pageType' => 'pricing']))
+            ->where('page.facets.1.label', 'Industry')
+            ->where('page.facets.1.items.0.label', 'Payments')
+            ->where('page.facets.2.label', 'Style')
+            ->where('page.facets.2.items.0.label', 'Modern')
+            ->where('page.facets.2.items.1.href', route('pages.index', ['style' => 'tech'])));
+    }
+
+    // ──────────────────────────────────────────────
+    // 7. Siblings
+    // ──────────────────────────────────────────────
+    public function test_it_links_the_previous_and_next_public_page(): void
+    {
+        // Arrange - a hidden page in the middle must be skipped
+        $website = Website::factory()->published()->create();
+        $first = $this->publishedPage(['title' => 'Home page'], $website);
+        Page::factory()->inReview()->for($website)->create();
+        $middle = $this->publishedPage(['title' => null], $website);
+        $middle->forceFill(['page_type_id' => PageType::factory()->create(['name' => 'Pricing'])->id])->save();
+        $last = $this->publishedPage(['title' => 'About us'], $website);
+        $this->publishedPage([], Website::factory()->published()->create());
+
+        // Act + Assert
+        $this->get($this->urlOf($middle))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.siblings.previous.label', 'Home page')
+            ->where('page.siblings.previous.url', url($this->urlOf($first)))
+            ->where('page.siblings.next.label', 'About us')
+            ->where('page.siblings.next.url', url($this->urlOf($last))));
+
+        $this->get($this->urlOf($first))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.siblings.previous', null)
+            ->where('page.siblings.next.label', 'Pricing'));
     }
 }
