@@ -13,7 +13,12 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { groupOptions, pillLabel } from '@/components/public/filter-bar';
 import PagesIndex from '@/pages/pages/index';
-import type { BrowseFilters, PageCard, Seo } from '@/types/public';
+import type {
+    BrowseFilters,
+    FilterOption,
+    PageCard,
+    Seo,
+} from '@/types/public';
 
 // Inertia's Head needs the app's head manager, which only exists inside
 // a running Inertia app. Head tags are covered by the PHP tests.
@@ -72,7 +77,7 @@ function props(
                 type: [],
                 ...active,
             },
-            options: { industries: [], styles: [], colors: [] },
+            options: { industries: [], styles: [], colors: [], fonts: [] },
             types: [{ slug: 'home', name: 'Home', count: 1 }],
         },
         seo,
@@ -159,6 +164,42 @@ describe('FilterBar multi-select', () => {
                 .getByRole('link', { name: 'Remove Green' })
                 .getAttribute('href'),
         ).toBe('/pages?color=blue');
+    });
+});
+
+describe('FilterBar fonts', () => {
+    it('shows the Font pill only once a capture found fonts', () => {
+        const { rerender } = render(<PagesIndex {...props([card])} />);
+        expect(screen.queryByRole('button', { name: /^Font/ })).toBeNull();
+
+        const base = props([card]);
+        const fonts: FilterOption[] = [
+            { slug: 'inter', name: 'Inter', count: 3, group: 'Google Fonts' },
+        ];
+        rerender(
+            <PagesIndex
+                {...base}
+                filters={{
+                    ...base.filters,
+                    options: { ...base.filters.options, fonts },
+                }}
+            />,
+        );
+        expect(screen.getByRole('button', { name: /^Font/ })).toBeTruthy();
+    });
+
+    it('keeps a picked font as a removable tag', () => {
+        render(
+            <PagesIndex
+                {...props([card], { font: [{ slug: 'inter', name: 'Inter' }] })}
+            />,
+        );
+
+        expect(
+            screen
+                .getByRole('link', { name: 'Remove Inter' })
+                .getAttribute('href'),
+        ).toBe('/pages');
     });
 });
 

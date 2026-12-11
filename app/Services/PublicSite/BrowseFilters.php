@@ -10,13 +10,14 @@
  * Every category takes several values (spec 004): ?industry=fintech,saas.
  * The global search (spec 005) adds website, section type and keyword
  * categories, and widens the page search to the words in screenshots.
+ * Spec 006 adds fonts: a page has a font when its capture found it.
  * Values in one category are OR (Fintech or SaaS), categories are AND
  * (Fintech or SaaS, and Blue). Laravel comparison: one whereIn per
  * category, chained with where.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. fromQuery()     - resolve ?type= &industry= &style= &color= &site=
+ * 1. fromQuery()     - resolve ?type= &industry= &style= &color= &font= &site=
  *                      &section= &keyword= &q=
  * 2. isFiltered()    - any filter or search in the query string
  * 3. baseQuery()     - publicly visible pages
@@ -38,6 +39,7 @@ namespace App\Services\PublicSite;
 use App\Enums\ColorBucketKind;
 use App\Enums\KeywordStatus;
 use App\Models\ColorBucket;
+use App\Models\Font;
 use App\Models\Industry;
 use App\Models\Keyword;
 use App\Models\Page;
@@ -64,6 +66,17 @@ class BrowseFilters
     // A guard against absurd URLs: nobody picks 20 colours on purpose.
     private const MAX_VALUES = 20;
 
+    // Font menu groups, in this order (spec 006 US2).
+    private const FONT_SOURCES = [
+        'google' => 'Google Fonts',
+        'adobe' => 'Adobe Fonts',
+        'fontshare' => 'Fontshare',
+        'bunny' => 'Bunny Fonts',
+        'self_hosted' => 'Self-hosted',
+        'system' => 'System fonts',
+        'unknown' => 'Other',
+    ];
+
     /** @var Collection<int, PageType> */
     public Collection $types;
 
@@ -75,6 +88,9 @@ class BrowseFilters
 
     /** @var Collection<int, ColorBucket> */
     public Collection $colors;
+
+    /** @var Collection<int, Font> */
+    public Collection $fonts;
 
     /** @var Collection<int, Website> */
     public Collection $websites;
@@ -99,6 +115,7 @@ class BrowseFilters
         $this->industries = new Collection;
         $this->styles = new Collection;
         $this->colors = new Collection;
+        $this->fonts = new Collection;
         $this->websites = new Collection;
         $this->sectionTypes = new Collection;
         $this->keywords = new Collection;
@@ -114,7 +131,7 @@ class BrowseFilters
     public static function fromQuery(Request $request, ?PageType $pathType = null, string $countBy = self::COUNT_PAGES): self
     {
         $filters = new self($countBy);
-        $wanted = collect(['type', 'industry', 'style', 'color', 'site', 'section', 'keyword'])->mapWithKeys(fn (string $key) => [$key => self::slugs($request->query($key))]);
+        $wanted = collect(['type', 'industry', 'style', 'color', 'font', 'site', 'section', 'keyword'])->mapWithKeys(fn (string $key) => [$key => self::slugs($request->query($key))]);
         $search = trim((string) (is_string($request->query('q')) ? $request->query('q') : ''));
 
         $filters->search = $search !== '' ? Str::limit($search, 100, '') : null;
@@ -127,6 +144,7 @@ class BrowseFilters
         $filters->industries = Industry::query()->whereIn('slug', $wanted['industry'])->orderBy('name')->get();
         $filters->styles = Style::query()->whereIn('slug', $wanted['style'])->orderBy('name')->get();
         $filters->colors = ColorBucket::query()->where('kind', ColorBucketKind::Hue)->whereIn('slug', $wanted['color'])->orderBy('position')->get();
+        $filters->fonts = Font::query()->whereIn('slug', $wanted['font'])->orderBy('name')->get();
 
         // Only published websites and approved keywords can be picked, so
         // a URL cannot reveal a site that is still in review.
@@ -193,6 +211,12 @@ class BrowseFilters
             $colorIds = $this->colors->modelKeys();
             $query->whereHas('sections', fn (Builder $section) => $section->publiclyVisible()
                 ->whereHas('colorBuckets', fn (Builder $bucket) => $bucket->whereIn('color_buckets.id', $colorIds)));
+        }
+
+        // Fonts are stored per page by the capture (spec 006).
+        if ($this->fonts->isNotEmpty() && $except !== 'font') {
+            $fontIds = $this->fonts->modelKeys();
+            $query->whereHas('fonts', fn (Builder $font) => $font->whereIn('fonts.id', $fontIds));
         }
 
         if ($this->websites->isNotEmpty() && $except !== 'site') {
@@ -266,6 +290,7 @@ class BrowseFilters
             'industries' => $this->industryOptions(),
             'styles' => $this->styleOptions(),
             'colors' => $this->colorOptions(),
+            'fonts' => $this->fontOptions(),
         ];
     }
 
@@ -283,6 +308,7 @@ class BrowseFilters
             'industry' => $this->withParentIndustries($this->industryOptions()),
             'color' => $this->colorOptions(),
             'style' => $this->styleOptions(),
+            'font' => $this->fontOptions(),
             'keyword' => $this->keywordOptions(),
         ];
     }
@@ -470,6 +496,44 @@ class BrowseFilters
             ])->all());
     }
 
+    // System fonts (Arial, -apple-system) say little about a design, so a
+    // page counts for one only when it has no other font: that page really
+    // is set in a system font. The group is the font's source, so the menu
+    // reads "Google Fonts", "Self-hosted" and so on.
+    /** @return list<array<string, mixed>> */
+    private function fontOptions(): array
+    {
+        $withRealFont = DB::table('font_page')
+            ->join('fonts as real_fonts', 'real_fonts.id', '=', 'font_page.font_id')
+            ->where('real_fonts.is_system', false)
+            ->select('font_page.page_id');
+
+        $counts = DB::table('font_page')
+            ->join('pages', 'pages.id', '=', 'font_page.page_id')
+            ->join('fonts', 'fonts.id', '=', 'font_page.font_id')
+            ->whereIn('font_page.page_id', $this->pageIds('font'))
+            ->where(fn (QueryBuilder $either) => $either
+                ->where('fonts.is_system', false)
+                ->orWhereNotIn('font_page.page_id', $withRealFont))
+            ->groupBy('font_page.font_id')
+            ->selectRaw('font_page.font_id as font_id, '.$this->countSql().' as total')
+            ->pluck('total', 'font_id');
+
+        // Sorted by source, then name, so the menu shows each source once.
+        $order = array_flip(array_keys(self::FONT_SOURCES));
+
+        return array_values(Font::query()
+            ->whereIn('id', $counts->keys())
+            ->get()
+            ->sortBy([fn (Font $a, Font $b) => ($order[$a->source] ?? 99) <=> ($order[$b->source] ?? 99), ['name', 'asc']])
+            ->map(fn (Font $font) => [
+                'slug' => $font->slug,
+                'name' => $font->name,
+                'group' => self::FONT_SOURCES[$font->source] ?? 'Other',
+                'count' => (int) $counts[$font->id],
+            ])->all());
+    }
+
     // ──────────────────────────────────────────────
     // 6. typeOptions()
     // ──────────────────────────────────────────────
@@ -513,6 +577,7 @@ class BrowseFilters
             'industry' => $pick($this->industries),
             'style' => $pick($this->styles),
             'color' => $pick($this->colors),
+            'font' => $pick($this->fonts),
             'site' => $pick($this->websites),
             'section' => $pick($this->sectionTypes),
             'keyword' => $pick($this->keywords),

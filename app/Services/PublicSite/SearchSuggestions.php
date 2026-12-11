@@ -42,6 +42,7 @@ class SearchSuggestions
         'industry' => 'Industries',
         'color' => 'Colors',
         'style' => 'Styles',
+        'font' => 'Fonts',
         'keyword' => 'Keywords',
     ];
 
@@ -117,6 +118,7 @@ class SearchSuggestions
                 ['key' => 'section', 'title' => 'Section types', 'items' => $top($options['section'], 14)],
                 ['key' => 'color', 'title' => 'Colors', 'items' => $top($options['color'], 12)],
                 ['key' => 'style', 'title' => 'Styles', 'items' => $top($options['style'], 14)],
+                ['key' => 'font', 'title' => 'Fonts', 'items' => $top($options['font'], 12)],
                 ['key' => 'type', 'title' => 'Page types', 'items' => $top($options['type'], 14)],
             ], fn (array $group) => $group['items'] !== [])),
         ];

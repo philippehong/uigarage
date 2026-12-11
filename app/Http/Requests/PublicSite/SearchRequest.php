@@ -63,6 +63,7 @@ class SearchRequest extends FormRequest
             'industry' => $filter,
             'style' => $filter,
             'color' => $filter,
+            'font' => $filter,
             'site' => $filter,
             'section' => $filter,
             'keyword' => $filter,

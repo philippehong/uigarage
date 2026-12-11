@@ -13,6 +13,7 @@
  *               section), color, unknown values ignored, counts
  * 3. SEO      - noindex rules, canonical
  * 4. Multi-select - OR inside a category, AND across, type in the query
+ * 5. Fonts    - filter by font, options by source, system fonts only alone (spec 006)
  * ---------------------------------------------------------
  */
 
@@ -20,6 +21,7 @@ namespace Tests\Feature\PublicSite;
 
 use App\Enums\ColorBucketKind;
 use App\Models\ColorBucket;
+use App\Models\Font;
 use App\Models\Industry;
 use App\Models\Page;
 use App\Models\PageType;
@@ -253,5 +255,55 @@ class PageBrowseTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('pages.total', 2)
                 ->has('filters.active.type', 2));
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. Fonts
+    // ──────────────────────────────────────────────
+    private function useFont(Page $page, Font $font): void
+    {
+        $page->fonts()->attach($font, ['role' => 'body', 'weights' => '[400]', 'uses' => 10]);
+    }
+
+    public function test_the_font_filter_lists_pages_set_in_that_font(): void
+    {
+        // Arrange
+        $inter = Font::findOrMake('Inter', 'google');
+        $match = $this->publishedPage();
+        $this->useFont($match, $inter);
+        $this->publishedPage();
+
+        // Act + Assert
+        $this->get('/pages?font=inter')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pages.total', 1)
+                ->where('pages.items.0.id', $match->id)
+                ->where('filters.active.font.0.name', 'Inter'));
+    }
+
+    public function test_font_options_group_by_source_and_hide_system_fonts_beside_real_ones(): void
+    {
+        // Arrange - Arial next to Inter is noise; Arial alone is the design
+        $inter = Font::findOrMake('Inter', 'google');
+        $geist = Font::findOrMake('Geist', 'self_hosted');
+        $arial = Font::findOrMake('Arial');
+        $mixed = $this->publishedPage();
+        $this->useFont($mixed, $inter);
+        $this->useFont($mixed, $arial);
+        $selfHosted = $this->publishedPage();
+        $this->useFont($selfHosted, $geist);
+        $systemOnly = $this->publishedPage();
+        $this->useFont($systemOnly, $arial);
+
+        // Act + Assert
+        $this->get('/pages')->assertInertia(fn (Assert $page) => $page
+            ->has('filters.options.fonts', 3)
+            ->where('filters.options.fonts.0.name', 'Inter')
+            ->where('filters.options.fonts.0.group', 'Google Fonts')
+            ->where('filters.options.fonts.1.name', 'Geist')
+            ->where('filters.options.fonts.1.group', 'Self-hosted')
+            ->where('filters.options.fonts.2.name', 'Arial')
+            ->where('filters.options.fonts.2.count', 1));
     }
 }

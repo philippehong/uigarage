@@ -56,9 +56,9 @@
 
 ## Phase 4: User Story 2 - Font filter (P2, PR 3, branch `feature/font-filter`)
 
-- [ ] T026 [US2] Add `font` category to `BrowseFilters` (non-system fonts, counts, zero hidden; a system font only when it is a page's only font); test in `PageBrowseTest` and `SiteBrowseTest`
-- [ ] T027 [US2] Add the Fonts group to `/search/suggest` and the `font` type with Lucide `Type` to `global-search/filter-icon.tsx` and the type list; PHPUnit + Vitest
-- [ ] T028 [US2] Font pill and dropdown in the browse filter bar; Vitest
+- [x] T026 [US2] Add `font` category to `BrowseFilters` (non-system fonts, counts, zero hidden; a system font only when it is a page's only font); test in `PageBrowseTest` and `SiteBrowseTest`
+- [x] T027 [US2] Add the Fonts group to `/search/suggest` and the `font` type with Lucide `Type` to `global-search/filter-icon.tsx` and the type list; PHPUnit + Vitest
+- [x] T028 [US2] Font pill and dropdown in the browse filter bar; Vitest
 
 ## Phase 5: User Story 3 - Text search (P3, PR 4, branch `feature/text-search`)
 

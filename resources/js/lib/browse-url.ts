@@ -43,6 +43,7 @@ export const FILTER_ORDER: FilterName[] = [
     'industry',
     'style',
     'color',
+    'font',
     'site',
     'section',
     'keyword',
