@@ -4,8 +4,10 @@
  * The list of a page's visible sections, top to bottom. Each row is an
  * anchor link to its outline (#slug), so jumping works before JavaScript
  * loads, plus an icon-only Copy to AI button that always fits the panel
- * (spec 004: the wide button used to push the panel sideways). Sticky beside the page on desktop, a
- * bottom sheet on phones (spec 002, US2).
+ * (spec 004: the wide button used to push the panel sideways). Rows
+ * highlight on hover. The panel header has a "Full page" download.
+ * Sticky beside the page on desktop, a bottom sheet on phones (spec 002).
+
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -22,6 +24,7 @@ import { ListTree } from 'lucide-react';
 import { useState } from 'react';
 import CopyToAiButton from '@/components/public/copy-to-ai-button';
 import DownloadImageButton from '@/components/public/download-image-button';
+import FullPageDownloadButton from '@/components/public/full-page-download-button';
 import {
     Sheet,
     SheetContent,
@@ -29,13 +32,15 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import type { DeviceKey, PageSection } from '@/types/public';
+import type { DeviceKey, PageDevice, PageSection } from '@/types/public';
 
 type Props = {
     sections: PageSection[];
     device: DeviceKey;
     activeSlug: string | null;
     onPick?: () => void;
+    // The current device's tiles and the page label, for "Full page".
+    fullPage?: { device: PageDevice; label: string };
 };
 
 // ──────────────────────────────────────────────
@@ -56,8 +61,10 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
                     <li
                         key={section.slug}
                         className={cn(
-                            'flex min-w-0 items-center gap-2 rounded-md p-2',
-                            activeSlug === section.slug && 'bg-brand-soft',
+                            'flex min-w-0 items-center gap-2 rounded-md p-2 transition-colors duration-150',
+                            activeSlug === section.slug
+                                ? 'bg-brand-soft'
+                                : 'hover:bg-surface-muted',
                         )}
                     >
                         <a
@@ -105,10 +112,15 @@ export default function SectionList(props: Props) {
             aria-label="Sections on this page"
             className="sticky top-24 hidden max-h-[calc(100vh-7rem)] overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-surface p-3 lg:block"
         >
-            <h2 className="px-2 pb-2 text-label text-ink-muted">
-                {props.sections.length}{' '}
-                {props.sections.length === 1 ? 'section' : 'sections'}
-            </h2>
+            <div className="flex items-center justify-between gap-2 pb-2 pl-2">
+                <h2 className="text-label text-ink-muted">
+                    {props.sections.length}{' '}
+                    {props.sections.length === 1 ? 'section' : 'sections'}
+                </h2>
+                {props.fullPage ? (
+                    <FullPageDownloadButton {...props.fullPage} />
+                ) : null}
+            </div>
             <SectionRows {...props} />
         </nav>
     );
@@ -131,9 +143,14 @@ export function SectionSheet(props: Props) {
                 side="bottom"
                 className="max-h-[80vh] overflow-y-auto rounded-t-xl border-line bg-surface p-4 text-ink"
             >
-                <SheetTitle className="text-h3">
-                    Sections on this page
-                </SheetTitle>
+                <div className="flex items-center justify-between gap-2">
+                    <SheetTitle className="text-h3">
+                        Sections on this page
+                    </SheetTitle>
+                    {props.fullPage ? (
+                        <FullPageDownloadButton {...props.fullPage} />
+                    ) : null}
+                </div>
                 <SectionRows {...props} onPick={() => setOpen(false)} />
             </SheetContent>
         </Sheet>

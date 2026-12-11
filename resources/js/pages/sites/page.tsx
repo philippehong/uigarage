@@ -100,6 +100,9 @@ export default function PageView({ page, seo }: Props) {
     const current = page.devices.find((item) => item.device === device);
     const onDevice = page.sections.filter((section) => section.boxes[device]);
     const activeSlug = useAnchor(onDevice.map((section) => section.slug));
+    const fullPage = current
+        ? { device: current, label: page.label }
+        : undefined;
 
     return (
         <>
@@ -118,6 +121,7 @@ export default function PageView({ page, seo }: Props) {
                                 sections={onDevice}
                                 device={device}
                                 activeSlug={activeSlug}
+                                fullPage={fullPage}
                             />
                         ) : null}
                     </div>
@@ -145,6 +149,7 @@ export default function PageView({ page, seo }: Props) {
                                 sections={onDevice}
                                 device={device}
                                 activeSlug={activeSlug}
+                                fullPage={fullPage}
                             />
                         ) : (
                             <p className="rounded-lg border border-line bg-surface p-4 text-small text-ink-muted">

@@ -178,6 +178,27 @@ describe('PageView', () => {
         ).toHaveLength(2);
     });
 
+    it('offers a full page download in the section list', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        // One in the desktop panel, one in the phone sheet trigger area.
+        expect(
+            screen.getAllByRole('button', {
+                name: 'Download the full desktop page',
+            }).length,
+        ).toBeGreaterThan(0);
+    });
+
+    it('highlights a section row on hover unless it is active', () => {
+        render(<PageView page={page()} seo={seo} />);
+        const row = screen
+            .getByText('2 sections')
+            .closest('nav')
+            ?.querySelector('li');
+
+        expect(row?.className).toContain('hover:bg-surface-muted');
+    });
+
     it('shows device tabs only with two or more devices', async () => {
         const { rerender } = render(<PageView page={page()} seo={seo} />);
         expect(screen.queryByRole('tablist')).toBeNull();
