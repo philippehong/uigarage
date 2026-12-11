@@ -38,8 +38,8 @@ const NEXT_STEPS = [
     {
         icon: Bookmark,
         title: 'Save what you like',
-        text: 'Collections are coming next. Keep browsing meanwhile.',
-        href: '/pages',
+        text: 'Press Save on any page or section to keep it in a collection.',
+        href: '/saved',
     },
 ];
 

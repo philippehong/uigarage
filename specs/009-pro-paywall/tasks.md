@@ -18,12 +18,12 @@ One PR per phase, merged before the next starts. [P] = can run in parallel insid
 - [x] T011 `PaywallPopover` on locked download buttons and style card copy buttons (popover desktop, bottom sheet phone). Test: Vitest + 403 still on server.
 
 ## Phase 3: US3 saves (PR 3)
-- [ ] T012 `Saves` flag. Migrations `collections`, `collection_items` (morph map page/section). Models + factories. Test: uniques, cascades.
-- [ ] T013 Form Requests + `CollectionController`, `CollectionItemController` (owner scoped, pro on writes, limits). Test: scoping 404, 403 non-Pro, validation.
-- [ ] T014 `SavedState` one-query read in page view props. Test: query count.
-- [ ] T015 [P] `SavePopover` on page and section cards. Vitest.
-- [ ] T016 [P] `pages/saved/index.tsx`, `pages/saved/show.tsx` (locked when not Pro, empty, full states).
-- [ ] T017 Deleters remove saved items. Test.
+- [x] T012 `Saves` flag. Migrations `collections`, `collection_items` (morph map page/section). Models + factories. Test: uniques, cascades.
+- [x] T013 Form Requests + `CollectionController`, `CollectionItemController` (owner scoped, pro on writes, limits). Test: scoping 404, 403 non-Pro, validation.
+- [x] T014 `SavedState` one-query read in page view props. Test: query count.
+- [x] T015 [P] `SavePopover` on page and section cards. Vitest.
+- [x] T016 [P] `pages/saved/index.tsx`, `pages/saved/show.tsx` (locked when not Pro, empty, full states).
+- [x] T017 Deleters remove saved items. Test.
 
 ## Phase 4: US4 MCP (PR 4)
 - [ ] T018 `Mcp` flag. `api` guard (passport), `HasApiTokens` + `OAuthenticatable`, Passport authorization view (styled), `routes/ai.php`.

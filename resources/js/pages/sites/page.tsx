@@ -15,7 +15,8 @@
  * 5. DeviceTabs     - icon + label, only when the page has 2+ devices
  * 6. SiblingNav     - previous and next page of the same website
  * 7. livePath()     - "github.com/pricing" for the live link
- * The aside also holds SocialPreview (spec 006 US6).
+ * The aside also holds SocialPreview (spec 006 US6). The header and the
+ * section rows hold Save (spec 009 US3) when the saves flag is on.
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*
@@ -37,6 +38,7 @@ import { useEffect, useState } from 'react';
 import ErrorBoundary from '@/components/error-boundary';
 import Crumbs from '@/components/public/crumbs';
 import PageCanvas from '@/components/public/page-canvas';
+import SavePopover from '@/components/public/save-popover';
 import SectionList, { SectionSheet } from '@/components/public/section-list';
 import Seo from '@/components/public/seo';
 import SiteIcon from '@/components/public/site-icon';
@@ -48,6 +50,7 @@ import type {
     DeviceKey,
     PageDetail,
     PageSibling,
+    SavesState,
     Seo as SeoData,
 } from '@/types/public';
 
@@ -59,6 +62,8 @@ type Props = {
     seo: SeoData;
     /** Set when the site has a built style guide (spec 006). */
     style_guide_href?: string | null;
+    /** Save state (spec 009). Null or missing when the saves flag is off. */
+    saves?: SavesState | null;
 };
 
 // ──────────────────────────────────────────────
@@ -100,7 +105,12 @@ export function useAnchor(slugs: string[]): string | null {
 // ──────────────────────────────────────────────
 // 3. PageView
 // ──────────────────────────────────────────────
-export default function PageView({ page, seo, style_guide_href }: Props) {
+export default function PageView({
+    page,
+    seo,
+    style_guide_href,
+    saves = null,
+}: Props) {
     const [device, setDevice] = useState<DeviceKey>(
         page.devices[0]?.device ?? 'desktop',
     );
@@ -119,6 +129,7 @@ export default function PageView({ page, seo, style_guide_href }: Props) {
                     page={page}
                     seo={seo}
                     style_guide_href={style_guide_href}
+                    saves={saves}
                 />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-3">
@@ -133,6 +144,7 @@ export default function PageView({ page, seo, style_guide_href }: Props) {
                                 device={device}
                                 activeSlug={activeSlug}
                                 fullPage={fullPage}
+                                saves={saves}
                             />
                         ) : null}
                     </div>
@@ -164,6 +176,7 @@ export default function PageView({ page, seo, style_guide_href }: Props) {
                                 device={device}
                                 activeSlug={activeSlug}
                                 fullPage={fullPage}
+                                saves={saves}
                             />
                         ) : (
                             <p className="rounded-lg border border-line bg-surface p-4 text-small text-ink-muted">
@@ -180,7 +193,7 @@ export default function PageView({ page, seo, style_guide_href }: Props) {
 // ──────────────────────────────────────────────
 // 4. Header
 // ──────────────────────────────────────────────
-function Header({ page, seo, style_guide_href }: Props) {
+function Header({ page, seo, style_guide_href, saves }: Props) {
     // The server already leaves the link out when the flag is off; the
     // flag check here keeps a stale prop from showing it.
     const showStyleGuide = useFlag('style-guides') && Boolean(style_guide_href);
@@ -188,7 +201,16 @@ function Header({ page, seo, style_guide_href }: Props) {
     return (
         <div className="grid gap-3">
             <Crumbs items={seo.breadcrumbs} />
-            <h1 className="text-h1">{page.title}</h1>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <h1 className="min-w-0 text-h1">{page.title}</h1>
+                {saves ? (
+                    <SavePopover
+                        saves={saves}
+                        target={{ type: 'page', id: page.id }}
+                        label={page.label}
+                    />
+                ) : null}
+            </div>
             {/* Two-sentence TLDR, also the meta description (SEO). */}
             {page.description ? (
                 <p className="max-w-prose text-body-l text-ink-muted">

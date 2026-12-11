@@ -53,7 +53,9 @@ class CheckoutController extends Controller
         } catch (ApiErrorException $e) {
             Log::error('Stripe checkout could not start', ['user_id' => $user->id, 'error' => $e->getMessage()]);
 
-            return back()->with('error', 'Checkout could not start. Please try again in a minute.');
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'Checkout could not start. Please try again in a minute.']);
+
+            return back();
         }
 
         return Inertia::location($url);

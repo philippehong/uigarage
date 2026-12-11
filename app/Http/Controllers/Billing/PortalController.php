@@ -47,7 +47,9 @@ class PortalController extends Controller
         } catch (ApiErrorException $e) {
             Log::error('Stripe portal could not open', ['user_id' => $user->id, 'error' => $e->getMessage()]);
 
-            return back()->with('error', 'Billing could not open. Please try again in a minute.');
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'Billing could not open. Please try again in a minute.']);
+
+            return back();
         }
     }
 }

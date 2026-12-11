@@ -4,7 +4,8 @@
  * The list of a page's visible sections, top to bottom. Each row is an
  * anchor link to its outline (#slug), so jumping works before JavaScript
  * loads, plus an icon-only Copy to AI button that always fits the panel
- * (spec 004: the wide button used to push the panel sideways). Rows
+ * (spec 004: the wide button used to push the panel sideways). Pro
+ * members also get a Save icon per row (spec 009 US3). Rows
  * highlight on hover. The panel header has a "Full page" download.
  * Sticky beside the page on desktop, a bottom sheet on phones (spec 002).
 
@@ -25,6 +26,7 @@ import { useState } from 'react';
 import CopyToAiButton from '@/components/public/copy-to-ai-button';
 import DownloadImageButton from '@/components/public/download-image-button';
 import FullPageDownloadButton from '@/components/public/full-page-download-button';
+import SavePopover from '@/components/public/save-popover';
 import SectionStyleButton from '@/components/public/section-style-card';
 import {
     Sheet,
@@ -33,7 +35,12 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import type { DeviceKey, PageDevice, PageSection } from '@/types/public';
+import type {
+    DeviceKey,
+    PageDevice,
+    PageSection,
+    SavesState,
+} from '@/types/public';
 
 type Props = {
     sections: PageSection[];
@@ -42,12 +49,21 @@ type Props = {
     onPick?: () => void;
     // The current device's tiles and the page label, for "Full page".
     fullPage?: { device: PageDevice; label: string };
+    // Save state; the row icon shows for Pro members only. Others see the
+    // locked Save on the page header, so rows stay uncluttered.
+    saves?: SavesState | null;
 };
 
 // ──────────────────────────────────────────────
 // 1. SectionRows
 // ──────────────────────────────────────────────
-export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
+export function SectionRows({
+    sections,
+    device,
+    activeSlug,
+    onPick,
+    saves,
+}: Props) {
     return (
         // A minmax(0,1fr) column keeps each row as wide as the
         // panel. A plain grid row grows to its longest text and pushes the
@@ -108,6 +124,14 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
                                     className="h-7 w-7"
                                 />
                             </>
+                        ) : null}
+                        {saves?.can_save && section.id ? (
+                            <SavePopover
+                                saves={saves}
+                                target={{ type: 'section', id: section.id }}
+                                label={name}
+                                compact
+                            />
                         ) : null}
                     </li>
                 );

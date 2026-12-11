@@ -10,6 +10,7 @@
  * 1. Attributes        - fillable, hidden and casts (role is a UserRole enum)
  * 2. canAccessPanel()  - who may open the Filament admin
  * 3. isPro()           - the one Pro check: staff, or a Pro subscription (spec 009)
+ * 4. collections()     - saved collections (spec 009, US3)
  * ---------------------------------------------------------
  *
  * @see App\Enums\UserRole - roles and what they allow
@@ -27,6 +28,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -102,5 +104,14 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
     public function isPro(): bool
     {
         return $this->role->canUseAdmin() || $this->subscribed(ProPlans::subscription());
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. collections()
+    // ──────────────────────────────────────────────
+    /** @return HasMany<Collection, $this> */
+    public function collections(): HasMany
+    {
+        return $this->hasMany(Collection::class);
     }
 }

@@ -145,6 +145,7 @@ class PageDetailPresenter
         }
 
         return [
+            'id' => $section->id,
             'slug' => $section->slug,
             'position' => $section->position,
             'title' => $section->title,

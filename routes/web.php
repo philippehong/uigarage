@@ -13,6 +13,8 @@ use App\Http\Controllers\PublicSite\SiteBrowseController;
 use App\Http\Controllers\PublicSite\StyleGuideController;
 use App\Http\Controllers\PublicSite\StyleGuideDownloadController;
 use App\Http\Controllers\PublicSite\WebsiteController;
+use App\Http\Controllers\Saves\CollectionController;
+use App\Http\Controllers\Saves\CollectionItemController;
 use Illuminate\Support\Facades\Route;
 
 // Public site (spec 002): pages are the way in. Sections have no URL of
@@ -46,6 +48,20 @@ Route::middleware('flag:pro-billing')->group(function () {
     Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('pro/checkout', CheckoutController::class)->name('pro.checkout');
         Route::get('pro/welcome', WelcomeController::class)->name('pro.welcome');
+    });
+});
+
+// Saves (spec 009, US3). Reading needs an account; changes need Pro.
+// Collections are private: the controllers answer 404 for anyone else's.
+Route::middleware(['auth', 'flag:saves'])->prefix('saved')->name('saved.')->group(function () {
+    Route::get('/', [CollectionController::class, 'index'])->name('index');
+    Route::get('{collection}', [CollectionController::class, 'show'])->whereNumber('collection')->name('show');
+    Route::middleware(['verified', 'pro', 'throttle:60,1'])->group(function () {
+        Route::post('/', [CollectionController::class, 'store'])->name('store');
+        Route::patch('{collection}', [CollectionController::class, 'update'])->whereNumber('collection')->name('update');
+        Route::delete('{collection}', [CollectionController::class, 'destroy'])->whereNumber('collection')->name('destroy');
+        Route::post('{collection}/items', [CollectionItemController::class, 'store'])->whereNumber('collection')->name('items.store');
+        Route::delete('{collection}/items', [CollectionItemController::class, 'destroy'])->whereNumber('collection')->name('items.destroy');
     });
 });
 
