@@ -66,6 +66,7 @@ return [
         'icon_script' => resource_path('node/fetch-icon.mjs'),
         'meta_script' => resource_path('node/fetch-meta.mjs'),
         'og_image_script' => resource_path('node/fetch-og-image.mjs'),
+        'overlaps_script' => resource_path('node/fix-overlaps.mjs'),
         'node_binary' => env('NODE_BINARY', 'node'),
         'timeout' => 600,
         'footer' => 'Found on UI Garage',
