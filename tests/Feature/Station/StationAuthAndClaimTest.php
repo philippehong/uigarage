@@ -84,7 +84,9 @@ class StationAuthAndClaimTest extends TestCase
             ->assertJsonPath('website.id', $oldest->id)
             ->assertJsonPath('website.domain', 'linear.app')
             ->assertJsonPath('pages.0.path', '/')
-            ->assertJsonPath('pages.0.url', 'https://linear.app/');
+            ->assertJsonPath('pages.0.url', 'https://linear.app/')
+            ->assertJsonPath('lessons.version', 1)
+            ->assertJsonPath('lessons.skip_headings', []);
 
         $oldest->refresh();
         $this->assertSame(WebsiteStatus::Capturing, $oldest->status);

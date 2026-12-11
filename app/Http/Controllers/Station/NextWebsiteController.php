@@ -7,7 +7,8 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. __invoke() - 204 when there is no work, else the website and its pages
+ * 1. __invoke() - 204 when there is no work, else the website, its pages
+ *                 and the lessons learned from review
  * ---------------------------------------------------------
  *
  * @see App\Services\Station\StationClaimer - the claim logic
@@ -19,6 +20,7 @@ use App\Enums\PageStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AuthenticateStation;
 use App\Models\Page;
+use App\Services\Station\CaptureLessons;
 use App\Services\Station\StationClaimer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +33,7 @@ class NextWebsiteController extends Controller
     // ──────────────────────────────────────────────
     // Only pages that still need a capture are sent, so a reclaimed website
     // does not redo pages that already reached review.
-    public function __invoke(Request $request, StationClaimer $claimer): JsonResponse|Response
+    public function __invoke(Request $request, StationClaimer $claimer, CaptureLessons $lessons): JsonResponse|Response
     {
         $website = $claimer->claimNext(AuthenticateStation::station($request));
 
@@ -49,6 +51,9 @@ class NextWebsiteController extends Controller
         return response()->json([
             'website' => ['id' => $website->id, 'domain' => $website->domain, 'name' => $website->name],
             'pages' => $pages,
+            // Editor corrections and rejections, applied by the station on
+            // this capture (CaptureLessons).
+            'lessons' => $lessons->for($website),
         ]);
     }
 }

@@ -49,6 +49,9 @@ class StationWorker
                 'work_dir' => config('uigarage.station.work_dir').'/'.$website['id'],
                 'devices' => ['desktop', 'tablet', 'mobile'],
                 'max_pages' => (int) config('uigarage.station.max_pages'),
+                // Older servers send no lessons; the script then uses its
+                // plain rules.
+                'lessons' => $work['lessons'] ?? null,
             ]);
         } catch (CaptureRunnerException $e) {
             Log::error('Capture script failed', ['website_id' => $website['id'], 'error' => $e->getMessage()]);

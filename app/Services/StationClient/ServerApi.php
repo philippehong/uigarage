@@ -34,7 +34,7 @@ class ServerApi
     // ──────────────────────────────────────────────
     // 1. next()
     // ──────────────────────────────────────────────
-    /** @return array{website: array{id: int, domain: string, name: string}, pages: list<array{id: int, url: string, path: string}>}|null */
+    /** @return array{website: array{id: int, domain: string, name: string}, pages: list<array{id: int, url: string, path: string}>, lessons?: array<string, mixed>}|null */
     public function next(): ?array
     {
         $response = $this->send('next', fn (PendingRequest $http) => $http->post('next'));
