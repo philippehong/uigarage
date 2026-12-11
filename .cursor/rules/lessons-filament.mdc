@@ -58,3 +58,10 @@ After fixing, add a new entry using the format below.
 - **Fix:** Read the real key first: `$key = array_key_first($component->get('data.sections'))`, then fill `"sections.{$key}.title"`.
 - **Files Affected:** `tests/Feature/Admin/ReviewScreenTest.php`
 - **Date:** 2026-12-10
+
+### Livewire test: `assertHasFormErrors` inside a header action throws "mountedActionSchema0 not found"
+- **Problem:** `->callAction('approve')->assertHasFormErrors([...])` on the review screen failed with `Property [$mountedActionSchema0] not found`.
+- **Root Cause:** The Approve action has no modal form. It saves the page form first, so the validation errors belong to the page form (`data.*`), not to an action schema. `assertHasFormErrors` looks for the mounted action's schema.
+- **Fix:** Use `->assertHasErrors(['data.sections.{key}.rejection_note'])`. Also note: the industry select only accepts child industries, so tests must create one with a `parent_id`.
+- **Files Affected:** `tests/Feature/Admin/ReviewScreenTest.php`
+- **Date:** 2026-12-11

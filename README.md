@@ -57,6 +57,25 @@ Pages published before page tiles existed have no full-page image yet. Build the
 
 `demo:seed` only runs when `APP_ENV=local` and skips websites that already exist.
 
+### After pulling spec 004 (review feedback)
+
+```bash
+./vendor/bin/sail artisan migrate                           # section rejection columns
+./vendor/bin/sail artisan db:seed --class=TaxonomySeeder    # adds the new styles (safe to re-run)
+./vendor/bin/sail artisan pages:rebuild-images              # clean images: no tiled watermark, no badge
+```
+
+### Review lessons
+
+In the review screen, set a "Reject reason" on any section that is wrong. The page can still be approved; that section is never published. Then:
+
+```bash
+./vendor/bin/sail artisan review:lessons            # writes storage/app/review-lessons.md
+./vendor/bin/sail artisan review:lessons --days=7   # last week only
+```
+
+Hand the report to Claude: it turns repeat mistakes into lessons in `.ai/rules/lessons-apis.md` and fixes `station/capture.mjs`.
+
 Promote yourself to admin after signing up:
 
 ```bash

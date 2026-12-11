@@ -41,3 +41,10 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** `resources/css/app.css`, `resources/views/app.blade.php`, `public/fonts/general-sans.css`, `tests/Feature/PublicSite/SectionHubTest.php`
 - **Date:** 2026-12-10
 
+
+### Sticky sidebar clipped its own buttons ("Co..." cut off)
+- **Problem:** On the page view the sections sidebar showed half-cut "Copy to AI" buttons on the left and right, and scrolled sideways.
+- **Root Cause:** A grid track (and a grid item) has `min-width: auto` by default, so it grows to fit its longest unbroken text. `truncate` on the section name never kicked in, the row got wider than the panel, and the button was pushed past the edge.
+- **Fix:** The list is `grid-cols-[minmax(0,1fr)]`, rows and the `aside` get `min-w-0`, the button `shrink-0`, and the panel `overflow-x-hidden`. Rule: any grid or flex child that holds `truncate` text needs `min-w-0` (and a grid track needs `minmax(0,1fr)`).
+- **Files Affected:** `resources/js/components/public/section-list.tsx`, `resources/js/pages/sites/page.tsx`
+- **Date:** 2026-12-11
