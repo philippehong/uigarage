@@ -45,8 +45,10 @@ class WebsiteForm
                     ->required()
                     ->maxLength(255)
                     // Filament evaluates closures given to rules(), so the rule closure
-                    // is returned from one instead of passed directly.
-                    ->rules([fn (): Closure => self::domainIsFree()])
+                    // is returned from one instead of passed directly. The check only
+                    // runs on create: on edit the domain is locked and would always
+                    // match the website being saved.
+                    ->rules(fn (string $operation): array => $operation === 'create' ? [self::domainIsFree()] : [])
                     ->disabledOn('edit'),
                 TextInput::make('name')
                     ->label('Name')

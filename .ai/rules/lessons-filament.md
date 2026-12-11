@@ -54,3 +54,11 @@ After fixing, add a new entry using the format below.
 - **Fix:** Read the real key first: `$key = array_key_first($component->get('data.sections'))`, then fill `"sections.{$key}.title"`.
 - **Files Affected:** `tests/Feature/Admin/ReviewScreenTest.php`
 - **Date:** 2026-12-10
+
+### "github.com is already in the library." when saving an existing website
+- **Problem:** Editing a website and clicking Save showed `github.com is already in the library.` under the locked Domain field. Nothing saved.
+- **Root Cause:** The domain field is disabled on edit, but Filament still runs its `->rules([...])`. The "domain is free" rule found the website being edited and refused it.
+- **Fix:** Run the rule on create only: `->rules(fn (string $operation): array => $operation === 'create' ? [self::domainIsFree()] : [])`. Test `test_saving_an_existing_website_keeps_its_domain` covers it.
+- **Rule:** A disabled field is still validated. Scope a uniqueness rule by `$operation`, or ignore the current record.
+- **Files Affected:** `app/Filament/Resources/Websites/Schemas/WebsiteForm.php`, `tests/Feature/Admin/WebsiteAndStationAdminTest.php`
+- **Date:** 2026-12-11

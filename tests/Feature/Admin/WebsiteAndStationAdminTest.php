@@ -18,6 +18,7 @@ namespace Tests\Feature\Admin;
 use App\Enums\WebsiteStatus;
 use App\Filament\Resources\Stations\Pages\ListStations;
 use App\Filament\Resources\Websites\Pages\CreateWebsite;
+use App\Filament\Resources\Websites\Pages\EditWebsite;
 use App\Models\Station;
 use App\Models\User;
 use App\Models\Website;
@@ -102,5 +103,25 @@ class WebsiteAndStationAdminTest extends TestCase
         $this->actingAs(User::factory()->editor()->create())
             ->get('/admin/stations')
             ->assertForbidden();
+    }
+
+    // ──────────────────────────────────────────────
+    // Edit: the website's own domain is not a duplicate
+    // ──────────────────────────────────────────────
+    // Regression: saving an existing website said "github.com is already in
+    // the library", because the duplicate check also ran on edit, where the
+    // domain is locked and always matches the website itself.
+    public function test_saving_an_existing_website_keeps_its_domain(): void
+    {
+        $this->actingAs(User::factory()->editor()->create());
+        $website = Website::factory()->create(['domain' => 'github.com', 'name' => 'GitHub']);
+
+        Livewire::test(EditWebsite::class, ['record' => $website->getRouteKey()])
+            ->fillForm(['name' => 'GitHub Inc'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('GitHub Inc', $website->fresh()?->name);
+        $this->assertSame('github.com', $website->fresh()?->domain);
     }
 }
