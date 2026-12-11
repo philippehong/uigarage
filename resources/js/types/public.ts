@@ -75,10 +75,15 @@ export type FilterOption = {
     swatch?: string | null;
 };
 
+// Every category can hold several values (spec 004). An empty list means
+// the category is not filtered.
 export type ActiveFilters = Record<
     FilterKey | 'type',
-    { slug: string; name: string } | null
+    { slug: string; name: string }[]
 >;
+
+// Which list a filter link points at: /pages or /sites.
+export type BrowseTarget = 'pages' | 'sites';
 
 export type BrowseFilters = {
     active: ActiveFilters;
@@ -89,6 +94,18 @@ export type BrowseFilters = {
     };
     types: FilterOption[];
 };
+
+// One page of results, the same shape for pages and sites.
+export type Paginated<T> = {
+    items: T[];
+    total: number;
+    currentPage: number;
+    lastPage: number;
+    prevUrl: string | null;
+    nextUrl: string | null;
+};
+
+export type BrowseSites = Paginated<SiteCard>;
 
 export type BrowsePages = {
     items: PageCard[];

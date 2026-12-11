@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\MasterImageController;
 use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
 use App\Http\Controllers\PublicSite\PageController;
+use App\Http\Controllers\PublicSite\SiteBrowseController;
 use App\Http\Controllers\PublicSite\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', HomeController::class)->name('home');
 Route::get('pages', PageBrowseController::class)->name('pages.index');
 Route::get('pages/{pageType:slug}', PageBrowseController::class)->name('pages.type');
+Route::get('sites', SiteBrowseController::class)->name('sites.index');
 Route::get('sites/{website:slug}', WebsiteController::class)->name('sites.show');
 Route::get('sites/{website:slug}/{page:slug}', PageController::class)
     ->scopeBindings()

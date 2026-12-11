@@ -65,6 +65,12 @@ function TopBar() {
                     >
                         Pages
                     </Link>
+                    <Link
+                        href="/sites"
+                        className="rounded-pill text-label text-ink-muted hover:text-ink"
+                    >
+                        Sites
+                    </Link>
                 </nav>
                 <span className="flex-1" />
                 {auth.user ? (

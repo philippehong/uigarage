@@ -13,7 +13,7 @@
  * 2. seo()      - title, description, canonical, noindex, breadcrumbs
  * ---------------------------------------------------------
  *
- * @see App\Services\PublicSite\PageBrowseFilters
+ * @see App\Services\PublicSite\BrowseFilters
  * @see resources/js/pages/pages/index.tsx - the page
  * @see specs/002-page-first-browsing/contracts/public-routes.md
  */
@@ -24,7 +24,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
 use App\Models\PageType;
-use App\Services\PublicSite\PageBrowseFilters;
+use App\Services\PublicSite\BrowseFilters;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
@@ -39,7 +39,7 @@ class PageBrowseController extends Controller
     // 404 first.
     public function __invoke(Request $request, ?PageType $pageType = null): Response
     {
-        $filters = PageBrowseFilters::fromQuery($request, $pageType);
+        $filters = BrowseFilters::fromQuery($request, $pageType);
 
         /** @var LengthAwarePaginator<int, Page> $paginator */
         $paginator = $filters->apply($filters->baseQuery())
@@ -77,7 +77,7 @@ class PageBrowseController extends Controller
      * @param  LengthAwarePaginator<int, Page>  $paginator
      * @return array<string, mixed>
      */
-    private function seo(?PageType $type, PageBrowseFilters $filters, LengthAwarePaginator $paginator): array
+    private function seo(?PageType $type, BrowseFilters $filters, LengthAwarePaginator $paginator): array
     {
         $base = $type ? route('pages.type', ['pageType' => $type->slug]) : route('pages.index');
 

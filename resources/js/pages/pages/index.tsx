@@ -10,7 +10,6 @@
  * 1. Types       - page props
  * 2. PagesIndex  - the page
  * 3. Results     - loading, empty or full grid
- * 4. Pagination  - Previous and Next links
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*, hooks/use-navigating
@@ -25,6 +24,7 @@ import PageCard, {
     PageCardGrid,
     SkeletonGrid,
 } from '@/components/public/page-card';
+import Pagination from '@/components/public/pagination';
 import Seo from '@/components/public/seo';
 import { useNavigating } from '@/hooks/use-navigating';
 import { clearHref } from '@/lib/browse-url';
@@ -47,7 +47,10 @@ type Props = {
 // 2. PagesIndex
 // ──────────────────────────────────────────────
 export default function PagesIndex({ pages, filters, seo }: Props) {
-    const type = filters.active.type;
+    // One page type is a landing page ("Pricing pages"); several are a
+    // filtered view of all pages.
+    const type =
+        filters.active.type.length === 1 ? filters.active.type[0] : null;
     const heading = type ? `${type.name} pages` : 'Pages';
     const lede = type
         ? `Real ${type.name.toLowerCase()} pages, captured from live websites with every section outlined.`
@@ -68,7 +71,7 @@ export default function PagesIndex({ pages, filters, seo }: Props) {
                 <ErrorBoundary message="The results did not load. Try again.">
                     <Results pages={pages} filters={filters} />
                 </ErrorBoundary>
-                <Pagination pages={pages} />
+                <Pagination page={pages} />
             </div>
         </>
     );
@@ -87,7 +90,9 @@ function Results({
     filters: BrowseFilters;
 }) {
     const navigating = useNavigating();
-    const hasFilters = Object.values(filters.active).some(Boolean);
+    const hasFilters = Object.values(filters.active).some(
+        (values) => values.length > 0,
+    );
 
     if (navigating) {
         return <SkeletonGrid count={Math.min(8, pages.items.length || 8)} />;
@@ -103,7 +108,7 @@ function Results({
                 </p>
                 {hasFilters ? (
                     <Link
-                        href={clearHref()}
+                        href={clearHref('pages')}
                         className="inline-flex h-10 items-center rounded-pill bg-brand px-4 text-label text-on-brand hover:bg-brand-hover"
                     >
                         Clear filters
@@ -119,42 +124,5 @@ function Results({
                 <PageCard key={page.id} page={page} priority={index === 0} />
             ))}
         </PageCardGrid>
-    );
-}
-
-// ──────────────────────────────────────────────
-// 4. Pagination
-// ──────────────────────────────────────────────
-function Pagination({ pages }: { pages: BrowsePages }) {
-    if (pages.lastPage <= 1) {
-        return null;
-    }
-
-    const linkClass =
-        'inline-flex h-10 items-center rounded-pill border border-line bg-surface px-4 text-label hover:bg-surface-muted';
-
-    return (
-        <nav
-            aria-label="Pagination"
-            className="flex items-center justify-between gap-4"
-        >
-            {pages.prevUrl ? (
-                <Link href={pages.prevUrl} className={linkClass} rel="prev">
-                    Previous
-                </Link>
-            ) : (
-                <span />
-            )}
-            <span className="text-small text-ink-muted tabular-nums">
-                Page {pages.currentPage} of {pages.lastPage}
-            </span>
-            {pages.nextUrl ? (
-                <Link href={pages.nextUrl} className={linkClass} rel="next">
-                    Next
-                </Link>
-            ) : (
-                <span />
-            )}
-        </nav>
     );
 }

@@ -11,7 +11,7 @@
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { groupOptions } from '@/components/public/filter-bar';
+import { groupOptions, pillLabel } from '@/components/public/filter-bar';
 import PagesIndex from '@/pages/pages/index';
 import type { BrowseFilters, PageCard, Seo } from '@/types/public';
 
@@ -65,10 +65,10 @@ function props(
         },
         filters: {
             active: {
-                industry: null,
-                style: null,
-                color: null,
-                type: null,
+                industry: [],
+                style: [],
+                color: [],
+                type: [],
                 ...active,
             },
             options: { industries: [], styles: [], colors: [] },
@@ -95,7 +95,7 @@ describe('PagesIndex', () => {
     it('offers Clear filters when filters leave nothing', () => {
         render(
             <PagesIndex
-                {...props([], { style: { slug: 'dark', name: 'Dark' } })}
+                {...props([], { style: [{ slug: 'dark', name: 'Dark' }] })}
             />,
         );
 
@@ -125,13 +125,53 @@ describe('PagesIndex', () => {
     it('uses the page type in the heading', () => {
         render(
             <PagesIndex
-                {...props([card], { type: { slug: 'home', name: 'Home' } })}
+                {...props([card], { type: [{ slug: 'home', name: 'Home' }] })}
             />,
         );
 
         expect(
             screen.getByRole('heading', { level: 1, name: 'Home pages' }),
         ).toBeTruthy();
+    });
+});
+
+describe('FilterBar multi-select', () => {
+    it('gives each picked value a tag that removes only itself', () => {
+        render(
+            <PagesIndex
+                {...props([card], {
+                    color: [
+                        { slug: 'blue', name: 'Blue' },
+                        { slug: 'green', name: 'Green' },
+                    ],
+                })}
+            />,
+        );
+
+        expect(
+            screen
+                .getByRole('link', { name: 'Remove Blue' })
+                .getAttribute('href'),
+        ).toBe('/pages?color=green');
+        expect(
+            screen
+                .getByRole('link', { name: 'Remove Green' })
+                .getAttribute('href'),
+        ).toBe('/pages?color=blue');
+    });
+});
+
+describe('pillLabel', () => {
+    it('names one value and counts the rest', () => {
+        expect(pillLabel('Color', [])).toBe('Color');
+        expect(pillLabel('Color', [{ name: 'Blue' }])).toBe('Color: Blue');
+        expect(
+            pillLabel('Color', [
+                { name: 'Blue' },
+                { name: 'Green' },
+                { name: 'Red' },
+            ]),
+        ).toBe('Color: Blue +2');
     });
 });
 
@@ -147,6 +187,7 @@ describe('groupOptions', () => {
                 href: '#',
                 count: 1,
                 group: 'Finance',
+                picked: false,
             },
             {
                 key: 'b',
@@ -154,8 +195,16 @@ describe('groupOptions', () => {
                 href: '#',
                 count: 1,
                 group: 'Finance',
+                picked: false,
             },
-            { key: 'c', label: 'CRM', href: '#', count: 1, group: 'Software' },
+            {
+                key: 'c',
+                label: 'CRM',
+                href: '#',
+                count: 1,
+                group: 'Software',
+                picked: false,
+            },
         ]);
 
         expect(groups.map((group) => group.name)).toEqual([
