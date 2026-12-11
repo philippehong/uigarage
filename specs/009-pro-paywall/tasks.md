@@ -34,7 +34,7 @@ One PR per phase, merged before the next starts. [P] = can run in parallel insid
 - [x] T023 `pages/mcp/setup.tsx` + Connected apps + Disconnect. Test: revoke.
 
 ## Phase 5: US5 clean downloads (PR 5)
-- [ ] T024 `CleanDownload`: Pro gets HD, no footer; others unchanged; clean URL never in non-Pro props. Test.
+- [x] T024 `CleanDownload`: Pro gets HD, no footer; others unchanged; clean URL never in non-Pro props. Test.
 
 ## Polish
 - [ ] T025 Lessons in `.ai/rules`, DESIGN.md note (danger button text), memory update after each merge.

@@ -13,8 +13,8 @@
  * ---------------------------------------------------------
  * 1. present()   - the whole page
  * 1b. summary()  - two-sentence TLDR (Summaries), also the meta description
- * 2. devices()   - devices that have tiles, desktop first
- * 3. section()   - one visible section, with its Style card (spec 006 US4)
+ * 2. devices()   - devices that have tiles, desktop first, clean download for Pro
+ * 3. section()   - one visible section, Style card (spec 006 US4), clean downloads for Pro
  * 4. facets()    - titled category groups: page type, industry, style, colors
  * 5. siblings()  - previous and next page of the same website
  * 6. social()    - the Social preview card: OG image copy, title, text (spec 006 US6)
@@ -79,7 +79,7 @@ class PageDetailPresenter
             'facets' => self::facets($page, $sections),
             'siblings' => self::siblings($page),
             'social' => self::social($page),
-            'devices' => self::devices($page),
+            'devices' => self::devices($page, $isPro),
             'sections' => $sections->map(fn (Section $section) => self::section($section, $styleCards, $isPro))->values()->all(),
         ];
     }
@@ -99,8 +99,10 @@ class PageDetailPresenter
     // ──────────────────────────────────────────────
     // A device only shows up when its tiles exist, so a page captured on
     // desktop only never shows device tabs.
-    /** @return list<array{device: string, label: string, width: int, height: int, tiles: list<array{src: string, top: int, height: int}>}> */
-    private static function devices(Page $page): array
+    // `download` is the clean HD full page (spec 009, US5). It is only
+    // filled for Pro, so the address never reaches a free page.
+    /** @return list<array{device: string, label: string, width: int, height: int, tiles: list<array{src: string, top: int, height: int}>, download: string|null}> */
+    private static function devices(Page $page, bool $isPro = false): array
     {
         $devices = [];
 
@@ -120,6 +122,7 @@ class PageDetailPresenter
                     'top' => $tile['top'],
                     'height' => $tile['height'],
                 ], $images['tiles']),
+                'download' => $isPro ? route('downloads.page', ['page' => $page->id, 'device' => $device->value], false) : null,
             ];
         }
 
@@ -137,9 +140,12 @@ class PageDetailPresenter
         $boxes = [];
         $images = [];
         $copy = [];
+        $downloads = [];
 
         foreach ($section->devices() as $device) {
             $boxes[$device->value] = $section->box($device);
+            // Clean HD file (no footer) for Pro only (spec 009, US5).
+            $downloads[$device->value] = route('downloads.section', ['section' => $section->id, 'device' => $device->value], false);
             $images[$device->value] = PublicImage::section($section, $device, 'large');
             $copy[$device->value] = SectionCopyPayload::build($section, $device);
         }
@@ -157,6 +163,7 @@ class PageDetailPresenter
             'boxes' => $boxes,
             'images' => $images,
             'copy' => $copy,
+            'downloads' => $isPro ? $downloads : null,
             // Null hides the Style button (no measured tokens, or flag off).
             'style' => $styleCards ? SectionStyle::present($section, $isPro) : null,
         ];

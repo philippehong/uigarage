@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\MasterImageController;
 use App\Http\Controllers\Billing\CheckoutController;
 use App\Http\Controllers\Billing\PricingController;
 use App\Http\Controllers\Billing\WelcomeController;
+use App\Http\Controllers\Downloads\CleanDownloadController;
 use App\Http\Controllers\Mcp\McpSetupController;
 use App\Http\Controllers\PublicSite\FontController;
 use App\Http\Controllers\PublicSite\HomeController;
@@ -50,6 +51,14 @@ Route::middleware('flag:pro-billing')->group(function () {
         Route::post('pro/checkout', CheckoutController::class)->name('pro.checkout');
         Route::get('pro/welcome', WelcomeController::class)->name('pro.welcome');
     });
+});
+
+// Clean HD downloads for Pro (spec 009, US5): no footer, full
+// resolution. `pro` answers 403 for free accounts, so the address alone
+// unlocks nothing. Throttled because the first section request makes a file.
+Route::middleware(['auth', 'pro', 'throttle:60,1'])->prefix('downloads')->name('downloads.')->group(function () {
+    Route::get('sections/{section}/{device}', [CleanDownloadController::class, 'section'])->whereNumber('section')->name('section');
+    Route::get('pages/{page}/{device}', [CleanDownloadController::class, 'page'])->whereNumber('page')->name('page');
 });
 
 // Saves (spec 009, US3). Reading needs an account; changes need Pro.

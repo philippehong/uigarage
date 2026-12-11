@@ -147,6 +147,8 @@ function Outline({
 }) {
     const image = section.images[device.device];
     const payload = section.copy[device.device];
+    // Pro downloads the clean HD file (spec 009, US5).
+    const downloadUrl = section.downloads?.[device.device];
     const name = section.title ?? section.type.name;
     const corners = outlineCorners(box, device);
     const reveal = cn(
@@ -188,7 +190,7 @@ function Outline({
                     )}
                 >
                     <DownloadImageButton
-                        imageUrl={image.src}
+                        imageUrl={downloadUrl ?? image.src}
                         payload={payload}
                         label={name}
                     />

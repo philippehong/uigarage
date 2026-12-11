@@ -2,11 +2,14 @@
  * FullPageDownloadButton
  *
  * "Full page" button at the top of the section list: saves the whole
- * page on the current device as one PNG, stitched from its tiles.
+ * page on the current device as one PNG, stitched from its tiles. Pro
+ * gets the clean HD original instead (spec 009, US5): the server sends
+ * it as a file, so the browser saves it without leaving the page.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. FullPageDownloadButton - the button, busy state and error toast
+ * 2. saveFromServer()        - follow the Pro download link
  * ---------------------------------------------------------
  *
  * Dependencies: lib/full-page-image, sonner, lucide-react
@@ -35,6 +38,12 @@ export default function FullPageDownloadButton({
     const [busy, setBusy] = useState(false);
 
     const handleClick = async () => {
+        if (device.download) {
+            saveFromServer(device.download);
+
+            return;
+        }
+
         setBusy(true);
 
         try {
@@ -65,4 +74,18 @@ export default function FullPageDownloadButton({
             Full page
         </button>
     );
+}
+
+// ──────────────────────────────────────────────
+// 2. saveFromServer()
+// ──────────────────────────────────────────────
+// A plain link click: the response is an attachment, so the page stays
+// put and the browser's download bar shows progress for a big file.
+function saveFromServer(url: string) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
 }
