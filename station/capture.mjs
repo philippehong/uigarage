@@ -12,7 +12,8 @@
  * ---------------------------------------------------------
  * 1. Settings          - devices, density, height limit, timeouts
  * 2. CaptureFailure    - an error that carries a step and a reason
- * 3. Helpers           - stderr log, stdin reader, robots.txt loader
+ * 3. Helpers           - stderr log, stdin reader, robots.txt loader,
+ *                       prepareBlocking() for ads, chats and consent
  * 4. openPage()        - load a URL, check it is a real page, prepare it
  * 5. screenshotTall()  - full-page PNG built from tiles (no size limit)
  * 6. discoverPages()   - main-navigation links (menus opened by hover) and all links
@@ -28,17 +29,22 @@
 
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
+import { attachBlocking, loadBlocker } from './lib/blocking.mjs';
+import { attachConsent } from './lib/consent.mjs';
 import {
     collectLinks,
     collectNavLinks,
     dismissOverlays,
     findBlocks,
+    findOverlayCandidates,
     FREEZE_CSS,
     hideFloatingLayers,
     measurePaths,
 } from './lib/measure.mjs';
+import { blockingOverlays } from './lib/overlays.mjs';
 import { isAllowed, parseRobots } from './lib/robots.mjs';
 import { buildSections } from './lib/sections.mjs';
 import { rowProfile, snapBoxes } from './lib/snap.mjs';
@@ -78,6 +84,8 @@ const TILE_HEIGHT = 4000;
 const NAVIGATION_TIMEOUT = 45000;
 // h2: rules plus the lessons learned from review (input.lessons).
 const TAGGER = { driver: 'heuristic', model: null, prompt_version: 'h2' };
+// The compiled ad-block engine is cached here for a day (git-ignored).
+const CACHE_DIR = fileURLToPath(new URL('./.cache', import.meta.url));
 
 // ──────────────────────────────────────────────
 // 2. CaptureFailure
@@ -123,6 +131,26 @@ async function loadRobotsRules(origin) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Turns on ad, tracker and chat blocking (when the engine loaded) and the
+// consent pop-up answerer for one page, before it navigates. Neither is
+// required: if one cannot start, the capture goes on without it and the
+// older DOM clean-up in openPage() still runs.
+async function prepareBlocking(page, blocker, url) {
+    let blocking = null;
+    let consent = null;
+    if (blocker) {
+        blocking = await attachBlocking(page, blocker).catch((error) => {
+            log(`${url}: blocking off (${error.message})`);
+            return null;
+        });
+    }
+    consent = await attachConsent(page).catch((error) => {
+        log(`${url}: consent answering off (${error.message})`);
+        return null;
+    });
+    return { blocking, consent };
+}
+
 // ──────────────────────────────────────────────
 // 4. openPage()
 // ──────────────────────────────────────────────
@@ -130,7 +158,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // bot walls, error pages and login redirects. Then it scrolls through
 // the page so lazy images load, closes consent banners and hides
 // floating widgets, and returns to the top.
-async function openPage(page, url) {
+async function openPage(page, url, consent = null) {
     let response;
     try {
         response = await page.goto(url, {
@@ -153,9 +181,13 @@ async function openPage(page, url) {
         throw new CaptureFailure('capture', 'blank_page', `HTTP ${status}`);
     }
 
+    // Frames that loaded before the listener fired get the consent script
+    // now; then autoconsent gets a few seconds to click "reject".
+    await consent?.injectAll();
     await page
         .waitForLoadState('networkidle', { timeout: 15000 })
         .catch(() => log(`network never went idle on ${url}`));
+    await consent?.waitForDone();
 
     const title = await page.title();
     if (
@@ -207,6 +239,20 @@ async function openPage(page, url) {
     await page.evaluate(hideFloatingLayers);
     await page.evaluate(() => scrollTo(0, 0));
     await wait(400);
+
+    // A pop-up that survived every clean-up step would cover the hero in
+    // the master, so the page fails instead of being saved that way.
+    const overlays = blockingOverlays(
+        await page.evaluate(findOverlayCandidates),
+        page.viewportSize(),
+    );
+    if (overlays.length > 0) {
+        throw new CaptureFailure(
+            'capture',
+            'overlay_not_closed',
+            `A layer still covers ${Math.round(overlays[0].cover * 100)}% of the first screen: ${overlays[0].label}`,
+        );
+    }
 
     const textLength = await page.evaluate(
         () => (document.body?.innerText ?? '').trim().length,
@@ -332,6 +378,7 @@ async function discoverPages(browser, homeUrl, domain) {
 // page; a failure on tablet or mobile only drops that device.
 async function capturePage(
     browser,
+    blocker,
     url,
     index,
     input,
@@ -376,7 +423,16 @@ async function capturePage(
 
         try {
             const page = await context.newPage();
-            const pageTitle = await openPage(page, url);
+            const { blocking, consent } = await prepareBlocking(
+                page,
+                blocker,
+                url,
+            );
+            const pageTitle = await openPage(page, url, consent);
+            const answered = consent?.summary();
+            log(
+                `${url} ${device}: ${blocking?.blockedRequests ?? 'no'} request(s) blocked, consent ${answered?.result ?? 'off'}${answered?.cmp ? ` (${answered.cmp})` : ''}`,
+            );
             const fullHeight = await page.evaluate(() =>
                 Math.ceil(document.documentElement.scrollHeight),
             );
@@ -486,6 +542,10 @@ async function main() {
 
     const browser = await chromium.launch();
     const output = [];
+    const blocker = await loadBlocker(CACHE_DIR).catch((error) => {
+        log(`ad blocking off: ${error.message}`);
+        return null;
+    });
 
     try {
         const browserVersion = browser.version();
@@ -511,6 +571,7 @@ async function main() {
                 output.push(
                     await capturePage(
                         browser,
+                        blocker,
                         url,
                         index,
                         input,
