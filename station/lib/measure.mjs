@@ -118,7 +118,7 @@ export function hideFloatingLayers() {
 // ──────────────────────────────────────────────
 // Real sites wrap everything in layers of <div>. We walk down while a
 // container has a single large child, then take its large children as
-// blocks. Very tall blocks (a <main>, a long wrapper) are opened again so
+// blocks. Elements with display: contents are looked through. Very tall blocks (a <main>, a long wrapper) are opened again so
 // one block never swallows half the page. Each block gets a CSS path so
 // the same element can be found on tablet and mobile.
 export function findBlocks() {
@@ -154,8 +154,19 @@ export function findBlocks() {
         );
     };
 
+    // An element with display: contents draws no box: its children are
+    // laid out as if it were not there. Notion wraps its whole page in
+    // one, so the page looked empty inside and became one block. Such an
+    // element is looked through, to its own children.
+    const layoutChildren = (element) =>
+        [...element.children].flatMap((child) =>
+            getComputedStyle(child).display === 'contents'
+                ? layoutChildren(child)
+                : [child],
+        );
+
     const bigChildren = (element) =>
-        [...element.children].filter((child) => {
+        layoutChildren(element).filter((child) => {
             if (skipTags.has(child.tagName) || !isShown(child)) return false;
             const rect = rectOf(child);
             return rect.height >= 24 && rect.width >= viewportWidth * 0.5;
