@@ -10,7 +10,7 @@
  * 2. cleanPageUrl()      - drop query, hash and trailing slash; null when off-site
  * 3. PRIORITY_PATTERNS   - paths we want first, in order
  * 4. localePrefix()      - "/au" when the home page redirected to a locale
- * 5. pickPagesToCapture()- choose up to max pages from the known and found links
+ * 5. pickPagesToCapture()- known pages, then main-navigation pages (fallback: ranked links)
  * 6. pageTypeFromPath()  - page type slug guessed from the URL path
  * ---------------------------------------------------------
  *
@@ -125,9 +125,23 @@ function pathWithoutLocale(url, prefix) {
 // 5. pickPagesToCapture()
 // ──────────────────────────────────────────────
 // Pages the server already knows always come first (they carry an id).
-// Found links fill the rest, best pattern first, then in page order.
+// Then every page in the main navigation, in menu order: that is where
+// a site lists its top pages (Stripe: Payments, Billing, Connect...).
+// Account and legal pages are skipped, and so are deep paths
+// (/customers/shopify): one level below a section at most.
+// A site with no usable navigation falls back to the home page links
+// ranked by type. `max` is only a safety cap so one website cannot run
+// past the claim timeout.
 // Paths are compared without the locale, so "/" and "/au" are one page.
-export function pickPagesToCapture(knownUrls, foundUrls, max, prefix = '') {
+const NAV_MAX_DEPTH = 2;
+
+export function pickPagesToCapture(
+    knownUrls,
+    foundUrls,
+    max,
+    prefix = '',
+    navUrls = [],
+) {
     const chosen = [];
     const seen = new Set();
 
@@ -141,6 +155,20 @@ export function pickPagesToCapture(knownUrls, foundUrls, max, prefix = '') {
     };
 
     knownUrls.forEach(add);
+
+    const nav = navUrls.filter((url) => {
+        const path = pathWithoutLocale(url, prefix);
+        const depth = path.split('/').filter(Boolean).length;
+
+        return (
+            path !== '/' && depth <= NAV_MAX_DEPTH && !SKIP_PATTERN.test(path)
+        );
+    });
+    if (nav.length > 0) {
+        nav.forEach(add);
+
+        return chosen;
+    }
 
     const ranked = foundUrls
         .map((url, order) => {

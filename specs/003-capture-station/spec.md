@@ -25,6 +25,7 @@ Philippe asked to go ahead without more questions, so these use the recommended 
 - Q: How long can a page be? → A: Cut at 16,000 CSS px and mark the page `is_truncated`.
 - Q: Cookie banners? → A: Click "Reject" or "Only necessary" when there is such a button, otherwise hide the banner. Never click "Accept".
 - Q: Which pages of a website? → A: The pages the server already knows, then links from the home page ranked by type (pricing, product, about, customers, enterprise, integrations, contact, blog, changelog, careers, security), up to `STATION_MAX_PAGES` (8).
+- Q: (2026-12-11, replaces the rule above) Which pages of a website? → A: The pages the server already knows, then every page in the home page's main navigation (header and nav, menus opened by hover, never the footer), in menu order. Account and legal pages and paths deeper than two levels are skipped. A site with no usable navigation falls back to the ranked links above. `STATION_MAX_PAGES` (25) is only a safety cap.
 
 ## User Scenarios & Testing *(mandatory)*
 

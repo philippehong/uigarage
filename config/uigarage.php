@@ -35,9 +35,12 @@ return [
         'server_url' => env('STATION_SERVER_URL'),
         'token' => env('STATION_TOKEN'),
         'capture_command' => env('STATION_CAPTURE_COMMAND', 'node station/capture.mjs'),
-        'capture_timeout' => (int) env('STATION_CAPTURE_TIMEOUT', 3600),
+        // The station takes every page in a site's main navigation, up to
+        // max_pages. 25 pages x 3 devices x about 45 s is about an hour, so
+        // the capture timeout (110 min) stays under the claim timeout.
+        'capture_timeout' => (int) env('STATION_CAPTURE_TIMEOUT', 6600),
         'work_dir' => storage_path('app/station'),
-        'max_pages' => (int) env('STATION_MAX_PAGES', 8),
+        'max_pages' => (int) env('STATION_MAX_PAGES', 25),
         'claim_timeout_minutes' => (int) env('STATION_CLAIM_TIMEOUT_MINUTES', 120),
         'max_master_kilobytes' => 204800,
     ],

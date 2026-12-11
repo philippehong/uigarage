@@ -15,7 +15,7 @@
  * 3. Helpers           - stderr log, stdin reader, robots.txt loader
  * 4. openPage()        - load a URL, check it is a real page, prepare it
  * 5. screenshotTall()  - full-page PNG built from tiles (no size limit)
- * 6. discoverPages()   - links from the home page, ranked
+ * 6. discoverPages()   - main-navigation links (menus opened by hover) and all links
  * 7. capturePage()     - one URL on every device, then the result body
  * 8. main()            - read input, run, print output
  * ---------------------------------------------------------
@@ -31,6 +31,7 @@ import { chromium } from 'playwright';
 import sharp from 'sharp';
 import {
     collectLinks,
+    collectNavLinks,
     dismissOverlays,
     findBlocks,
     FREEZE_CSS,
@@ -259,6 +260,35 @@ async function screenshotTall(page, cssWidth, height, file) {
 // home page redirected to one (stripe.com to stripe.com/au). If it fails,
 // discovery returns nothing and only the known pages are captured (the
 // home page then reports its own failure).
+// Some menus (Stripe) only add their dropdown links when you hover the
+// menu button. We hover each top-level menu item in the header, then read
+// the links after each one, so those pages are found too.
+const MENU_TRIGGERS =
+    'header button, header [aria-haspopup], header [aria-expanded], nav button, nav [aria-haspopup], nav [aria-expanded]';
+const MAX_MENU_TRIGGERS = 12;
+
+async function openMenusAndCollect(page) {
+    const found = new Set(await page.evaluate(collectNavLinks));
+    const triggers = await page.locator(MENU_TRIGGERS).all();
+
+    for (const trigger of triggers.slice(0, MAX_MENU_TRIGGERS)) {
+        try {
+            if (!(await trigger.isVisible())) {
+                continue;
+            }
+            await trigger.hover({ timeout: 2000 });
+            await page.waitForTimeout(400);
+            for (const href of await page.evaluate(collectNavLinks)) {
+                found.add(href);
+            }
+        } catch {
+            // A trigger that moved or vanished is skipped; the rest still count.
+        }
+    }
+
+    return [...found];
+}
+
 async function discoverPages(browser, homeUrl, domain) {
     const context = await browser.newContext({
         viewport: DEVICES.desktop.viewport,
@@ -273,16 +303,20 @@ async function discoverPages(browser, homeUrl, domain) {
             .waitForLoadState('networkidle', { timeout: 10000 })
             .catch(() => {});
         const hrefs = await page.evaluate(collectLinks);
+        const navHrefs = await openMenusAndCollect(page);
+        const clean = (list) =>
+            list
+                .map((href) => cleanPageUrl(href, homeUrl, domain))
+                .filter(Boolean);
 
         return {
-            links: hrefs
-                .map((href) => cleanPageUrl(href, homeUrl, domain))
-                .filter(Boolean),
+            links: clean(hrefs),
+            navLinks: clean(navHrefs),
             prefix: localePrefix(new URL(page.url()).pathname),
         };
     } catch (error) {
         log(`discovery failed: ${error.message.split('\n')[0]}`);
-        return { links: [], prefix: '' };
+        return { links: [], navLinks: [], prefix: '' };
     } finally {
         await context.close();
     }
@@ -438,14 +472,19 @@ async function main() {
     try {
         const browserVersion = browser.version();
         const robotsRules = await loadRobotsRules(new URL(homeUrl).origin);
-        const { links, prefix } = await discoverPages(browser, homeUrl, domain);
+        const { links, navLinks, prefix } = await discoverPages(
+            browser,
+            homeUrl,
+            domain,
+        );
         // A retake (input.only_listed) captures the listed pages only, so
         // pages an editor is reviewing are never captured again by accident.
         const urls = pickPagesToCapture(
             knownUrls.length ? knownUrls : [homeUrl],
             input.only_listed ? [] : links,
-            Math.max(1, input.max_pages ?? 8),
+            Math.max(1, input.max_pages ?? 25),
             prefix,
+            input.only_listed ? [] : navLinks,
         );
         log(`${domain}: capturing ${urls.length} page(s)`);
 
