@@ -50,6 +50,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property list<string>|null $pending_keywords
  * @property array<string, array<string, string>>|null $images
  * @property bool $is_hidden
+ * @property string|null $rejection_reason why an editor rejected it (hidden + reason)
  * @property CarbonImmutable|null $published_at
  * @property-read Page $page
  * @property-read SectionType $sectionType
@@ -57,7 +58,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 #[Fillable([
     'page_id', 'position', 'slug', 'section_type_id', 'title', 'description', 'layout_notes',
     'boxes', 'palette', 'structured_data', 'landmark', 'uncertain_fields', 'low_confidence_fields',
-    'ai_suggestions', 'pending_keywords', 'is_hidden',
+    'ai_suggestions', 'pending_keywords', 'is_hidden', 'rejection_reason',
 ])]
 class Section extends Model
 {

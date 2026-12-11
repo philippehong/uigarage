@@ -11,8 +11,9 @@
  * ---------------------------------------------------------
  * 1. configure()       - the whole layout
  * 2. pageFields()      - master preview, page type, description
- * 3. websiteFields()   - industry, styles, description (first page only)
- * 4. sectionsField()   - one repeater item per section, no add or delete
+ * 3. websiteFields()   - industry, styles, description (shared by all pages)
+ * 4. sectionsField()   - one repeater item per section, no add or delete;
+ *                        a section can be rejected with a reason
  * 5. unsureHint()      - marks a field the AI flagged as low confidence
  * 6. sectionFor()      - finds a section of the record by id
  * ---------------------------------------------------------
@@ -28,6 +29,7 @@ use App\Filament\Support\TaxonomyOptions;
 use App\Models\Page;
 use App\Models\Section as SectionModel;
 use App\Models\SectionType;
+use App\Services\Review\PageReviewService;
 use Closure;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -88,15 +90,15 @@ class PageReviewForm
     // ──────────────────────────────────────────────
     // 3. websiteFields()
     // ──────────────────────────────────────────────
-    // Website fields are only shown on the website's first page. Later pages
-    // inherit them, so one site never gets two different industries.
+    // Website fields are shown on every page and shared by all of them:
+    // style belongs to the whole website and applies to every section that
+    // has no style of its own (spec 004).
     private static function websiteFields(): Section
     {
         return Section::make('Website')
-            ->description('Set once, on the first page of a website.')
+            ->description('Shared by every page of this website. A change here applies to all of them.')
             ->statePath('website')
             ->columns(2)
-            ->visible(fn (?Page $record) => $record?->isFirstPageOfWebsite() ?? false)
             ->schema([
                 Select::make('industry_id')
                     ->label('Main industry')
@@ -110,9 +112,10 @@ class PageReviewForm
                     ->different('industry_id'),
                 Select::make('styles')
                     ->label('Website styles')
+                    ->helperText('Mix as many as fit, for example Modern, Tech and Retro.')
                     ->options(fn () => TaxonomyOptions::styles())
                     ->multiple()
-                    ->maxItems(3),
+                    ->maxItems(PageReviewService::MAX_WEBSITE_STYLES),
                 Textarea::make('description')
                     ->label('Website description')
                     ->rows(3)
@@ -135,7 +138,7 @@ class PageReviewForm
             ->collapsible()
             // Untitled sections are labelled by their type, so the list reads
             // "Hero", "Pricing table" instead of a row of "Untitled".
-            ->itemLabel(fn (array $state) => (trim((string) ($state['title'] ?? '')) ?: (SectionType::query()->whereKey($state['section_type_id'] ?? 0)->value('name') ?? 'Untitled section')).(($state['is_hidden'] ?? false) ? ' (hidden)' : ''))
+            ->itemLabel(fn (array $state) => (trim((string) ($state['title'] ?? '')) ?: (SectionType::query()->whereKey($state['section_type_id'] ?? 0)->value('name') ?? 'Untitled section')).(($state['is_hidden'] ?? false) ? ' (rejected)' : ''))
             ->columns(2)
             ->schema([
                 Hidden::make('id'),
@@ -156,7 +159,8 @@ class PageReviewForm
                     ->maxLength(255)
                     ->hint(self::unsureHint('title')),
                 Select::make('styles')
-                    ->label('Styles')
+                    ->label('Section styles')
+                    ->helperText('Leave empty to use the website styles.')
                     ->options(fn () => TaxonomyOptions::styles())
                     ->multiple()
                     ->maxItems(3)
@@ -171,9 +175,20 @@ class PageReviewForm
                     ->maxLength(2000)
                     ->columnSpanFull()
                     ->hint(self::unsureHint('description')),
+                // Rejecting keeps the section out of the public page and
+                // records why, so the tagger can learn (review:lessons).
                 Toggle::make('is_hidden')
-                    ->label('Hide this section')
-                    ->helperText('Hidden sections are never published, for example a cookie banner.'),
+                    ->label('Reject this section')
+                    ->helperText('Rejected sections are never published.')
+                    ->live(),
+                Textarea::make('rejection_reason')
+                    ->label('Why is this section rejected?')
+                    ->placeholder('For example: this is two sections, the cut should be at the logos.')
+                    ->rows(2)
+                    ->maxLength(1000)
+                    ->visible(fn (Get $get) => (bool) $get('is_hidden'))
+                    ->required(fn (Get $get) => (bool) $get('is_hidden'))
+                    ->columnSpanFull(),
             ]);
     }
 

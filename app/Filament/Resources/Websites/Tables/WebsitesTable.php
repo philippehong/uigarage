@@ -8,14 +8,24 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. configure() - columns, status filter, edit action
+ * 1. configure()             - columns, status filter, actions
+ * 2. approvePagesAction()    - approve every ready page in review (spec 004)
  * ---------------------------------------------------------
+ *
+ * @see App\Services\Review\PageReviewService::approveWebsite() - the rules
  */
 
 namespace App\Filament\Resources\Websites\Tables;
 
+use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
+use App\Exceptions\InvalidPageTransitionException;
+use App\Models\User;
+use App\Models\Website;
+use App\Services\Review\PageReviewService;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -38,6 +48,9 @@ class WebsitesTable
                     ->formatStateUsing(fn (WebsiteStatus $state) => $state->label())
                     ->color(fn (WebsiteStatus $state) => $state->color()),
                 TextColumn::make('pages_count')->counts('pages')->label('Pages'),
+                TextColumn::make('in_review_count')
+                    ->counts(['pages as in_review_count' => fn ($query) => $query->where('status', PageStatus::InReview)])
+                    ->label('In review'),
                 TextColumn::make('created_at')->label('Added')->since()->sortable(),
             ])
             ->defaultSort('created_at', 'desc')
@@ -47,7 +60,42 @@ class WebsitesTable
                 ),
             ])
             ->recordActions([
+                self::approvePagesAction(),
                 EditAction::make(),
             ]);
+    }
+
+    // ──────────────────────────────────────────────
+    // 2. approvePagesAction()
+    // ──────────────────────────────────────────────
+    // Same rules as the button on the review screen: the website needs its
+    // industry and each page its page type; other pages are skipped.
+    private static function approvePagesAction(): Action
+    {
+        return Action::make('approvePages')
+            ->label('Approve all')
+            ->icon('heroicon-o-check-circle')
+            ->requiresConfirmation()
+            ->modalHeading(fn (Website $record) => "Approve all {$record->name} pages in review?")
+            ->modalDescription('Each page is published with its current tags. Pages without a page type are skipped.')
+            ->visible(fn (Website $record) => $record->pages()->where('status', PageStatus::InReview)->exists())
+            ->action(function (Website $record): void {
+                /** @var User $reviewer */
+                $reviewer = auth()->user();
+
+                try {
+                    $result = app(PageReviewService::class)->approveWebsite($record, $reviewer);
+                } catch (InvalidPageTransitionException $exception) {
+                    Notification::make()->danger()->title('Could not approve the website')->body($exception->getMessage())->send();
+
+                    return;
+                }
+
+                $notification = Notification::make()->success()->title("Approved {$result['approved']} pages. Publishing has started.");
+                if ($result['skipped'] !== []) {
+                    $notification->warning()->body('Skipped (no page type): '.implode(', ', $result['skipped']));
+                }
+                $notification->send();
+            });
     }
 }

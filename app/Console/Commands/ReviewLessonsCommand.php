@@ -1,0 +1,148 @@
+<?php
+
+/**
+ * ReviewLessonsCommand
+ *
+ * `php artisan review:lessons {--output=}` turns what editors corrected in
+ * review into a lessons file for the tagger (spec 004): every rejected
+ * section with its reason, and every section type the editor changed
+ * ("Features grid" was really "Product showcase"). The heuristic rules in
+ * station/lib/sections.mjs, and later the AI tagger prompt, are improved
+ * from this file.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. Signature    - optional --output path
+ * 2. handle()     - collect, write, summarise
+ * 3. rejections() - rejected sections with their reasons
+ * 4. corrections()- AI type -> editor type, with counts and examples
+ * 5. markdown()   - the lessons file
+ * ---------------------------------------------------------
+ *
+ * @see App\Services\Review\PageReviewService - where reasons are saved
+ */
+
+namespace App\Console\Commands;
+
+use App\Models\Section;
+use App\Models\SectionType;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
+use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\File;
+
+#[Signature('review:lessons {--output= : Where to write the markdown (default storage/app/review-lessons.md)}')]
+#[Description('Write the lessons learned from section rejections and type corrections')]
+class ReviewLessonsCommand extends Command
+{
+    // ──────────────────────────────────────────────
+    // 2. handle()
+    // ──────────────────────────────────────────────
+    public function handle(): int
+    {
+        $rejections = $this->rejections();
+        $corrections = $this->corrections();
+        $path = (string) ($this->option('output') ?: storage_path('app/review-lessons.md'));
+
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, $this->markdown($rejections, $corrections));
+
+        $this->components->info("Wrote {$rejections->count()} rejections and {$corrections->count()} type corrections to {$path}");
+
+        return self::SUCCESS;
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. rejections()
+    // ──────────────────────────────────────────────
+    // The "guessed" type is what the tagger said: the AI value kept in
+    // ai_suggestions when the editor also changed the type, else the type.
+    /** @return Collection<int, array{site: string, path: string, position: int, guessed: string, reason: string}> */
+    private function rejections(): Collection
+    {
+        $names = SectionType::query()->pluck('name', 'id');
+
+        return Section::query()
+            ->with(['page.website', 'sectionType'])
+            ->where('is_hidden', true)
+            ->whereNotNull('rejection_reason')
+            ->orderBy('page_id')
+            ->orderBy('position')
+            ->get()
+            ->map(fn (Section $section) => [
+                'site' => $section->page->website->name,
+                'path' => $section->page->path,
+                'position' => $section->position,
+                'guessed' => (string) ($names[$section->ai_suggestions['section_type_id'] ?? $section->section_type_id] ?? $section->sectionType->name),
+                'reason' => (string) $section->rejection_reason,
+            ]);
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. corrections()
+    // ──────────────────────────────────────────────
+    // ai_suggestions.section_type_id only exists when an editor changed the
+    // type, so every row here is a wrong guess. Grouped, most common first.
+    /** @return Collection<int, array{from: string, to: string, count: int, examples: array<int, string>}> */
+    private function corrections(): Collection
+    {
+        $names = SectionType::query()->pluck('name', 'id');
+
+        return Section::query()
+            ->with('page.website')
+            ->whereNotNull('ai_suggestions')
+            ->get()
+            ->filter(fn (Section $section) => isset($section->ai_suggestions['section_type_id'])
+                && (int) $section->ai_suggestions['section_type_id'] !== $section->section_type_id)
+            ->groupBy(fn (Section $section) => $section->ai_suggestions['section_type_id'].'>'.$section->section_type_id)
+            ->map(fn (Collection $group) => [
+                'from' => (string) ($names[(int) $group->first()->ai_suggestions['section_type_id']] ?? 'Unknown'),
+                'to' => (string) ($names[$group->first()->section_type_id] ?? 'Unknown'),
+                'count' => $group->count(),
+                'examples' => $group->take(3)->map(fn (Section $section) => "{$section->page->website->name} {$section->page->path} #{$section->position}")->values()->all(),
+            ])
+            ->sortByDesc('count')
+            ->values();
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. markdown()
+    // ──────────────────────────────────────────────
+    /**
+     * @param  Collection<int, array{site: string, path: string, position: int, guessed: string, reason: string}>  $rejections
+     * @param  Collection<int, array{from: string, to: string, count: int, examples: array<int, string>}>  $corrections
+     */
+    private function markdown(Collection $rejections, Collection $corrections): string
+    {
+        $lines = [
+            '# Tagging lessons from review',
+            '',
+            'Generated by `php artisan review:lessons` on '.now()->toDateString().'. Do not edit by hand: run the command again.',
+            '',
+            '## Section type corrections',
+            '',
+        ];
+
+        if ($corrections->isEmpty()) {
+            $lines[] = '_None yet._';
+        }
+        foreach ($corrections as $correction) {
+            $lines[] = "- Guessed **{$correction['from']}**, editor chose **{$correction['to']}** ({$correction['count']}x). For example: ".implode('; ', $correction['examples']).'.';
+        }
+
+        $lines[] = '';
+        $lines[] = '## Rejected sections';
+        $lines[] = '';
+
+        if ($rejections->isEmpty()) {
+            $lines[] = '_None yet._';
+        }
+        foreach ($rejections as $rejection) {
+            $reason = str_replace(["\r", "\n"], ' ', $rejection['reason']);
+            $lines[] = "- {$rejection['site']} {$rejection['path']} #{$rejection['position']}, guessed **{$rejection['guessed']}**: {$reason}";
+        }
+
+        return implode("\n", $lines)."\n";
+    }
+}

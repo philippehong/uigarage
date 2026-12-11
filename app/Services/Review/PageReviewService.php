@@ -4,7 +4,8 @@
  * PageReviewService
  *
  * Everything an editor does on the review screen: save edits (keeping the
- * AI's original values for accuracy stats), approve and reject.
+ * AI's original values for accuracy stats), reject single sections with
+ * a reason, approve and reject pages, and approve a whole website.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -13,6 +14,7 @@
  * 3. saveSection()    - one section, with AI values kept on first change
  * 4. approve()        - in_review -> approved, then publishing starts
  * 5. reject()         - in_review -> rejected, with a reason
+ * 6. approveWebsite() - approve every ready page of a website at once
  * ---------------------------------------------------------
  *
  * @see App\Filament\Resources\Pages\Pages\ReviewPage - the screen
@@ -29,11 +31,16 @@ use App\Models\Keyword;
 use App\Models\Page;
 use App\Models\Section;
 use App\Models\User;
+use App\Models\Website;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PageReviewService
 {
+    // A website mixes several styles (Modern + Tech + Retro), so it gets
+    // more than a section does.
+    public const MAX_WEBSITE_STYLES = 6;
+
     // ──────────────────────────────────────────────
     // 1. formState()
     // ──────────────────────────────────────────────
@@ -61,6 +68,7 @@ class PageReviewService
                 'styles' => $section->styles->pluck('id')->all(),
                 'keywords' => $this->keywordNames($section),
                 'is_hidden' => $section->is_hidden,
+                'rejection_reason' => $section->rejection_reason,
             ])->values()->all(),
         ];
     }
@@ -85,7 +93,7 @@ class PageReviewService
                     'secondary_industry_id' => $data['website']['secondary_industry_id'] ?? null,
                     'description' => $data['website']['description'] ?? null,
                 ])->save();
-                $website->styles()->sync(array_slice((array) ($data['website']['styles'] ?? []), 0, 3));
+                $website->styles()->sync(array_slice((array) ($data['website']['styles'] ?? []), 0, self::MAX_WEBSITE_STYLES));
             }
 
             $sections = $page->sections()->with(['styles', 'keywords'])->get()->keyBy('id');
@@ -130,11 +138,18 @@ class PageReviewService
         $remember('styles', $oldStyles, $newStyles);
         $remember('keywords', $oldKeywords, $newKeywords);
 
+        // A rejected section is hidden and keeps the editor's reason, which
+        // `review:lessons` turns into lessons for the tagger. Un-rejecting
+        // clears the reason, so it never teaches the wrong thing.
+        $isRejected = (bool) ($data['is_hidden'] ?? false);
+        $reason = trim((string) ($data['rejection_reason'] ?? ''));
+
         $section->fill([
             'section_type_id' => (int) ($data['section_type_id'] ?? $section->section_type_id),
             'title' => $data['title'] ?? null,
             'description' => $data['description'] ?? null,
-            'is_hidden' => (bool) ($data['is_hidden'] ?? false),
+            'is_hidden' => $isRejected,
+            'rejection_reason' => $isRejected && $reason !== '' ? $reason : null,
             'ai_suggestions' => $suggestions === [] ? null : $suggestions,
             'pending_keywords' => null,
         ])->save();
@@ -189,6 +204,39 @@ class PageReviewService
         $page->reviewed_at = now();
         $page->rejection_reason = trim($reason);
         $page->save();
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. approveWebsite()
+    // ──────────────────────────────────────────────
+    // Approves every page of the website that is in review and ready: the
+    // website needs its main industry, and each page its page type, the
+    // same two fields the review form requires. Pages that are not ready
+    // are skipped and returned, so the editor knows what is left.
+    /** @return array{approved: int, skipped: list<string>} */
+    public function approveWebsite(Website $website, User $reviewer): array
+    {
+        if ($website->industry_id === null) {
+            throw new InvalidPageTransitionException('Set the website\'s main industry first (on any of its pages).');
+        }
+
+        $approved = 0;
+        $skipped = [];
+
+        $pages = $website->pages()->where('status', PageStatus::InReview)->orderBy('id')->get();
+
+        foreach ($pages as $page) {
+            if ($page->page_type_id === null) {
+                $skipped[] = $page->path;
+
+                continue;
+            }
+
+            $this->approve($page, $reviewer);
+            $approved++;
+        }
+
+        return ['approved' => $approved, 'skipped' => $skipped];
     }
 
     private function ensureInReview(Page $page): void
