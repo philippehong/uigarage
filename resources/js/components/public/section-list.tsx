@@ -74,6 +74,8 @@ export function SectionRows({
             {sections.map((section) => {
                 const image = section.images[device];
                 const payload = section.copy[device];
+                // Pro downloads the clean HD file (spec 009, US5).
+                const downloadUrl = section.downloads?.[device];
                 const name = section.title ?? section.type.name;
 
                 return (
@@ -103,7 +105,7 @@ export function SectionRows({
                         {image && payload ? (
                             <>
                                 <DownloadImageButton
-                                    imageUrl={image.src}
+                                    imageUrl={downloadUrl ?? image.src}
                                     payload={payload}
                                     label={name}
                                     className="h-7 w-7"

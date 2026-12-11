@@ -5,6 +5,7 @@
  * ---------------------------------------------------------
  * 1. Calls the download with the device and label
  * 2. Shows a toast when it fails
+ * 3. Pro: follows the clean HD link, no stitching
  * ---------------------------------------------------------
  */
 
@@ -68,5 +69,30 @@ describe('FullPageDownloadButton', () => {
         fireEvent.click(screen.getByRole('button'));
 
         await waitFor(() => expect(toastError).toHaveBeenCalled());
+    });
+
+    // ──────────────────────────────────────────────
+    // 3. Pro
+    // ──────────────────────────────────────────────
+    it('follows the clean HD link for Pro instead of stitching', () => {
+        const click = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(function (this: HTMLAnchorElement) {
+                expect(this.getAttribute('href')).toBe(
+                    '/downloads/pages/12/desktop',
+                );
+            });
+        render(
+            <FullPageDownloadButton
+                device={{ ...device, download: '/downloads/pages/12/desktop' }}
+                label="GitHub home page"
+            />,
+        );
+
+        fireEvent.click(screen.getByRole('button'));
+
+        expect(click).toHaveBeenCalledTimes(1);
+        expect(download).not.toHaveBeenCalled();
+        click.mockRestore();
     });
 });

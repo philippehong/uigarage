@@ -20,12 +20,12 @@
 
 namespace Tests\Feature\Mcp;
 
-use App\Enums\Device;
 use App\Mcp\Servers\UiGarageServer;
 use App\Mcp\Tools\GetPageTool;
 use App\Mcp\Tools\GetSectionTool;
 use App\Mcp\Tools\GetStyleGuideTool;
 use App\Mcp\Tools\SearchPagesTool;
+use App\Models\Capture;
 use App\Models\Page;
 use App\Models\Section;
 use App\Models\User;
@@ -33,6 +33,8 @@ use App\Models\Website;
 use App\Services\StyleGuides\SpecimenCutter;
 use App\Services\StyleGuides\StyleGuideBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Laravel\Pennant\Feature;
@@ -69,6 +71,22 @@ class McpToolsTest extends TestCase
             'title' => 'Simple pricing',
             'structured_data' => ['layout' => ['tag' => 'section'], 'tokens' => ['colors' => ['#0a2540']], 'text' => 'Simple pricing for every business'],
         ]);
+    }
+
+    // A master on the private disk and a fake image script, so the signed
+    // link can make the clean file (spec 009, US5).
+    private function withCleanSource(): void
+    {
+        Storage::fake('masters');
+        Storage::disk('masters')->put('masters/pricing-desktop.png', 'png');
+        Capture::factory()->for($this->page)->create(['master_path' => 'masters/pricing-desktop.png']);
+        Process::fake(function (PendingProcess $process) {
+            foreach (json_decode((string) $process->input, true)['crops'] as $crop) {
+                file_put_contents($crop['outputs'][0]['path'], 'avif-bytes');
+            }
+
+            return Process::result(output: '{"outputs":[]}');
+        });
     }
 
     private function proMember(): User
@@ -197,8 +215,7 @@ class McpToolsTest extends TestCase
     // ──────────────────────────────────────────────
     public function test_signed_image_links_serve_until_they_expire(): void
     {
-        $path = $this->hero->imagePath(Device::Desktop, 'large');
-        Storage::disk('public')->put((string) $path, 'avif-bytes');
+        $this->withCleanSource();
         $link = URL::temporarySignedRoute('mcp.images.section', now()->addDay(), ['section' => $this->hero->id, 'device' => 'desktop']);
 
         $this->get($link)->assertOk();
@@ -211,8 +228,7 @@ class McpToolsTest extends TestCase
 
     public function test_hidden_sections_are_not_served_even_with_a_valid_link(): void
     {
-        $path = $this->hero->imagePath(Device::Desktop, 'large');
-        Storage::disk('public')->put((string) $path, 'avif-bytes');
+        $this->withCleanSource();
         $link = URL::temporarySignedRoute('mcp.images.section', now()->addDay(), ['section' => $this->hero->id, 'device' => 'desktop']);
 
         $this->hero->forceFill(['is_hidden' => true])->save();

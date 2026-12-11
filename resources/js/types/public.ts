@@ -147,6 +147,8 @@ export type PageDevice = {
     width: number;
     height: number;
     tiles: { src: string; top: number; height: number }[];
+    // Clean HD full page, only sent to Pro (spec 009, US5).
+    download?: string | null;
 };
 
 export type PageSection = {
@@ -163,6 +165,9 @@ export type PageSection = {
     boxes: Partial<Record<DeviceKey, Box>>;
     images: Partial<Record<DeviceKey, PublicImage | null>>;
     copy: Partial<Record<DeviceKey, CopyPayload>>;
+    // Clean HD downloads per device, only sent to Pro (spec 009, US5).
+    // Null or missing: the download uses the public image with its footer.
+    downloads?: Partial<Record<DeviceKey, string>> | null;
     // The Style card (spec 006, US4). Null: no measured style, or the
     // style-guides flag is off for this person.
     style?: SectionStyle | null;

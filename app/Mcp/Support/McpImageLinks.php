@@ -5,8 +5,8 @@
  *
  * Signed image links for MCP answers (spec 009, US4, FR-020). Each link
  * works for 24 hours and names a section or page by id, never a storage
- * path, so the files can move (or become clean HD in PR 5) without
- * breaking anything an agent already holds.
+ * path, so the files can move without breaking anything an agent
+ * already holds. Section links serve the clean HD file (US5).
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -35,10 +35,11 @@ class McpImageLinks
     // ──────────────────────────────────────────────
     // 2. section()
     // ──────────────────────────────────────────────
-    // Null when the section has no image on that device yet.
+    // Null when the section was not cut on that device. The link serves
+    // the clean HD file (no footer), made on first request.
     public static function section(Section $section, Device $device): ?string
     {
-        if ($section->imagePath($device, 'large') === null) {
+        if ($section->box($device) === null) {
             return null;
         }
 
