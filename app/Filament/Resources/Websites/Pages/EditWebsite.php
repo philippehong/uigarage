@@ -4,7 +4,7 @@
  * EditWebsite
  *
  * Edit a website's name, industries, styles and description, and see its
- * pages below.
+ * pages below. First of two tabs; the second is EditStyleGuide.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -21,6 +21,9 @@ use Filament\Resources\Pages\EditRecord;
 class EditWebsite extends EditRecord
 {
     protected static string $resource = WebsiteResource::class;
+
+    // The first tab; the second is the style guide (EditStyleGuide).
+    protected static ?string $navigationLabel = 'Details';
 
     // ──────────────────────────────────────────────
     // 1. getHeaderActions()

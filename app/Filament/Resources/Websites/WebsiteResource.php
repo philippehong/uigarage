@@ -11,7 +11,8 @@
  * 1. Settings      - model, icon, navigation
  * 2. form()/table() - delegated to Schemas/ and Tables/
  * 3. getRelations() - the website's pages
- * 4. getPages()     - list, create, edit
+ * 4. getPages()     - list, create, edit, style guide
+ * 5. getRecordSubNavigation() - Details and Style guide tabs
  * ---------------------------------------------------------
  *
  * @see App\Models\Website::queueFromDomain() - how a domain becomes a website
@@ -20,6 +21,7 @@
 namespace App\Filament\Resources\Websites;
 
 use App\Filament\Resources\Websites\Pages\CreateWebsite;
+use App\Filament\Resources\Websites\Pages\EditStyleGuide;
 use App\Filament\Resources\Websites\Pages\EditWebsite;
 use App\Filament\Resources\Websites\Pages\ListWebsites;
 use App\Filament\Resources\Websites\RelationManagers\PagesRelationManager;
@@ -27,6 +29,8 @@ use App\Filament\Resources\Websites\Schemas\WebsiteForm;
 use App\Filament\Resources\Websites\Tables\WebsitesTable;
 use App\Models\Website;
 use BackedEnum;
+use Filament\Pages\Enums\SubNavigationPosition;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -44,6 +48,10 @@ class WebsiteResource extends Resource
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    // Details and Style guide show as tabs on top, so the style guide
+    // tables get the full width.
+    protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Top;
 
     // ──────────────────────────────────────────────
     // 2. form() / table()
@@ -77,6 +85,19 @@ class WebsiteResource extends Resource
             'index' => ListWebsites::route('/'),
             'create' => CreateWebsite::route('/create'),
             'edit' => EditWebsite::route('/{record}/edit'),
+            'style-guide' => EditStyleGuide::route('/{record}/style-guide'),
         ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. getRecordSubNavigation()
+    // ──────────────────────────────────────────────
+    // Tabs above a website: its details (with pages) and its style guide.
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        return $page->generateNavigationItems([
+            EditWebsite::class,
+            EditStyleGuide::class,
+        ]);
     }
 }

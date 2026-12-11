@@ -287,4 +287,34 @@ describe('StyleGuidePage', () => {
         expect(screen.getByText('Inter (fallback)')).toBeTruthy();
         expect(document.querySelector('link[rel="stylesheet"]')).toBeNull();
     });
+
+    it('shows the names an editor set in admin', () => {
+        render(
+            <StyleGuidePage
+                {...base}
+                guide={{
+                    ...pro,
+                    fonts: [{ ...pro.fonts[0], label: 'Inter Display' }],
+                    type_scale: [
+                        { ...pro.type_scale![0], label: 'Hero title' },
+                    ],
+                    colors: {
+                        ...pro.colors,
+                        brand: [{ ...pro.colors.brand[0], label: 'Blurple' }],
+                    },
+                }}
+                locked={[]}
+                is_pro
+                downloads={[]}
+            />,
+        );
+
+        expect(
+            screen
+                .getByRole('link', { name: 'Inter Display' })
+                .getAttribute('href'),
+        ).toBe('/fonts/inter');
+        expect(screen.getByText('Hero title')).toBeTruthy();
+        expect(screen.getByText('Blurple')).toBeTruthy();
+    });
 });

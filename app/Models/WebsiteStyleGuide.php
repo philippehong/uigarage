@@ -10,7 +10,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Attributes - fillable, casts
+ * 1. Attributes - fillable, casts, rawData()
  * 2. Relations  - website()
  * ---------------------------------------------------------
  *
@@ -29,13 +29,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $website_id
  * @property int $version
- * @property array<string, mixed> $data
+ * @property array<string, mixed> $data Guide as shown: raw data with the website's edits applied
+ * @property array<string, mixed>|null $raw_data Guide as built, before edits (null on older guides)
  * @property int $page_count
  * @property int $section_count
  * @property CarbonImmutable $built_at
  * @property-read Website $website
  */
-#[Fillable(['website_id', 'version', 'data', 'page_count', 'section_count', 'built_at'])]
+#[Fillable(['website_id', 'version', 'data', 'raw_data', 'page_count', 'section_count', 'built_at'])]
 class WebsiteStyleGuide extends Model
 {
     // ──────────────────────────────────────────────
@@ -45,8 +46,17 @@ class WebsiteStyleGuide extends Model
     {
         return [
             'data' => 'array',
+            'raw_data' => 'array',
             'built_at' => 'datetime',
         ];
+    }
+
+    // The data before editors' changes. Older guides have no raw copy, so
+    // their shown data is the raw data.
+    /** @return array<string, mixed> */
+    public function rawData(): array
+    {
+        return $this->raw_data ?? $this->data;
     }
 
     // ──────────────────────────────────────────────

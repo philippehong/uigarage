@@ -6,7 +6,9 @@
  * Builds a website's style guide (spec 006, US1) from its publicly
  * visible pages: desktop sections that are not hidden, plus the fonts
  * recorded for those pages. Saves JSON version 1 and the specimens, or
- * removes the guide when nothing is published.
+ * removes the guide when nothing is published. Editors' fixes
+ * (websites.style_guide_edits) are applied on top; raw_data keeps the
+ * unedited guide.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -18,6 +20,7 @@
  * ---------------------------------------------------------
  *
  * @see App\Jobs\BuildStyleGuideJob - runs it
+ * @see App\Services\StyleGuides\StyleGuideEdits - the editors' fixes
  * @see specs/006-site-style-guide/contracts/style-guide-json.md
  */
 
@@ -42,6 +45,7 @@ class StyleGuideBuilder
         private readonly ButtonStyles $buttonStyles,
         private readonly StyleSummary $summary,
         private readonly SpecimenCutter $specimens,
+        private readonly StyleGuideEdits $edits,
     ) {}
 
     // ──────────────────────────────────────────────
@@ -74,13 +78,16 @@ class StyleGuideBuilder
             return $role;
         }, $typeScale);
 
-        $data = $this->data($website, $sample, $typeScale);
+        $raw = $this->data($website, $sample, $typeScale);
 
+        // Editors' fixes live on the website, so every rebuild applies
+        // them again. raw_data keeps what was measured, for the admin.
         return WebsiteStyleGuide::query()->updateOrCreate(
             ['website_id' => $website->id],
             [
                 'version' => self::VERSION,
-                'data' => $data,
+                'raw_data' => $raw,
+                'data' => $this->edits->apply($raw, $website->style_guide_edits),
                 'page_count' => count($sample->pageIds),
                 'section_count' => $sample->sectionCount,
                 'built_at' => now(),
