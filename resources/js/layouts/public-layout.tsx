@@ -76,7 +76,10 @@ function TopBar() {
                 >
                     UIGarage
                 </Link>
-                <nav aria-label="Main" className="flex items-center gap-3 sm:gap-4">
+                <nav
+                    aria-label="Main"
+                    className="flex items-center gap-3 sm:gap-4"
+                >
                     <Link
                         href="/pages"
                         className="rounded-pill text-label text-ink-muted hover:text-ink"
