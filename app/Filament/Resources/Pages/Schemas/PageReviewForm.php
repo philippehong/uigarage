@@ -15,6 +15,7 @@
  * 4. sectionsField()   - one repeater item per section, no add or delete;
  *                        a section can be rejected with a reason
  * 5. unsureHint()      - marks a field the AI flagged as low confidence
+ * 5b. inheritedStyles() - the website styles an empty section field uses
  * 6. sectionFor()      - finds a section of the record by id
  * ---------------------------------------------------------
  *
@@ -154,13 +155,21 @@ class PageReviewForm
                     ->searchable()
                     ->required()
                     ->hint(self::unsureHint('section_type')),
+                // Sections are named by their type ("Hero"). A custom name is
+                // rarely needed and must stay generic, never a brand name,
+                // so it can be reused as a filter later.
                 TextInput::make('title')
-                    ->label('Title')
+                    ->label('Custom name (optional)')
+                    ->placeholder('Uses the section type, for example Hero')
+                    ->helperText('Keep it generic, for example "Product walkthrough", not "GitHub Platform".')
                     ->maxLength(255)
                     ->hint(self::unsureHint('title')),
                 Select::make('styles')
                     ->label('Section styles')
                     ->helperText('Leave empty to use the website styles.')
+                    // Shows what an empty field means right now, read from
+                    // the Website fields above (two levels up from an item).
+                    ->placeholder(fn (Get $get) => self::inheritedStyles($get('../../website.styles')))
                     ->options(fn () => TaxonomyOptions::styles())
                     ->multiple()
                     ->maxItems(3)
@@ -204,6 +213,20 @@ class PageReviewForm
 
             return in_array($field, $section->low_confidence_fields ?? [], true) ? 'AI unsure' : null;
         };
+    }
+
+    // ──────────────────────────────────────────────
+    // 5b. inheritedStyles()
+    // ──────────────────────────────────────────────
+    // "Website styles: Modern, Tech" from the selected style ids.
+    public static function inheritedStyles(mixed $styleIds): string
+    {
+        $names = array_values(array_intersect_key(
+            TaxonomyOptions::styles(),
+            array_flip(array_map('intval', is_array($styleIds) ? $styleIds : [])),
+        ));
+
+        return $names === [] ? 'No website styles yet' : 'Website styles: '.implode(', ', $names);
     }
 
     // ──────────────────────────────────────────────

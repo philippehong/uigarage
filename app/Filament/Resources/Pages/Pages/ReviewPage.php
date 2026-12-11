@@ -12,10 +12,12 @@
  * 1. Settings                  - resource and title
  * 2. mutateFormDataBeforeFill() - form state from the service
  * 3. handleRecordUpdate()       - save edits through the service
- * 4. getHeaderActions()         - Reject, Approve, Approve whole website
+ * 4. getHeaderActions()         - View public page, Unpublish, Reject, Approve
  * 5. approveAction()            - save, then approve
  * 5b. approveWebsiteAction()    - save, then approve every ready page of the site
  * 6. rejectAction()             - reason modal, then reject
+ * 6b. viewPublicAction()        - opens the live public page in a new tab
+ * 6c. unpublishAction()         - takes a published page back to review
  * 7. getFormActions()           - Save only while in review
  * 8. reviewer()                 - the signed-in admin user
  * ---------------------------------------------------------
@@ -29,6 +31,7 @@ namespace App\Filament\Resources\Pages\Pages;
 use App\Enums\PageStatus;
 use App\Exceptions\InvalidPageTransitionException;
 use App\Filament\Resources\Pages\PageResource;
+use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
 use App\Models\User;
 use App\Services\Review\PageReviewService;
@@ -87,6 +90,8 @@ class ReviewPage extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            $this->viewPublicAction(),
+            $this->unpublishAction(),
             $this->rejectAction(),
             $this->approveWebsiteAction(),
             $this->approveAction(),
@@ -189,6 +194,50 @@ class ReviewPage extends EditRecord
 
                 Notification::make()->success()->title('Page rejected.')->send();
                 $this->redirect(PageResource::getUrl('index'));
+            });
+    }
+
+    // ──────────────────────────────────────────────
+    // 6b. viewPublicAction()
+    // ──────────────────────────────────────────────
+    // Only when a visitor can actually see the page: published, and its
+    // website published too. Otherwise the link would be a 404.
+    private function viewPublicAction(): Action
+    {
+        return Action::make('viewPublic')
+            ->label('View public page')
+            ->icon('heroicon-o-arrow-top-right-on-square')
+            ->color('gray')
+            ->url(fn () => PageCardPresenter::url($this->record), shouldOpenInNewTab: true)
+            ->visible(fn () => Page::query()->publiclyVisible()->whereKey($this->record->id)->exists());
+    }
+
+    // ──────────────────────────────────────────────
+    // 6c. unpublishAction()
+    // ──────────────────────────────────────────────
+    // Back to review, not deleted: the editor can fix tags and approve
+    // again. The page stays on this screen so they can do that now.
+    private function unpublishAction(): Action
+    {
+        return Action::make('unpublish')
+            ->label('Unpublish')
+            ->color('danger')
+            ->outlined()
+            ->requiresConfirmation()
+            ->modalHeading('Unpublish this page?')
+            ->modalDescription('It disappears from the public site and goes back to review. You can approve it again later.')
+            ->visible(fn () => $this->record->status === PageStatus::Published)
+            ->action(function (): void {
+                try {
+                    app(PageReviewService::class)->unpublish($this->record);
+                } catch (InvalidPageTransitionException $exception) {
+                    Notification::make()->danger()->title('Could not unpublish')->body($exception->getMessage())->send();
+
+                    return;
+                }
+
+                Notification::make()->success()->title('Unpublished. The page is back in review.')->send();
+                $this->redirect(PageResource::getUrl('review', ['record' => $this->record]));
             });
     }
 

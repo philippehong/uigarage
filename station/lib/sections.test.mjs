@@ -184,6 +184,19 @@ describe('buildSections', () => {
         expect(sections[0].uncertain_fields).not.toContain('section_type');
     });
 
+    it('names sections by type only, never by the page heading', () => {
+        const sections = buildSections(
+            [block({ top: 0, height: 600, headings: ['GitHub Platform'] })],
+            SIZES,
+        );
+
+        expect(sections[0].title).toBeNull();
+        expect(sections[0].uncertain_fields).not.toContain('title');
+        expect(sections[0].structured_data.copy.headings).toEqual([
+            'GitHub Platform',
+        ]);
+    });
+
     it('drops a box for a device that has no master', () => {
         const blocks = [
             block({

@@ -274,11 +274,11 @@ export function buildSections(blocks, sizes) {
         });
         hasContent = hasContent || type !== 'navbar';
         const { colors, palette } = colorsFor(block);
-        const title =
-            (block.headings[0] ?? '')
-                .replace(/\s+/g, ' ')
-                .trim()
-                .slice(0, 120) || null;
+        // No title from the page's own heading: "GitHub Platform" only
+        // fits one site. A section is named by its generic type (Hero,
+        // Logo cloud), which is also the filter. The headings stay in
+        // structured_data.copy for search and Copy to AI.
+        const title = null;
 
         sections.push({
             position: sections.length + 1,
@@ -316,7 +316,6 @@ export function buildSections(blocks, sizes) {
             },
             uncertain_fields: [
                 ...(certain ? [] : ['section_type']),
-                ...(title ? [] : ['title']),
                 'description',
                 'styles',
             ],
