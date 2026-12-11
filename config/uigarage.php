@@ -52,6 +52,7 @@ return [
         'masters_disk' => 'masters',
         'public_disk' => env('PUBLIC_IMAGES_DISK', 'public'),
         'script' => resource_path('node/publish-images.mjs'),
+        'icon_script' => resource_path('node/fetch-icon.mjs'),
         'node_binary' => env('NODE_BINARY', 'node'),
         'timeout' => 600,
         'footer' => 'Found on UI Garage',

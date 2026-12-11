@@ -8,7 +8,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. __invoke() - close unfinished pages, set the website status
+ * 1. __invoke() - close unfinished pages, set the website status, queue the icon
  * ---------------------------------------------------------
  */
 
@@ -19,6 +19,7 @@ use App\Enums\FailureReason;
 use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Http\Middleware\AuthenticateStation;
+use App\Jobs\FetchWebsiteIconJob;
 use App\Models\Website;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,6 +50,12 @@ class WebsiteFinishController extends StationController
 
         $website->status = $anyReviewable ? WebsiteStatus::InReview : WebsiteStatus::Failed;
         $website->save();
+
+        // The server fetches the icon itself (a few small downloads), so the
+        // station API stays unchanged. Only once: later runs keep the icon.
+        if ($anyReviewable && $website->icon_checked_at === null) {
+            FetchWebsiteIconJob::dispatch($website->id);
+        }
 
         return response()->json(['website_id' => $website->id, 'status' => $website->status->value]);
     }
