@@ -150,7 +150,10 @@ describe('StyleGuidePage', () => {
         expect(
             screen.getByRole('heading', { name: 'Stripe style guide' }),
         ).toBeTruthy();
-        expect(screen.getByText('Inter', { selector: 'p' })).toBeTruthy();
+        // A font name links to its font page (spec 006, US5).
+        expect(
+            screen.getByRole('link', { name: 'Inter' }).getAttribute('href'),
+        ).toBe('/fonts/inter');
         expect(
             screen.getByRole('link', { name: /#635BFF/ }).getAttribute('href'),
         ).toBe('/pages?color=blue');
