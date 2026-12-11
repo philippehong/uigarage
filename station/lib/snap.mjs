@@ -37,6 +37,7 @@ export const SNAP = {
     edgeJump: 24,
     keepPx: 40,
     maxOverlapPx: 8,
+    maxGapPx: 160,
 };
 
 // ──────────────────────────────────────────────
@@ -141,7 +142,9 @@ export function findCut(rows, y, lo, hi) {
 // `sections` is the list from buildSections(); only boxes of `device` are
 // changed. Pairs of sections next to each other on that device share one
 // line: the upper box ends where the lower one starts. Pairs that overlap
-// by more than a few px (a sticky header over the hero) are left alone.
+// by more than a few px (a sticky header over the hero) are left alone, and
+// so are pairs far apart: on tablet and mobile some blocks are not found
+// again, and the sections around that hole are not neighbours.
 export function snapBoxes(sections, device, rows) {
     const placed = sections
         .filter((section) => section.boxes[device])
@@ -154,6 +157,7 @@ export function snapBoxes(sections, device, rows) {
         const upperBottom = upper.y + upper.height;
         const lowerBottom = lower.y + lower.height;
         if (upperBottom - lower.y > SNAP.maxOverlapPx) continue;
+        if (lower.y - upperBottom > SNAP.maxGapPx) continue;
 
         const near = Math.min(upperBottom, lower.y);
         const far = Math.max(upperBottom, lower.y);

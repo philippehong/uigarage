@@ -149,6 +149,27 @@ describe('snapBoxes()', () => {
         expect(snapBoxes(sections, 'desktop', rows)).toBe(0);
     });
 
+    it('leaves sections far apart alone (a block missing on mobile)', () => {
+        // Arrange: 2,000 blank rows between two sections, as when the
+        // blocks in between were not found again on mobile.
+        const rows = profile([
+            [400, 'content'],
+            [2000, WHITE],
+            [400, 'content'],
+        ]);
+        const upper = { x: 0, y: 0, width: 390, height: 400 };
+        const lower = { x: 0, y: 2400, width: 390, height: 400 };
+        const sections = [
+            section(1, { mobile: { ...upper } }),
+            section(2, { mobile: { ...lower } }),
+        ];
+
+        // Act + Assert: neither box grows across the hole.
+        expect(snapBoxes(sections, 'mobile', rows)).toBe(0);
+        expect(sections[0].boxes.mobile).toEqual(upper);
+        expect(sections[1].boxes.mobile).toEqual(lower);
+    });
+
     it('only touches the given device and skips sections without a box there', () => {
         const rows = profile([
             [400, 'content'],
