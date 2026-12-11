@@ -20,6 +20,11 @@ import SectionStyleButton, {
 import type { SectionStyle } from '@/types/public';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// The paywall reads the pro-billing flag from the shared props.
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: () => ({ props: { active_flags: ['pro-billing'] } }),
+}));
 
 // ──────────────────────────────────────────────
 // 1. Fixtures
@@ -93,11 +98,17 @@ describe('StyleCard for Pro', () => {
 // 4. Others
 // ──────────────────────────────────────────────
 describe('StyleCard for others', () => {
-    it('shows the Pro lock instead of copy buttons', () => {
+    it('shows locked copy buttons that open the paywall', async () => {
         render(<StyleCard style={style} />);
 
-        expect(screen.queryByText('Copy as CSS variables')).toBeNull();
-        expect(screen.getByText('Copy this style with Pro')).toBeTruthy();
+        const locked = screen.getByRole('button', {
+            name: /Copy as CSS variables/,
+        });
+        fireEvent.click(locked);
+
+        expect(
+            await screen.findByText('Copying styles is a Pro feature'),
+        ).toBeTruthy();
     });
 });
 
