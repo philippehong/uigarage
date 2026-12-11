@@ -14,6 +14,10 @@ export type User = {
 
 export type Auth = {
     user: User;
+    // Pro unlocks style guide parts and copies (spec 006).
+    is_pro?: boolean;
+    /** "staff", "pro" or "free"; null for visitors (spec 009). */
+    plan?: 'staff' | 'pro' | 'free' | null;
 };
 
 /* @chisel-passkeys */

@@ -41,3 +41,4 @@ yarn-error.log
 /opencode.jsonc
 
 /.claude/settings.local.json
+/station/.cache

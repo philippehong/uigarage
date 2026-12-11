@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Billing\BillingController;
+use App\Http\Controllers\Billing\PortalController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 /* @chisel-password-confirmation */
@@ -28,6 +30,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+});
+
+// Billing (spec 009, US1). Every change happens in the Stripe portal.
+Route::middleware(['auth', 'flag:pro-billing'])->group(function () {
+    Route::get('settings/billing', BillingController::class)->name('billing.show');
+    Route::post('settings/billing/portal', PortalController::class)->name('billing.portal');
 });
 
 /* @chisel-passkeys */

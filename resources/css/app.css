@@ -24,8 +24,8 @@
 /* ──────────────────────────────────────────────
    1. Imports and sources
    ────────────────────────────────────────────── */
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
 @source "../views";
 @source "../js";
@@ -46,27 +46,17 @@
 /* The fallback is sized to General Sans so text keeps its width while the
    real font loads. That stops lines from jumping (layout shift). */
 @font-face {
-    font-family: "General Sans Fallback";
-    src: local("Arial"), local("Liberation Sans"), local("Helvetica");
+    font-family: 'General Sans Fallback';
+    src: local('Arial'), local('Liberation Sans'), local('Helvetica');
     size-adjust: 103.5%;
     ascent-override: 97.6%;
     descent-override: 23.2%;
     line-gap-override: 9.7%;
 }
-@font-face {
-    font-family: "General Sans";
-    src: url("/fonts/GeneralSans-Variable.woff2") format("woff2");
-    font-weight: 200 700;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: "General Sans";
-    src: url("/fonts/GeneralSans-VariableItalic.woff2") format("woff2");
-    font-weight: 200 700;
-    font-style: italic;
-    font-display: swap;
-}
+/* The General Sans faces themselves live in public/fonts/general-sans.css,
+   linked from app.blade.php. A url('/fonts/...') here would point at the
+   Vite dev server in development, which does not serve public/, so the
+   font would 404 locally. */
 
 /* ──────────────────────────────────────────────
    4. Raw tokens, light
@@ -171,8 +161,16 @@
     --color-focus-ring: var(--ug-focus-ring);
     --color-scrim: var(--ug-scrim);
 
-    /* Colour filter swatches. These are data colours for the colour filter
-       only, never for UI chrome. */
+    --shadow-rest: var(--ug-shadow-rest);
+    --shadow-hover: var(--ug-shadow-hover);
+    --shadow-pop: var(--ug-shadow-pop);
+}
+
+/* Colour filter swatches. These are data colours for the colour filter
+   only, never for UI chrome. `static` keeps every variable in the CSS even
+   when no class uses it, because the filter reads them inline from data
+   (var(--color-sw-blue)) and Tailwind cannot see that usage. */
+@theme static {
     --color-sw-yellow: oklch(88% 0.17 95);
     --color-sw-orange: oklch(74% 0.17 55);
     --color-sw-red: oklch(62% 0.2 25);
@@ -184,18 +182,18 @@
     --color-sw-brown: oklch(50% 0.08 55);
     --color-sw-black: oklch(20% 0.01 95);
     --color-sw-grey: oklch(66% 0.01 95);
-
-    --shadow-rest: var(--ug-shadow-rest);
-    --shadow-hover: var(--ug-shadow-hover);
-    --shadow-pop: var(--ug-shadow-pop);
+    --color-sw-white: oklch(98% 0.005 95);
 }
 
 @theme {
     /* Fonts: one family for everything. Headlines use weight 700 and tight
        tracking; body text 400; labels and buttons 600. */
     --font-*: initial;
-    --font-sans: "General Sans", "General Sans Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-display: "General Sans", "General Sans Fallback", system-ui, sans-serif;
+    --font-sans:
+        'General Sans', 'General Sans Fallback', system-ui, -apple-system,
+        'Segoe UI', sans-serif;
+    --font-display:
+        'General Sans', 'General Sans Fallback', system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     /* Spacing: Tailwind 4 multiplies this base, so p-1 = 4px, p-4 = 16px,
@@ -214,7 +212,7 @@
     --radius-pill: 999px;
 
     /* Layout */
-    --container-page: 1360px;
+    --container-page: 1600px;
     --container-prose: 42rem;
 
     /* Motion. ease-out for things entering or reacting; ease-in-out for

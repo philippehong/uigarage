@@ -80,7 +80,7 @@ The Laravel starter kit's shadcn components use names like `bg-background`, `tex
 
 ### Colour filter swatches
 
-`sw-yellow` .. `sw-grey` (11 hues) exist only for the colour filter and colour tags on a section. Never use them for UI chrome.
+`sw-yellow` .. `sw-grey` plus `sw-white` (12 hues, matching the PRD colour buckets) exist only for the colour filter and colour tags on a section. Never use them for UI chrome.
 
 ### Shadows
 
@@ -157,9 +157,9 @@ A child inside a rounded parent uses the parent radius minus the padding, so cur
 
 ### Layout
 
-- Page container: `max-w-page` (1360px), gutter 24px, centered.
+- Page container: `max-w-page` (1600px), gutter 24px, centered.
 - Breakpoints: Tailwind defaults (`sm` 640, `md` 768, `lg` 1024, `xl` 1280).
-- Gallery grids: 1 column under 640, 2 under 1024, 3 under 1280, 4 above. Gap 24.
+- Gallery grids: 1 column under 640, 2 under 1024, 3 above. Gap 24. Never 4: cards must stay big enough to read the screenshot.
 - Top bar is sticky, 64px tall, `bg-bg/90` with backdrop blur and a `border-line` bottom hairline once scrolled.
 - Grids that hold nowrap content use `grid-cols-[minmax(0,1fr)]`, never an implicit auto column. An auto column grows to fit a nowrap child and breaks 320px screens.
 

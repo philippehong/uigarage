@@ -494,7 +494,13 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### Station master shows an empty frame where a product video should be
+- **Problem:** GitHub's "Product walkthrough" section was captured as a blank white frame on every device. In Playwright's Chromium the `<video>` had `readyState` 0 and `error.code` 4 (`MEDIA_ERR_SRC_NOT_SUPPORTED`).
+- **Root Cause:** The Chromium that Playwright downloads has no H.264 or AAC decoder (licensing), and most product videos are H.264 MP4. The video also had `preload="metadata"`, no poster and no autoplay under reduced motion, so even a playable video drew nothing until it loaded. Content that only paints while on screen was a second, separate cause of blank boxes in one-pass full-page screenshots.
+- **Fix:** `launchBrowser()` starts Google Chrome (`channel: 'chrome'`) and falls back to Playwright Chromium with a log line. Masters are taken one screen at a time (`captureTiles()`), and on each screen a video with no frame yet gets `preload = 'auto'` and `load()`, with up to 3 s to reach `loadeddata`. `browser_version` now names the channel.
+- **Rule:** Capture with Google Chrome, not the bundled Chromium, whenever the page may have video. When a box is blank, check the `<video>` `readyState` and `error` before changing scroll or timing code.
+- **Files Affected:** `station/lib/browser.mjs`, `station/lib/tiles.mjs`, `station/capture.mjs`, `station/lib/browser.test.mjs`, `station/lib/tiles.test.mjs`
+- **Date:** 2026-12-11
 
 ---
 
@@ -524,7 +530,55 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### Closure inside `->rules([...])` fails with "[$attribute] was unresolvable"
+- **Problem:** A form field with `->rules([function (string $attribute, mixed $value, Closure $fail) { ... }])` threw `Unable to resolve dependency [Parameter #0 [ <required> string $attribute ]]` when the form validated.
+- **Root Cause:** Filament evaluates every closure it finds in `rules()` through its own dependency injection, so it tries to call our validation rule closure itself instead of handing it to the validator.
+- **Fix:** Wrap the rule closure in another closure that returns it: `->rules([fn (): Closure => self::domainIsFree()])`. Filament calls the outer one and passes the inner one to Laravel.
+- **Files Affected:** `app/Filament/Resources/Websites/Schemas/WebsiteForm.php`
+- **Date:** 2026-12-10
+
+### Custom Blade views in a Filament panel have no Tailwind classes
+- **Problem:** Utility classes in `resources/views/filament/review/*.blade.php` (master preview, section crop) rendered unstyled.
+- **Root Cause:** The panel uses Filament's prebuilt CSS. We have no custom Filament theme, so our Tailwind build never scans these views and their classes are never generated.
+- **Fix:** Use inline `style` attributes (and Alpine `:style` objects for dynamic values) in custom Filament views until we add a panel theme.
+- **Files Affected:** `resources/views/filament/review/master-preview.blade.php`, `resources/views/filament/review/section-crop.blade.php`
+- **Date:** 2026-12-10
+
+### Header action (Approve) does nothing when the form is invalid
+- **Problem:** Clicking Approve on the review screen did not approve the page and showed no error in the test. The page stayed `in_review`.
+- **Root Cause:** The Approve action first calls `$this->save(shouldRedirect: false, shouldSendSavedNotification: false)` so edits are not lost. When required fields (page type, industry) are empty, `save()` halts on validation and the action stops there.
+- **Fix:** Expected behaviour. Tests must fill every required field before calling Approve, and a separate test asserts `assertHasErrors(['data.page_type_id', 'data.website.industry_id'])` for the empty case.
+- **Files Affected:** `app/Filament/Resources/Pages/Pages/ReviewPage.php`, `tests/Feature/Admin/ReviewScreenTest.php`
+- **Date:** 2026-12-10
+
+### Repeater items are keyed by UUID, not 0, 1, 2
+- **Problem:** `fillForm(['sections.0.title' => ...])` in a Livewire test changed nothing.
+- **Root Cause:** Filament repeaters key their items with generated UUIDs, so index `0` does not exist in the form state.
+- **Fix:** Read the real key first: `$key = array_key_first($component->get('data.sections'))`, then fill `"sections.{$key}.title"`.
+- **Files Affected:** `tests/Feature/Admin/ReviewScreenTest.php`
+- **Date:** 2026-12-10
+
+### "github.com is already in the library." when saving an existing website
+- **Problem:** Editing a website and clicking Save showed `github.com is already in the library.` under the locked Domain field. Nothing saved.
+- **Root Cause:** The domain field is disabled on edit, but Filament still runs its `->rules([...])`. The "domain is free" rule found the website being edited and refused it.
+- **Fix:** Run the rule on create only: `->rules(fn (string $operation): array => $operation === 'create' ? [self::domainIsFree()] : [])`. Test `test_saving_an_existing_website_keeps_its_domain` covers it.
+- **Rule:** A disabled field is still validated. Scope a uniqueness rule by `$operation`, or ignore the current record.
+- **Files Affected:** `app/Filament/Resources/Websites/Schemas/WebsiteForm.php`, `tests/Feature/Admin/WebsiteAndStationAdminTest.php`
+- **Date:** 2026-12-11
+
+### Custom JS in a Filament view: ship it as an Alpine component, not a `<script>`
+- **Problem:** The review screen's cut editor needed real JavaScript (drag, canvas, maths) inside a Filament form view. An inline `<script>` in a Blade view does not run again after Livewire morphs the form, and the panel does not use our Vite build.
+- **Root Cause:** Livewire replaces the view's HTML on every update; scripts in it are not executed. Filament panels load their own prebuilt assets.
+- **Fix:** Write the code as an ES module with `export default function cutEditor(config) { return {...} }` in `resources/js/filament/`, register it with `FilamentAsset::register([AlpineComponent::make('cut-editor', resource_path(...))], package: 'app')`, run `php artisan filament:assets` (copies it to `public/js/app/components/`, committed), and use `x-load x-load-src="{{ FilamentAsset::getAlpineComponentSrc('cut-editor', 'app') }}" x-data="cutEditor({...})"`. Pure helpers are named exports, so Vitest imports the same file. Give the element a `wire:key` that changes with the saved data, so Alpine starts fresh after a save. A test checks the public copy matches the source.
+- **Files Affected:** `resources/js/filament/cut-editor.js`, `public/js/app/components/cut-editor.js`, `app/Providers/AppServiceProvider.php`, `resources/views/filament/review/master-preview.blade.php`
+- **Date:** 2026-12-11
+
+### `TestAction` cannot find an action that is hidden
+- **Problem:** `assertActionHidden(TestAction::make('restoreSection')->schemaComponent(...))` failed with `Action [restoreSection] not found in schema`.
+- **Root Cause:** An action whose `visible()` is false inside a schema `Actions` component is not registered, so the test helper cannot look it up.
+- **Fix:** Assert the visible state after the change instead (call Reject, then call Restore), or check the saved data.
+- **Files Affected:** `tests/Feature/Admin/WebsiteApprovalAndRejectionTest.php`
+- **Date:** 2026-12-11
 
 ---
 
@@ -556,6 +610,20 @@ After fixing, add a new entry using the format below.
 
 _No entries yet._
 
+### `git rm` of the last file in a folder deletes the folder
+- **Problem:** Writing a new test into `tests/Feature/PublicSite/` failed with "No such file or directory" right after the old tests there were removed.
+- **Root Cause:** git does not track folders. Removing the last tracked file also removes the empty folder from disk.
+- **Fix:** `mkdir -p` the folder before writing the new file.
+- **Files Affected:** `tests/Feature/PublicSite/*`
+- **Date:** 2026-12-10
+
+### "No links to /sections" test matched image paths
+- **Problem:** A test asserting the page HTML has no `/sections` link failed although no link existed.
+- **Root Cause:** Factory image paths look like `storage/sections/...`, which also contain `/sections`.
+- **Fix:** Assert on the real URL forms only: `url('/sections')`, its JSON-escaped form, and `href="/sections"`.
+- **Files Affected:** `tests/Feature/PublicSite/HomeAndWebsiteTest.php`
+- **Date:** 2026-12-10
+
 ---
 
 <!-- Source: .ai/rules/lessons-inertia.md -->
@@ -584,7 +652,12 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### Vitest render crashes on Inertia `<Head>`
+- **Problem:** Rendering a page component in Vitest threw because `<Head>` needs the Inertia app context, which a unit test does not create.
+- **Root Cause:** `@inertiajs/react` `Head` reads the head manager from the page context set up by `createInertiaApp`.
+- **Fix:** Mock the component that wraps `Head` in the test: `vi.mock('@/components/public/seo', () => ({ default: () => null }))`.
+- **Files Affected:** `resources/js/pages/sections/sections.test.tsx`, `resources/js/components/public/seo.tsx`
+- **Date:** 2026-12-10
 
 ---
 
@@ -614,7 +687,40 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### CI fails at "Setup Application": getaddrinfo for mysql failed
+- **Problem:** GitHub Actions failed before any check ran: `SQLSTATE[HY000] [2002] php_network_getaddresses: getaddrinfo for mysql failed` during `php artisan migrate --force`.
+- **Root Cause:** `composer setup` copies `.env.example`, which points at the Sail `mysql` host. That host only exists inside Docker.
+- **Fix:** Set `DB_CONNECTION: sqlite` as env on the Setup Application step. `migrate --force` creates `database/database.sqlite`. Tests still use in-memory SQLite from `phpunit.xml`.
+- **Files Affected:** `.github/workflows/tests.yml`
+- **Date:** 2026-12-10
+
+### Composer install in a Claude cloud session: dist zips return 403
+- **Problem:** `composer install` failed downloading package zips from api.github.com with HTTP 403.
+- **Root Cause:** The cloud proxy blocks GitHub's zipball API, but plain git clones work.
+- **Fix:** `composer install --prefer-source`. Also `apt-get install -y php8.3-bcmath` first. `phpstan/phpstan` has no source repo: fetch its locked commit with git, `git archive --format=zip` it to `/tmp/phpstan.zip`, point the lock's dist url there for the install, then restore `composer.lock`.
+- **Files Affected:** none (environment only)
+- **Date:** 2026-12-10
+
+### `sail up` fails: pull access denied for minio/minio
+- **Problem:** `./vendor/bin/sail up -d` stopped with `minio Error pull access denied for minio/minio, repository does not exist or may require 'docker login'`. Nothing started.
+- **Root Cause:** MinIO stopped publishing its free image. `minio/minio` no longer exists on Docker Hub, and `quay.io/minio/minio` answers 401. `laravel.test` depended on the `minio` service, so the whole stack failed.
+- **Fix:** Removed MinIO from `docker-compose.yml` and set `FILESYSTEM_DISK=local`. Nothing used S3 yet: masters and public images use local disks. Add object storage back when production storage is chosen. Community forks (`pgsty/minio`) exist but were not adopted.
+- **Files Affected:** `docker-compose.yml`, `.env.example`, `README.md`
+- **Date:** 2026-12-10
+
+### Approved pages never publish: jobs wait on the `publish` queue
+- **Problem:** After approving pages (Approve button or `demo:seed`), `/sections` showed 0 sections. Three `PublishPageJob`s sat in Redis on the `publish` queue.
+- **Root Cause:** `PublishPageJob` calls `onQueue('publish')`, but the Horizon supervisor in `config/horizon.php` only listened to `['default']`. Tests use the sync queue, so they never noticed.
+- **Fix:** Supervisor queues are now `['default', 'publish']`. `HorizonQueuesTest` scans `app/` for `onQueue('...')` and fails if a named queue has no supervisor. To drain stuck jobs once: `sail artisan queue:work redis --queue=publish --stop-when-empty`.
+- **Files Affected:** `config/horizon.php`, `app/Jobs/PublishPageJob.php`, `tests/Feature/HorizonQueuesTest.php`
+- **Date:** 2026-12-10
+
+### First setup: every page 500s with "Vite manifest not found" after key:generate
+- **Problem:** Right after `sail artisan key:generate`, every page returned 500 `Vite manifest not found`, and the vite container log showed `Port 5190 is already in use`.
+- **Root Cause:** Writing `APP_KEY` changes `.env`. Vite watches `.env`, restarts itself inside the container, finds its own port still held, exits, and deletes `public/hot`. Laravel then looks for a production manifest that does not exist.
+- **Fix:** Run `key:generate` before `sail restart vite` (README order changed). If it happens anyway, `sail restart vite` again.
+- **Files Affected:** `README.md`
+- **Date:** 2026-12-10
 
 ---
 
@@ -644,7 +750,54 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### "Column published_at is ambiguous" when a scope is used with a join
+- **Problem:** `SQLSTATE[23000]: Integrity constraint violation: 1052 Column 'published_at' in where clause is ambiguous` (SQLite: `ambiguous column name: published_at`) on the Hub query.
+- **Root Cause:** `Section::scopePubliclyVisible()` used bare column names. The Hub filter counts join `pages`, which also has a `published_at` column.
+- **Fix:** Qualify columns inside scopes with `$query->qualifyColumn('published_at')` (and the same for `is_hidden`) so the scope works with or without joins.
+- **Files Affected:** `app/Models/Section.php`, `app/Services/PublicSite/SectionHubFilters.php`
+- **Date:** 2026-12-10
+
+### Feature tests fail with "Vite manifest not found"
+- **Problem:** `Illuminate\Foundation\ViteManifestNotFoundException: Vite manifest not found at: public/build/manifest.json` in feature tests that render a page.
+- **Root Cause:** The Blade root view calls `@vite`, which needs a built manifest. A fresh clone or cloud session has no `public/build`.
+- **Fix:** Call `$this->withoutVite()` in tests that only check props or HTML. For a full local run, build first with `npm run build:ssr`. CI gets a manifest from `composer setup` (`npm run build`).
+- **Files Affected:** `tests/Feature/PublicSite/SectionHubTest.php`, `tests/Feature/PublicSite/SectionPageTest.php`
+- **Date:** 2026-12-10
+
+### Factory `afterMaking` overwrote a value set in the test
+- **Problem:** A test created a page with `submitted_at` set, but the saved row had a different `submitted_at`.
+- **Root Cause:** The `PageFactory` status state sets `submitted_at` in `afterMaking`, which runs after the attributes passed to `create()`.
+- **Fix:** Set the value after creation with `$page->forceFill(['submitted_at' => ...])->save()`.
+- **Files Affected:** `database/factories/PageFactory.php`, `tests/Feature/Admin/ReviewScreenTest.php`
+- **Date:** 2026-12-10
+
+### Page tiles reuse the section crop script
+- **Problem:** Full-page tiles needed the same master download, crop, WebP and watermark steps as section images. A second script would drift.
+- **Root Cause:** The crop logic lived inside `SectionImageBuilder`.
+- **Fix:** Moved the script call, master copy and upload into `MasterImageScript`. `SectionImageBuilder` and `PageImageBuilder` both use it, and the master is copied once per publish. Tiles are 3,000 CSS px bands with the watermark pattern; the card is a 4:3 crop of the top, 640 px wide.
+- **Files Affected:** `app/Services/Publishing/MasterImageScript.php`, `app/Services/Publishing/PageImageBuilder.php`, `app/Services/Publishing/SectionImageBuilder.php`
+- **Date:** 2026-12-10
+
+### Renumbering sections fails on a unique index
+- **Problem:** Saving a split from the cut editor failed with `UNIQUE constraint failed: sections.page_id, sections.position`.
+- **Root Cause:** `sections` is unique on (page_id, position) as well as (page_id, slug). Updating rows one by one to their new position collides with a row that still holds that position.
+- **Fix:** Move every row to a temporary position and slug first (`1_000_000 + id`, `renumber-{id}`), then set the real ones (`SectionCutService::renumber()`).
+- **Files Affected:** `app/Services/Review/SectionCutService.php`
+- **Date:** 2026-12-11
+
+### Eloquent `except()` / `only()` return a list keyed 0, 1, 2
+- **Problem:** Removing a section in the cut editor failed with "A removed section is not a section of this page on this device." although the id was right.
+- **Root Cause:** `$sections->keyBy('id')->except([...])` on an Eloquent Collection matches model keys but returns the remaining models re-indexed from 0, so `->has($id)` looks up a position, not an id. The same bug made the merge code's `$removed->has($id)` check unreliable.
+- **Fix:** Call `->keyBy('id')` again after `except()` / `only()` on an Eloquent Collection before using `has()` or `get($id)`.
+- **Files Affected:** `app/Services/Review/SectionCutService.php`
+- **Date:** 2026-12-11
+
+### `Page::capture()` returned the old page height after a recapture
+- **Problem:** PageMemory compared the editor's page height with the new screenshot and always found them equal in a test, even after the capture row was updated to a 10% taller page.
+- **Root Cause:** `Page::capture($device)` reads the already loaded `captures` relation. A page loaded before the masters were saved (or a test that updated the capture row) keeps the old rows.
+- **Fix:** Query fresh where the height must be current: `$page->captures()->where('device', $device->value)->first()`.
+- **Files Affected:** `app/Services/Learning/PageMemory.php`
+- **Date:** 2026-12-11
 
 ---
 
@@ -674,7 +827,26 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### `tsc` fails with "Cannot find module '@/routes'"
+- **Problem:** `npx tsc --noEmit` reported `Cannot find module '@/routes' or its corresponding type declarations` on a fresh clone.
+- **Root Cause:** `resources/js/routes` and `resources/js/actions` are generated by Wayfinder and are not committed. The Vite plugin writes them during `npm run dev` or `build`, but a bare `tsc` runs before that.
+- **Fix:** Run `php artisan wayfinder:generate --with-form` before `tsc`.
+- **Files Affected:** `resources/js/routes/*` (generated)
+- **Date:** 2026-12-10
+
+### Vitest: `toBeInTheDocument is not a function`
+- **Problem:** Page tests failed with `Invalid Chai property: toBeInTheDocument` and `toHaveAttribute`.
+- **Root Cause:** The project does not install `@testing-library/jest-dom`, so those matchers do not exist.
+- **Fix:** Use plain checks: `expect(screen.queryByText(...)).toBeTruthy()`, `el.getAttribute('href')`, `el.hasAttribute('data-active')`. Tiles with `alt=""` have no img role, so find them with `container.querySelectorAll('img')`.
+- **Files Affected:** `resources/js/pages/pages/pages.test.tsx`, `resources/js/pages/sites/page.test.tsx`
+- **Date:** 2026-12-10
+
+### Copy to AI: Safari drops the clipboard image after an await
+- **Problem:** Copying an image to the clipboard works in Chrome but Safari throws `NotAllowedError` when the PNG is built before calling `clipboard.write`.
+- **Root Cause:** Safari only allows clipboard writes inside the click handler's own task. Any `await` before `write()` loses the user gesture.
+- **Fix:** Call `navigator.clipboard.write` at once with a `ClipboardItem` whose PNG value is a Promise (`{'image/png': toPng(src), 'text/plain': jsonBlob}`). Fall back to downloading the image and the JSON when `ClipboardItem` is missing or the write fails. Converting the image to PNG reads it into a canvas, so images on a CDN need CORS headers.
+- **Files Affected:** `resources/js/lib/copy-to-ai.ts`, `resources/js/components/public/copy-to-ai-button.tsx`
+- **Date:** 2026-12-10
 
 ---
 
@@ -734,7 +906,19 @@ After fixing, add a new entry using the format below.
 
 ## Entries
 
-_No entries yet._
+### Theme colours used only from inline styles are not emitted
+- **Problem:** Colour swatches (`--color-sw-red`, etc.) were undefined in the browser, so `style={{ background: 'var(--color-sw-red)' }}` showed nothing.
+- **Root Cause:** Tailwind 4 only outputs a `@theme` variable when a utility class uses it. The swatch colours are referenced by name at runtime from data, never as a class, so Tailwind dropped them.
+- **Fix:** Put the swatch variables in an `@theme static { ... }` block, which always emits every variable.
+- **Files Affected:** `resources/css/app.css`, `resources/js/lib/hub-url.ts`
+- **Date:** 2026-12-10
+
+### Brand font 404s in development: `url('/fonts/...')` points at Vite
+- **Problem:** Locally the site showed the fallback font. The browser requested `http://localhost:5190/fonts/GeneralSans-Variable.woff2` and got 404.
+- **Root Cause:** In dev, `app.css` is served by the Vite server, so an absolute `url('/fonts/...')` inside it resolves against Vite's origin. laravel-vite-plugin turns off Vite's `publicDir`, so Vite does not serve `public/fonts`. Production builds were fine.
+- **Fix:** The General Sans `@font-face` rules live only in `public/fonts/general-sans.css` (already used by Filament), linked from `app.blade.php` with `asset()`. `app.css` keeps only the size-matched fallback face. A test checks the link.
+- **Files Affected:** `resources/css/app.css`, `resources/views/app.blade.php`, `public/fonts/general-sans.css`, `tests/Feature/PublicSite/SectionHubTest.php`
+- **Date:** 2026-12-10
 
 ---
 

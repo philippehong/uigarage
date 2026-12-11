@@ -14,6 +14,13 @@ return [
     |
     */
 
+    // Claude writes the short website and page descriptions (TLDR) for
+    // review. No key means the feature stays off and the built TLDR shows.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'description_model' => env('UIGARAGE_DESCRIPTION_MODEL', 'claude-opus-5-5'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

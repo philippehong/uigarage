@@ -32,3 +32,17 @@ After fixing, add a new entry using the format below.
 ## Entries
 
 _No entries yet._
+
+### `git rm` of the last file in a folder deletes the folder
+- **Problem:** Writing a new test into `tests/Feature/PublicSite/` failed with "No such file or directory" right after the old tests there were removed.
+- **Root Cause:** git does not track folders. Removing the last tracked file also removes the empty folder from disk.
+- **Fix:** `mkdir -p` the folder before writing the new file.
+- **Files Affected:** `tests/Feature/PublicSite/*`
+- **Date:** 2026-12-10
+
+### "No links to /sections" test matched image paths
+- **Problem:** A test asserting the page HTML has no `/sections` link failed although no link existed.
+- **Root Cause:** Factory image paths look like `storage/sections/...`, which also contain `/sections`.
+- **Fix:** Assert on the real URL forms only: `url('/sections')`, its JSON-escaped form, and `href="/sections"`.
+- **Files Affected:** `tests/Feature/PublicSite/HomeAndWebsiteTest.php`
+- **Date:** 2026-12-10

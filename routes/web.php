@@ -1,11 +1,110 @@
 <?php
 
+use App\Http\Controllers\Admin\MasterImageController;
+use App\Http\Controllers\Billing\CheckoutController;
+use App\Http\Controllers\Billing\PricingController;
+use App\Http\Controllers\Billing\WelcomeController;
+use App\Http\Controllers\Downloads\CleanDownloadController;
+use App\Http\Controllers\Mcp\McpSetupController;
+use App\Http\Controllers\PublicSite\FontController;
+use App\Http\Controllers\PublicSite\HomeController;
+use App\Http\Controllers\PublicSite\PageBrowseController;
+use App\Http\Controllers\PublicSite\PageController;
+use App\Http\Controllers\PublicSite\SearchController;
+use App\Http\Controllers\PublicSite\SiteBrowseController;
+use App\Http\Controllers\PublicSite\StyleGuideController;
+use App\Http\Controllers\PublicSite\StyleGuideDownloadController;
+use App\Http\Controllers\PublicSite\WebsiteController;
+use App\Http\Controllers\Saves\CollectionController;
+use App\Http\Controllers\Saves\CollectionItemController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+// Public site (spec 002): pages are the way in. Sections have no URL of
+// their own; they are anchors on their page (/sites/acme/home#hero).
+Route::get('/', HomeController::class)->name('home');
+Route::get('pages', PageBrowseController::class)->name('pages.index');
+Route::get('pages/{pageType:slug}', PageBrowseController::class)->name('pages.type');
+Route::get('sites', SiteBrowseController::class)->name('sites.index');
+// Sites using one font (spec 006, US5). System fonts and fonts only on
+// sites in review answer 404 in the controller.
+Route::get('fonts/{font:slug}', FontController::class)->name('fonts.show');
+Route::get('sites/{website:slug}', WebsiteController::class)->name('sites.show');
+
+// Site style guide (spec 006). Declared before the page route, or
+// "style-guide" would be read as a page slug. Staff only until launch.
+Route::middleware('flag:style-guides')->group(function () {
+    Route::get('sites/{website:slug}/style-guide', StyleGuideController::class)->name('sites.style-guide');
+    Route::get('sites/{website:slug}/style-guide/{format}', StyleGuideDownloadController::class)
+        ->middleware('pro')
+        ->whereIn('format', ['design-md', 'tailwind', 'css', 'json'])
+        ->name('sites.style-guide.download');
+});
+Route::get('sites/{website:slug}/{page:slug}', PageController::class)
+    ->scopeBindings()
+    ->name('sites.page');
+
+// Pro (spec 009, US1). Pricing is public once the flag is on. Buying
+// needs a verified account; Checkout itself is hosted by Stripe.
+Route::middleware('flag:pro-billing')->group(function () {
+    Route::get('pricing', PricingController::class)->name('pricing');
+    Route::middleware(['auth', 'verified'])->group(function () {
+        Route::post('pro/checkout', CheckoutController::class)->name('pro.checkout');
+        Route::get('pro/welcome', WelcomeController::class)->name('pro.welcome');
+    });
+});
+
+// Clean HD downloads for Pro (spec 009, US5): no footer, full
+// resolution. `pro` answers 403 for free accounts, so the address alone
+// unlocks nothing. Throttled because the first section request makes a file.
+Route::middleware(['auth', 'pro', 'throttle:60,1'])->prefix('downloads')->name('downloads.')->group(function () {
+    Route::get('sections/{section}/{device}', [CleanDownloadController::class, 'section'])->whereNumber('section')->name('section');
+    Route::get('pages/{page}/{device}', [CleanDownloadController::class, 'page'])->whereNumber('page')->name('page');
+});
+
+// "Account" in the top bar. A stable address, whatever the first tab is.
+Route::middleware('auth')->get('account', fn () => redirect('/settings/profile'))->name('account');
+
+// Saves (spec 009, US3). Reading needs an account; changes need Pro.
+// Collections are private: the controllers answer 404 for anyone else's.
+Route::middleware(['auth', 'flag:saves'])->prefix('saved')->name('saved.')->group(function () {
+    Route::get('/', [CollectionController::class, 'index'])->name('index');
+    Route::get('{collection}', [CollectionController::class, 'show'])->whereNumber('collection')->name('show');
+    Route::middleware(['verified', 'pro', 'throttle:60,1'])->group(function () {
+        Route::post('/', [CollectionController::class, 'store'])->name('store');
+        Route::patch('{collection}', [CollectionController::class, 'update'])->whereNumber('collection')->name('update');
+        Route::delete('{collection}', [CollectionController::class, 'destroy'])->whereNumber('collection')->name('destroy');
+        Route::post('{collection}/items', [CollectionItemController::class, 'store'])->whereNumber('collection')->name('items.store');
+        Route::delete('{collection}/items', [CollectionItemController::class, 'destroy'])->whereNumber('collection')->name('items.destroy');
+    });
+});
+
+// MCP setup (spec 009, US4). Anyone signed in can read how to connect and
+// cut off a connected app; the tools themselves answer only for Pro.
+Route::middleware(['auth', 'flag:mcp'])->prefix('mcp-setup')->name('mcp-setup.')->group(function () {
+    Route::get('/', [McpSetupController::class, 'show'])->name('show');
+    Route::delete('connections/{client}', [McpSetupController::class, 'disconnect'])
+        ->middleware('throttle:30,1')
+        ->where('client', '[A-Za-z0-9-]{1,80}')
+        ->name('disconnect');
+});
+
+// Global search dialog (spec 005): JSON the dialog calls while a person
+// types. Rate limited because every keystroke can call it.
+Route::middleware('throttle:120,1')->prefix('search')->name('search.')->group(function () {
+    Route::get('suggest', [SearchController::class, 'suggest'])->name('suggest');
+    Route::get('preview', [SearchController::class, 'preview'])->name('preview');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    // Sign-in lands here (Fortify home). The starter dashboard is gone, so
+    // people go back to the site; Account is one click away in the top bar.
+    Route::redirect('dashboard', '/')->name('dashboard');
+
+    // Clean HD masters for the review screen. The controller also checks
+    // the admin role: auth alone would let any member in.
+    Route::get('review-media/pages/{page}/{device}', MasterImageController::class)
+        ->whereIn('device', ['desktop', 'tablet', 'mobile'])
+        ->name('review.master');
 });
 
 require __DIR__.'/settings.php';

@@ -11,20 +11,61 @@ Horizon (queues), Sail (local), Forge + Hetzner (hosting).
 
 ## First run
 
+Needs Docker Desktop only. No PHP or Composer on the Mac.
+
 ```bash
 cp .env.example .env
-composer install
-php artisan key:generate
-./vendor/bin/sail up -d
+docker run --rm -v "$(pwd)":/var/www/html -w /var/www/html laravelsail/php84-composer:latest composer install --ignore-platform-reqs
+./vendor/bin/sail up -d                  # starts the app, MySQL, Redis, Horizon, scheduler, Vite...
+./vendor/bin/sail npm install
+./vendor/bin/sail artisan key:generate   # before restarting Vite: writing .env makes Vite restart itself
+./vendor/bin/sail restart vite           # Vite waits for node_modules, so start it again once
 ./vendor/bin/sail artisan migrate
-npm install
-npm run dev
 ```
 
-- Site: http://localhost
-- Admin: http://localhost/admin (Editor or Admin role, verified email)
-- Mail: http://localhost:8025
-- Screenshot storage (MinIO): http://localhost:8900, create a bucket named `uigarage`
+Ports are moved off the defaults (see `.env.example`), so this runs next to another Sail project such as Cromojo.
+
+- Site: http://localhost:8090
+- Admin: http://localhost:8090/admin (Editor or Admin role, verified email)
+- Mail: http://localhost:8091
+- Screenshots: local disks (`storage/app/masters` private, `storage/app/public` public). No S3 needed locally.
+
+### Try it with demo data
+
+No Mac mini needed. This adds 4 fake websites: 3 published, 1 waiting in the review queue.
+
+```bash
+./vendor/bin/sail artisan db:seed        # category lists (section types, industries...)
+./vendor/bin/sail artisan storage:link   # serves the public section images
+./vendor/bin/sail artisan demo:seed      # demo websites and a demo admin
+```
+
+Log in at http://localhost:8090/login with `demo-admin@example.test` / `password`. Then:
+
+- http://localhost:8090/admin: approve Initech in the review queue (Horizon must be running, Sail starts it)
+- http://localhost:8090/pages: every published page, with filters
+- Click a card for the page view: full screenshot, outlined sections and a "Copy to AI" button per section
+- http://localhost:8090/sites/{website}: all pages of one website
+
+Pages published before page tiles existed have no full-page image yet. Build them once:
+
+```bash
+./vendor/bin/sail artisan migrate
+./vendor/bin/sail artisan pages:rebuild-images            # all published pages
+./vendor/bin/sail artisan pages:rebuild-images --page=12  # one page
+```
+
+Website icons (256x256 PNG, shown next to the site name) are fetched by the
+server when the station finishes a website. For websites added before that,
+fetch them once. Sites with no readable icon show their first letter.
+
+```bash
+./vendor/bin/sail artisan websites:fetch-icons              # websites without an icon
+./vendor/bin/sail artisan websites:fetch-icons --website=3  # refetch one website
+./vendor/bin/sail artisan websites:fetch-icons --all        # refetch every website
+```
+
+`demo:seed` only runs when `APP_ENV=local` and skips websites that already exist.
 
 Promote yourself to admin after signing up:
 

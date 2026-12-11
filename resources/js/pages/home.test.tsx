@@ -1,0 +1,132 @@
+/**
+ * Home page tests
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. Fixtures - seo and one site card
+ * 2. Home     - search trigger, newest sites, total link, empty state
+ * ---------------------------------------------------------
+ */
+
+import {
+    fireEvent,
+    render as baseRender,
+    screen,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import GlobalSearchProvider from '@/components/public/global-search/search-provider';
+import Home from '@/pages/home';
+import type { Seo, SiteCard } from '@/types/public';
+
+vi.mock('@/components/public/seo', () => ({ default: () => null }));
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: () => ({ url: '/', props: {} }),
+    router: { visit: vi.fn(), on: () => () => undefined },
+}));
+
+// The hero trigger opens the dialog owned by the public layout's
+// provider, so the page renders inside it, as in the app.
+function render(ui: ReactElement) {
+    return baseRender(<GlobalSearchProvider>{ui}</GlobalSearchProvider>);
+}
+
+beforeEach(() => {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+            ok: true,
+            json: async () => ({
+                groups: [],
+                browse: null,
+                total: 0,
+                items: [],
+            }),
+        })),
+    );
+});
+
+// ──────────────────────────────────────────────
+// 1. Fixtures
+// ──────────────────────────────────────────────
+const seo: Seo = {
+    title: 'UI Garage',
+    description: 'Real pages',
+    canonical: 'https://uigarage.test',
+    noindex: false,
+    image: null,
+    breadcrumbs: [],
+};
+
+const site: SiteCard = {
+    id: 6,
+    name: 'GitHub',
+    domain: 'github.com',
+    url: '/sites/github',
+    icon: null,
+    industry: null,
+    pageCount: 2,
+    image: null,
+    alt: 'GitHub website',
+};
+
+// ──────────────────────────────────────────────
+// 2. Home
+// ──────────────────────────────────────────────
+describe('Home', () => {
+    it('lists the newest sites', () => {
+        render(<Home sites={[site]} total={1} pageTotal={2} seo={seo} />);
+
+        expect(
+            screen.getByRole('heading', { name: 'Newest sites' }),
+        ).toBeTruthy();
+        expect(screen.getByText('GitHub')).toBeTruthy();
+        // Everything is on screen, so no "browse all" count link.
+        expect(screen.queryByText(/See all/)).toBeNull();
+    });
+
+    it('links to the full list when there are more sites', () => {
+        render(<Home sites={[site]} total={40} pageTotal={80} seo={seo} />);
+
+        expect(
+            screen
+                .getByRole('link', { name: 'See all 40 sites' })
+                .getAttribute('href'),
+        ).toBe('/sites');
+    });
+
+    it('leads with a search that opens the global search', () => {
+        render(<Home sites={[site]} total={1} pageTotal={2} seo={seo} />);
+
+        expect(
+            screen
+                .getByRole('link', { name: 'browse all pages' })
+                .getAttribute('href'),
+        ).toBe('/pages');
+
+        fireEvent.click(
+            document.querySelector(
+                '[data-search-trigger="hero"]',
+            ) as HTMLElement,
+        );
+
+        expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+
+    it('opens the search when "/" is pressed', () => {
+        render(<Home sites={[site]} total={1} pageTotal={2} seo={seo} />);
+
+        fireEvent.keyDown(window, { key: '/' });
+
+        expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+
+    it('explains an empty library', () => {
+        render(<Home sites={[]} total={0} pageTotal={0} seo={seo} />);
+
+        expect(
+            screen.getByText('No sites yet. New ones are added after review.'),
+        ).toBeTruthy();
+    });
+});
