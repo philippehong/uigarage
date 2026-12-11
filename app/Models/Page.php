@@ -45,6 +45,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $retake_reason why an editor asked for a new screenshot
  * @property string|null $title our display name ("GitHub Pricing"), see App\Support\PageTitle
  * @property string|null $original_title the site's own HTML title
+ * @property string|null $meta_description the site's meta description
+ * @property string|null $og_title
+ * @property string|null $og_description
+ * @property string|null $og_image_url the site's own og:image address
+ * @property array{path: string, width: int, height: int, source_url: string}|null $og_image our AVIF copy
+ * @property CarbonImmutable|null $meta_checked_at
  * @property int|null $page_type_id
  * @property string|null $description
  * @property PageStatus $status
@@ -90,6 +96,8 @@ class Page extends Model
             'submitted_at' => 'datetime',
             'published_at' => 'datetime',
             'images' => 'array',
+            'og_image' => 'array',
+            'meta_checked_at' => 'datetime',
         ];
     }
 

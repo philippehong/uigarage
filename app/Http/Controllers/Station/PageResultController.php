@@ -18,6 +18,7 @@ namespace App\Http\Controllers\Station;
 
 use App\Http\Middleware\AuthenticateStation;
 use App\Http\Requests\Station\PageResultRequest;
+use App\Jobs\FetchOgImageJob;
 use App\Models\Page;
 use App\Services\Station\StationResultWriter;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,10 @@ class PageResultController extends StationController
         $this->ensurePageOpen($page, AuthenticateStation::station($request));
 
         $counts = $writer->write($page, $request->result());
+
+        // The OG image copy is a download, so it runs after the write and
+        // outside the station's request (spec 006 US6).
+        FetchOgImageJob::dispatchIfNeeded($page);
 
         return response()->json([
             'page_id' => $page->id,

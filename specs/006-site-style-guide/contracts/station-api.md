@@ -31,12 +31,15 @@ The page `<title>` keeps travelling as the existing `title` field (stored as `or
 ```json
 {
   "meta": {
-    "meta_description": "Stripe is a financial services platform...",
+    "description": "Stripe is a financial services platform...",
     "og_title": "Stripe | Financial Infrastructure...",
     "og_description": "...",
-    "og_image_url": "https://images.stripeassets.com/.../og.png"
+    "og_image": "https://images.stripeassets.com/.../og.png",
+    "h1": "Financial infrastructure to grow your revenue"
   }
 }
 ```
 
-The OG image file is sent as multipart field `og_image` with the result (max 5 MB, `image/png|jpeg|webp|avif|gif`). Validation: every meta field optional, string max 500, `og_image_url` a valid URL max 2048.
+Every field is optional. Text is cut to 500 characters on the server rather than refused, so a long description never costs the whole page. `og_image` is kept only when it is an http(s) address of at most 2,048 characters. `h1` is not stored: it only feeds the page type rules when the station sent no `page_type`.
+
+Changed in build (2026-12-11): the station sends only the OG image address. The server downloads it in `FetchOgImageJob` (max 5 MB, `image/*` only, 10 s), stores a copy of at most 1,200 px wide as AVIF at `sites/{website}/pages/{page}/og.avif`, and downloads again only when the address changes. This keeps the result upload unchanged and lets `pages:fetch-meta` backfill old pages the same way.

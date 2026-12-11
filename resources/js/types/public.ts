@@ -163,6 +163,15 @@ export type PageFacet = {
 
 export type PageSibling = { label: string; url: string };
 
+// The page's Open Graph card as a shared link would show it (spec 006
+// US6). The image is our stored copy, never the site's own address.
+export type PageSocial = {
+    image: { src: string; width: number; height: number } | null;
+    title: string | null;
+    description: string | null;
+    domain: string;
+};
+
 export type PageDetail = {
     id: number;
     url: string;
@@ -176,6 +185,7 @@ export type PageDetail = {
     website: WebsiteRef;
     facets: PageFacet[];
     siblings: { previous: PageSibling | null; next: PageSibling | null };
+    social: PageSocial | null;
     devices: PageDevice[];
     sections: PageSection[];
 };

@@ -9,7 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. __invoke() - close unfinished pages, set the website status, queue the icon
- *                and the AI descriptions
+ *                auto-fill (spec 006) and the AI descriptions
  * ---------------------------------------------------------
  */
 
@@ -20,6 +20,7 @@ use App\Enums\FailureReason;
 use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Http\Middleware\AuthenticateStation;
+use App\Jobs\AutofillWebsiteJob;
 use App\Jobs\FetchWebsiteIconJob;
 use App\Jobs\WriteDescriptionsJob;
 use App\Models\Website;
@@ -60,6 +61,12 @@ class WebsiteFinishController extends StationController
         // station API stays unchanged. Only once: later runs keep the icon.
         if ($anyReviewable && $website->icon_checked_at === null) {
             FetchWebsiteIconJob::dispatch($website->id);
+        }
+
+        // Fill the review fields that are still empty (spec 006). Before the
+        // TLDR job, so the site's own description wins over a written one.
+        if ($anyReviewable) {
+            AutofillWebsiteJob::dispatch($website->id);
         }
 
         // Claude drafts the TLDRs for review. Off when no key is set.

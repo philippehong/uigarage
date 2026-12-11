@@ -16,6 +16,8 @@
  * 5. Privacy    - no master path in any public page
  * 6. Facets     - categories grouped under their titles (spec 004)
  * 7. Siblings   - previous and next public page of the website
+ * 8. Page names
+ * 9. Social     - OG card from our stored copy, null without data (spec 006)
  * ---------------------------------------------------------
  */
 
@@ -273,5 +275,31 @@ class PageViewTest extends TestCase
             ->where('page.path', '/features/copilot')
             ->where('seo.title', 'GitHub Copilot page design')
             ->where('seo.breadcrumbs.3.label', 'Copilot'));
+    }
+
+    // ──────────────────────────────────────────────
+    // 9. Social
+    // ──────────────────────────────────────────────
+    public function test_the_social_card_uses_our_copy_of_the_og_image(): void
+    {
+        // Arrange
+        $page = $this->publishedPage(['og_title' => 'Acme pricing', 'meta_description' => 'Plans.', 'og_image_url' => 'https://acme.test/og.png']);
+        $page->forceFill(['og_image' => ['path' => "sites/{$page->website_id}/pages/{$page->id}/og.avif", 'width' => 1200, 'height' => 630, 'source_url' => 'https://acme.test/og.png']])->save();
+
+        // Act + Assert - the site's own address never goes out
+        $response = $this->get($this->urlOf($page));
+        $response->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('page.social.title', 'Acme pricing')
+            ->where('page.social.description', 'Plans.')
+            ->where('page.social.image.width', 1200)
+            ->where('page.social.domain', $page->website->domain));
+        $this->assertStringNotContainsString('acme.test/og.png', (string) $response->getContent());
+    }
+
+    public function test_a_page_without_social_data_has_no_card(): void
+    {
+        $page = $this->publishedPage();
+
+        $this->get($this->urlOf($page))->assertInertia(fn (Assert $inertia) => $inertia->where('page.social', null));
     }
 }

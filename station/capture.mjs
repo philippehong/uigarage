@@ -24,6 +24,7 @@
  * 7. capturePage()     - one URL on every device, then the result body
  *    readStructures()   - layout tree, tokens and copy per section
  *    readPageFonts()    - fonts and their source (lib/fonts.mjs, fonts-source.mjs)
+ *    readPageMeta()     - meta description, OG tags and first h1 (spec 006 US6)
  *    snapToWhitespace() - move section lines into the blank space between
  * 8. main()            - start Chrome (lib/browser.mjs), read input,
  *                       run, print output
@@ -64,6 +65,7 @@ import { rowProfile, snapBoxes } from './lib/snap.mjs';
 import { readFonts } from './lib/fonts.mjs';
 import { describeFonts } from './lib/fonts-source.mjs';
 import { extractSection } from './lib/structure.mjs';
+import { parseMeta } from '../resources/node/lib/meta.mjs';
 import { captureTiles, heightMoved } from './lib/tiles.mjs';
 import {
     cleanPageUrl,
@@ -453,6 +455,7 @@ async function capturePage(
     let blocks = [];
     let structures = {};
     let fonts = [];
+    let meta = null;
     let title = null;
     let isTruncated = false;
 
@@ -480,7 +483,10 @@ async function capturePage(
                 `${url} ${device}: ${blocking?.blockedRequests ?? 'no'} request(s) blocked, consent ${answered?.result ?? 'off'}${answered?.cmp ? ` (${answered.cmp})` : ''}`,
             );
             const cssWidth = settings.viewport.width;
-            if (device === 'desktop') title = pageTitle || null;
+            if (device === 'desktop') {
+                title = pageTitle || null;
+                meta = await readPageMeta(page, url);
+            }
 
             // Measures the page height and the section boxes. It can run
             // again when the screenshot step finds the page has changed.
@@ -576,10 +582,27 @@ async function capturePage(
             page_type: pageTypeFromPath(url, prefix),
             is_truncated: isTruncated,
             fonts,
+            meta,
             tagger: TAGGER,
             sections,
         },
     };
+}
+
+// Meta description, Open Graph tags and the first h1, read from the
+// rendered HTML (spec 006 US6). The server stores them, fetches the OG
+// image and uses title and h1 to guess the page type. Optional: a page
+// whose head cannot be read still gets captured.
+async function readPageMeta(page, url) {
+    try {
+        // The HTML title is already sent on its own as result.title.
+        const meta = parseMeta(await page.content(), url);
+        delete meta.title;
+        return meta;
+    } catch (error) {
+        log(`${url}: meta skipped (${error.message})`);
+        return null;
+    }
 }
 
 // Fonts that draw the page's text and where they come from (spec 006).

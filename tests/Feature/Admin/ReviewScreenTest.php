@@ -96,6 +96,22 @@ class ReviewScreenTest extends TestCase
             ->assertSee(route('review.master', ['page' => $page, 'device' => 'desktop']), false);
     }
 
+    public function test_the_review_screen_shows_meta_and_the_auto_fill_hint(): void
+    {
+        // Arrange - spec 006: head tags read-only, suggested fields named
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+        $page->forceFill(['meta_description' => 'Plans for every team.', 'og_title' => 'Acme pricing'])->save();
+        $page->website->forceFill(['autofill' => ['fields' => ['industry', 'styles'], 'driver' => 'claude-cli']])->save();
+
+        // Act + Assert
+        $this->get("/admin/pages/{$page->id}/review")
+            ->assertOk()
+            ->assertSee('Meta and social')
+            ->assertSee('Plans for every team.')
+            ->assertSee('Suggested by auto-fill, please check: main industry, styles.');
+    }
+
     public function test_an_editor_saves_edits_then_approves(): void
     {
         // Arrange

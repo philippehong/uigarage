@@ -11,8 +11,9 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. configure()       - two columns: screenshot left, fields right
- * 2. pageFields()      - page name, type, description
+ * 2. pageFields()      - page name, type, description, read-only meta and OG image
  * 3. websiteFields()   - industry, styles, description (shared by all pages)
+ *    websiteHint()     - names the fields auto-fill suggested (spec 006)
  * 4. sectionsField()   - one card per section: crop, type, name, buttons
  * 4a. rejectSectionAction() / restoreSectionAction() - saved at once
  * 4a2. deleteSectionAction() - delete a block that is not a section
@@ -121,6 +122,15 @@ class PageReviewForm
                     ->label('Page description')
                     ->rows(3)
                     ->maxLength(2000),
+                // The site's own head tags, read-only (spec 006 US6).
+                Section::make('Meta and social')
+                    ->collapsible()
+                    ->collapsed()
+                    ->compact()
+                    ->schema([
+                        View::make('filament.review.page-meta')
+                            ->viewData(fn (?Page $record) => ['page' => $record]),
+                    ]),
             ]);
     }
 
@@ -133,7 +143,7 @@ class PageReviewForm
     private static function websiteFields(): Section
     {
         return Section::make('Website')
-            ->description('Shared by every page of this website. A change here applies to all of them.')
+            ->description(fn (?Page $record) => self::websiteHint($record))
             ->statePath('website')
             ->collapsible()
             ->columns(1)
@@ -163,6 +173,17 @@ class PageReviewForm
                     ->rows(3)
                     ->maxLength(2000),
             ]);
+    }
+
+    // Auto-fill (spec 006) fills empty fields; the editor confirms them by
+    // approving. Naming the suggested fields tells them what to check.
+    private static function websiteHint(?Page $record): string
+    {
+        $base = 'Shared by every page of this website. A change here applies to all of them.';
+        $labels = ['description' => 'description', 'industry' => 'main industry', 'second_industry' => 'second industry', 'styles' => 'styles'];
+        $suggested = array_values(array_intersect_key($labels, array_flip((array) ($record?->website?->autofill['fields'] ?? []))));
+
+        return $suggested === [] ? $base : $base.' Suggested by auto-fill, please check: '.implode(', ', $suggested).'.';
     }
 
     // ──────────────────────────────────────────────
