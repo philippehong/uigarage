@@ -34,6 +34,7 @@ import {
     isFallbackFont,
     readableOn,
 } from '@/lib/site-fonts';
+import PaywallPopover from '@/components/public/paywall-popover';
 import { cn } from '@/lib/utils';
 import type {
     ColorRole,
@@ -629,6 +630,8 @@ export function ButtonList({
 // ──────────────────────────────────────────────
 // DESIGN.md is what most people take to their AI agent, so it is the
 // one filled button. The other formats sit below it as quiet pills.
+// Locked (not Pro): the same buttons with a lock, each opening the
+// paywall popover instead of downloading (spec 009, FR-011).
 const DOWNLOAD_LABELS: Record<GuideDownload['format'], string> = {
     'design-md': 'DESIGN.md',
     tailwind: 'Tailwind CSS',
@@ -636,13 +639,26 @@ const DOWNLOAD_LABELS: Record<GuideDownload['format'], string> = {
     json: 'tokens.json',
 };
 
+const LOCKED_FORMATS: GuideDownload['format'][] = [
+    'design-md',
+    'tailwind',
+    'css',
+    'json',
+];
+
 export function DownloadPanel({
     downloads,
+    locked = false,
     className,
 }: {
     downloads: GuideDownload[];
+    locked?: boolean;
     className?: string;
 }) {
+    if (locked) {
+        return <LockedDownloadPanel className={className} />;
+    }
+
     const primary = downloads.find((item) => item.format === 'design-md');
     const others = downloads.filter((item) => item !== primary);
 
@@ -678,6 +694,51 @@ export function DownloadPanel({
                                 >
                                     {DOWNLOAD_LABELS[download.format]}
                                 </a>
+                            </li>
+                        ))}
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    );
+}
+
+function LockedDownloadPanel({ className }: { className?: string }) {
+    const title = 'Downloads are a Pro feature';
+    const description =
+        "Pro gives you this site's DESIGN.md, Tailwind theme, CSS variables and tokens.json, ready for your agent or project.";
+
+    return (
+        <div
+            className={cn(
+                'grid content-start gap-3 rounded-lg bg-surface-muted p-6',
+                className,
+            )}
+        >
+            <p className="text-label text-ink">Use it in your project</p>
+            <ul className="grid gap-2" aria-label="Downloads (Pro)">
+                <li>
+                    <PaywallPopover
+                        title={title}
+                        description={description}
+                        triggerClassName="h-12 w-full justify-center rounded-pill bg-brand px-5 text-label text-on-brand hover:bg-brand-hover"
+                    >
+                        Download DESIGN.md
+                    </PaywallPopover>
+                </li>
+                <li>
+                    <ul className="flex flex-wrap gap-2">
+                        {LOCKED_FORMATS.filter(
+                            (format) => format !== 'design-md',
+                        ).map((format) => (
+                            <li key={format}>
+                                <PaywallPopover
+                                    title={title}
+                                    description={description}
+                                    triggerClassName="h-9 rounded-pill border border-line-strong bg-surface px-3.5 text-label text-ink hover:bg-surface-sunken"
+                                >
+                                    {DOWNLOAD_LABELS[format]}
+                                </PaywallPopover>
                             </li>
                         ))}
                     </ul>

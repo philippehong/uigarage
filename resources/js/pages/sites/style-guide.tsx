@@ -74,6 +74,7 @@ export default function StyleGuidePage({
     website,
     guide,
     downloads,
+    is_pro,
     built_at,
     seo,
 }: Props) {
@@ -133,6 +134,9 @@ export default function StyleGuidePage({
                         </div>
                         {hasData && downloads.length > 0 ? (
                             <DownloadPanel downloads={downloads} />
+                        ) : null}
+                        {hasData && !is_pro ? (
+                            <DownloadPanel downloads={[]} locked />
                         ) : null}
                     </div>
                 </header>

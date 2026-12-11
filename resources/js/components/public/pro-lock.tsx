@@ -3,7 +3,8 @@
  *
  * Stands in for a Pro part of a page: a blurred placeholder (fixed shapes,
  * never the real values, which the server does not send) and one "Get Pro"
- * action. Until billing exists the action says Pro is coming soon.
+ * action. It links to /pricing once the pro-billing flag is on; before
+ * that it says Pro is coming soon (spec 009).
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -15,6 +16,7 @@
  */
 
 import { Lock } from 'lucide-react';
+import { useFlag } from '@/lib/feature-flags';
 
 // ──────────────────────────────────────────────
 // 1. Types
@@ -22,7 +24,7 @@ import { Lock } from 'lucide-react';
 type Props = {
     title: string;
     description: string;
-    /** Link to pricing once it exists. Without it, "Pro is coming soon". */
+    /** Override the link. By default /pricing when pro-billing is on. */
     pricingHref?: string | null;
 };
 
@@ -30,6 +32,9 @@ type Props = {
 // 2. ProLock
 // ──────────────────────────────────────────────
 export default function ProLock({ title, description, pricingHref }: Props) {
+    const billingOn = useFlag('pro-billing');
+    const href = pricingHref ?? (billingOn ? '/pricing' : null);
+
     return (
         <div className="relative overflow-hidden rounded-lg border border-line bg-surface">
             <div aria-hidden="true" className="grid gap-3 p-6 blur-sm">
@@ -49,9 +54,9 @@ export default function ProLock({ title, description, pricingHref }: Props) {
                     />
                     <p className="text-label text-ink">{title}</p>
                     <p className="text-caption text-ink-muted">{description}</p>
-                    {pricingHref ? (
+                    {href ? (
                         <a
-                            href={pricingHref}
+                            href={href}
                             className="mt-1 inline-flex h-10 items-center rounded-pill bg-brand px-4 text-label text-on-brand hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
                         >
                             Get Pro

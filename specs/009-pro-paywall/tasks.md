@@ -12,10 +12,10 @@ One PR per phase, merged before the next starts. [P] = can run in parallel insid
 - [x] T007 `BillingController` + `PortalController` + `pages/settings/billing.tsx` (free, active, cancelling, past due, staff). Settings nav link. Test: each state.
 - [x] T008 Webhook: Cashier route, logging listener with context only. Test: signed fixture updates status.
 - [x] T009 Shared props `auth.plan`; Pro badge and Pricing link in the top bar; `ProLock` links to `/pricing` when flag on. Test: props + Vitest.
-- [ ] T010 Lint, types, full tests, PR, merge, Mac update.
+- [x] T010 Lint, types, full tests, PR, merge, Mac update.
 
 ## Phase 2: US2 style guide paywall (PR 2)
-- [ ] T011 `PaywallPopover` on locked download buttons and style card copy buttons (popover desktop, bottom sheet phone). Test: Vitest + 403 still on server.
+- [x] T011 `PaywallPopover` on locked download buttons and style card copy buttons (popover desktop, bottom sheet phone). Test: Vitest + 403 still on server.
 
 ## Phase 3: US3 saves (PR 3)
 - [ ] T012 `Saves` flag. Migrations `collections`, `collection_items` (morph map page/section). Models + factories. Test: uniques, cascades.

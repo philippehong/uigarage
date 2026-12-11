@@ -21,6 +21,8 @@ vi.mock('@inertiajs/react', () => ({
     // Head renders its children in place, so a test can find the font
     // stylesheets the page asks for.
     Head: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    // Locked controls read the shared props for the pro-billing flag.
+    usePage: () => ({ props: { active_flags: ['pro-billing'] } }),
     Link: ({
         href,
         children,
@@ -160,8 +162,16 @@ describe('StyleGuidePage', () => {
         expect(
             screen.getByRole('link', { name: /#635BFF/ }).getAttribute('href'),
         ).toBe('/pages?color=blue');
-        expect(screen.getAllByText('Pro is coming soon')).toHaveLength(3);
+        // Locked parts link to pricing once pro-billing is on (spec 009).
+        expect(screen.getAllByRole('link', { name: 'Get Pro' })).toHaveLength(
+            3,
+        );
         expect(screen.queryByRole('list', { name: 'Downloads' })).toBeNull();
+        // Downloads show locked, opening the paywall instead of a file.
+        expect(
+            screen.getByRole('list', { name: 'Downloads (Pro)' }),
+        ).toBeTruthy();
+        expect(screen.queryByRole('link', { name: /DESIGN\.md/ })).toBeNull();
     });
 
     it('shows every part and the downloads for Pro', () => {
@@ -195,7 +205,10 @@ describe('StyleGuidePage', () => {
         expect(screen.getByText('Base unit 8px')).toBeTruthy();
         expect(screen.getByText('Start now')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Tailwind CSS' })).toBeTruthy();
-        expect(screen.queryByText('Pro is coming soon')).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Get Pro' })).toBeNull();
+        expect(
+            screen.queryByRole('list', { name: 'Downloads (Pro)' }),
+        ).toBeNull();
     });
 
     it('explains a guide with no style data instead of empty blocks', () => {
