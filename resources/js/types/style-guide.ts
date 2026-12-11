@@ -23,6 +23,8 @@ export type GuideFont = {
     source_url: string | null;
     roles: string[];
     weights: number[];
+    /** Display name an editor set in admin. `name` stays the real family. */
+    label?: string;
 };
 
 export type TypeRole = {
@@ -36,6 +38,8 @@ export type TypeRole = {
     color: string | null;
     sample: string;
     specimen: string | null;
+    /** Name an editor set in admin, shown instead of the role's name. */
+    label?: string;
 };
 
 export type GuideColor = {
@@ -44,6 +48,8 @@ export type GuideColor = {
     uses: number;
     bucket: string;
     href: string;
+    /** Name an editor set in admin, e.g. "Blurple". */
+    label?: string;
 };
 
 export type ColorRole = 'brand' | 'text' | 'surface' | 'border' | 'accent';

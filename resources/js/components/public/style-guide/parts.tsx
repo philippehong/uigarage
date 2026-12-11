@@ -191,13 +191,15 @@ export function FontList({
                             {/* System fonts have no page: they say nothing
                                 about a design. */}
                             {font.source === 'system' ? (
-                                <p className="text-h3">{font.name}</p>
+                                <p className="text-h3">
+                                    {font.label ?? font.name}
+                                </p>
                             ) : (
                                 <Link
                                     href={`/fonts/${font.slug}`}
                                     className="w-fit rounded-pill text-h3 underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
                                 >
-                                    {font.name}
+                                    {font.label ?? font.name}
                                 </Link>
                             )}
                             <span className="rounded-pill bg-surface-muted px-3 py-1 text-caption text-ink-muted">
@@ -315,7 +317,9 @@ function TypeRow({
     return (
         <li className="grid gap-4 border-t border-line p-6 first:border-t-0 lg:grid-cols-[9rem_minmax(0,1fr)_16rem] lg:items-center lg:gap-6 lg:first:border-t">
             <div className="grid gap-0.5">
-                <p className="text-label text-ink">{roleLabel(role.role)}</p>
+                <p className="text-label text-ink">
+                    {role.label ?? roleLabel(role.role)}
+                </p>
                 <p className="text-caption text-ink-subtle">
                     {role.font}
                     {isFallbackFont(font) ? ' (fallback)' : ''}
@@ -407,7 +411,7 @@ export function ColorRoles({
                                 <Link
                                     href={color.href}
                                     className="grid overflow-hidden rounded-lg border border-line bg-surface hover:shadow-hover focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
-                                    aria-label={`${color.hex}, see sites using ${color.bucket}`}
+                                    aria-label={`${color.label ? `${color.label}, ` : ''}${color.hex}, see sites using ${color.bucket}`}
                                 >
                                     <span
                                         aria-hidden="true"
@@ -415,8 +419,21 @@ export function ColorRoles({
                                         style={{ backgroundColor: color.hex }}
                                     />
                                     <span className="flex items-center justify-between gap-2 px-4 py-3">
-                                        <span className="font-mono text-small text-ink">
-                                            {color.hex}
+                                        <span className="grid min-w-0">
+                                            {color.label ? (
+                                                <span className="truncate text-label text-ink">
+                                                    {color.label}
+                                                </span>
+                                            ) : null}
+                                            <span
+                                                className={
+                                                    color.label
+                                                        ? 'font-mono text-caption text-ink-muted'
+                                                        : 'font-mono text-small text-ink'
+                                                }
+                                            >
+                                                {color.hex}
+                                            </span>
                                         </span>
                                         {color.share !== null ? (
                                             <span className="text-caption text-ink-subtle tabular-nums">

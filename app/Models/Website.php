@@ -50,6 +50,7 @@ use Illuminate\Support\Str;
  * @property int|null $claimed_by_station_id
  * @property CarbonImmutable|null $claimed_at
  * @property CarbonImmutable|null $published_at
+ * @property array<string, mixed>|null $style_guide_edits editors' fixes to the style guide (StyleGuideEdits)
  */
 #[Fillable(['name', 'slug', 'domain', 'industry_id', 'secondary_industry_id', 'description'])]
 class Website extends Model
@@ -76,6 +77,7 @@ class Website extends Model
             'icon_checked_at' => 'datetime',
             'autofill' => 'array',
             'autofilled_at' => 'datetime',
+            'style_guide_edits' => 'array',
         ];
     }
 

@@ -82,7 +82,9 @@ class StyleGuidePageTest extends TestCase
     public function test_every_style_guide_route_carries_the_flag(): void
     {
         foreach (Route::getRoutes() as $route) {
-            if (str_contains($route->uri(), 'style-guide')) {
+            // The admin tab is staff tooling behind the panel's own access
+            // rules (editors and admins), not part of the public release.
+            if (str_contains($route->uri(), 'style-guide') && ! str_starts_with($route->uri(), 'admin/')) {
                 $this->assertContains('flag:style-guides', $route->gatherMiddleware(), "Unflagged: {$route->uri()}");
             }
         }
