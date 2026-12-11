@@ -14,7 +14,7 @@
  * 3. websiteFields()   - industry, styles, description (shared by all pages)
  * 4. sectionsField()   - one repeater item per section, no add or delete;
  *                        a section can be rejected with a reason
- * 4b. retakeAction()   - Retake screenshot on a rejected section
+ * 4b. retakeAction()   - Reject and retake: reason, then back to the queue
  * 5. unsureHint()      - marks a field the AI flagged as low confidence
  * 5b. inheritedStyles() - the website styles an empty section field uses
  * 6. sectionFor()      - finds a section of the record by id
@@ -78,6 +78,8 @@ class PageReviewForm
     private static function pageFields(): Section
     {
         return Section::make('Page')
+            // After a retake, the editor sees why it was asked for.
+            ->description(fn (?Page $record) => $record?->retake_reason ? "Retaken because: {$record->retake_reason}" : null)
             ->columns(2)
             ->schema([
                 View::make('filament.review.master-preview')
@@ -134,26 +136,36 @@ class PageReviewForm
     // ──────────────────────────────────────────────
     // 4b. retakeAction()
     // ──────────────────────────────────────────────
-    // The station can only capture whole pages, so the modal says what
-    // the editor loses. After it, the page leaves review until the new
+    // One click for a section that came out wrong in the screenshot (a
+    // video still loading, a banner on top): the editor types why, and
+    // the page goes back to the capture queue. The station can only
+    // capture whole pages, so the modal says what the editor loses.
+    // After it, the page leaves review until the new
     // capture arrives, so the editor goes back to the list.
     private static function retakeAction(): Action
     {
         return Action::make('retakeScreenshot')
-            ->label('Retake screenshot')
+            ->label('Reject and retake')
             ->icon('heroicon-o-camera')
             ->color('gray')
-            ->requiresConfirmation()
-            ->modalHeading('Retake the screenshot of this page?')
-            ->modalDescription('The station captures the whole page again and splits it into new sections. Edits and other rejections on this page are replaced. This section will not be skipped next time.')
-            ->modalSubmitActionLabel('Retake screenshot')
-            ->action(function (Get $get, ?Page $record, Component $livewire): void {
+            ->modalHeading('Reject and retake the screenshot')
+            ->modalDescription('The station captures the whole page again and splits it into new sections. Edits and other rejections on this page are replaced.')
+            ->schema([
+                Textarea::make('reason')
+                    ->label('Why retake it?')
+                    ->placeholder('For example: the video had not loaded yet.')
+                    ->rows(2)
+                    ->maxLength(1000)
+                    ->required(),
+            ])
+            ->modalSubmitActionLabel('Add to the queue')
+            ->action(function (array $data, Get $get, ?Page $record, Component $livewire): void {
                 if ($record === null) {
                     return;
                 }
 
                 try {
-                    app(PageReviewService::class)->retake($record, (int) $get('id') ?: null);
+                    app(PageReviewService::class)->retake($record, (int) $get('id') ?: null, (string) $data['reason']);
                 } catch (InvalidPageTransitionException $exception) {
                     Notification::make()->danger()->title('Could not retake the screenshot')->body($exception->getMessage())->send();
 
@@ -242,13 +254,11 @@ class PageReviewForm
                     ->visible(fn (Get $get) => (bool) $get('is_hidden'))
                     ->required(fn (Get $get) => (bool) $get('is_hidden'))
                     ->columnSpanFull(),
-                // For a section that came out wrong in the screenshot (a
-                // video still loading, a banner on top). Shown once the
-                // section is rejected, and not on a live page.
+                // On every section of a page in review or rejected; a live
+                // page needs Unpublish first.
                 Actions::make([self::retakeAction()])
                     ->key('retake')
-                    ->visible(fn (Get $get, ?Page $record) => (bool) $get('is_hidden')
-                        && in_array($record?->status, [PageStatus::InReview, PageStatus::Rejected], true))
+                    ->visible(fn (?Page $record) => in_array($record?->status, [PageStatus::InReview, PageStatus::Rejected], true))
                     ->columnSpanFull(),
             ]);
     }

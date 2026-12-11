@@ -287,9 +287,11 @@ class PageReviewService
     // section that came out wrong (a video still loading, a cookie
     // banner). The station captures the whole page again and its result
     // replaces every section, so review edits on this page are lost.
+    // The editor's reason is kept on the page and shown on the review
+    // screen after the new capture.
     // The section that asked for the retake is un-rejected first:
     // otherwise CaptureLessons would tell the station to skip its heading.
-    public function retake(Page $page, ?int $sectionId = null): void
+    public function retake(Page $page, ?int $sectionId = null, ?string $reason = null): void
     {
         if (! in_array($page->status, [PageStatus::InReview, PageStatus::Rejected], true)) {
             throw new InvalidPageTransitionException("Only pages in review or rejected can be captured again. This page is {$page->status->label()}.");
@@ -300,12 +302,14 @@ class PageReviewService
             throw new InvalidPageTransitionException("The station is capturing {$website->name} right now. Try again when it finishes.");
         }
 
-        DB::transaction(function () use ($page, $website, $sectionId) {
+        DB::transaction(function () use ($page, $website, $sectionId, $reason) {
             if ($sectionId !== null) {
                 $page->sections()->whereKey($sectionId)->update(['is_hidden' => false, 'rejection_reason' => null]);
             }
 
             $page->status = PageStatus::Queued;
+            // Kept on the page: the sections are replaced by the new capture.
+            $page->retake_reason = $reason !== null && trim($reason) !== '' ? trim($reason) : null;
             $page->failed_step = null;
             $page->failure_reason = null;
             $page->failure_message = null;

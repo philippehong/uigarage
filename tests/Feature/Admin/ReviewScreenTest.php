@@ -301,23 +301,30 @@ class ReviewScreenTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_a_rejected_section_can_retake_the_screenshot(): void
+    public function test_reject_and_retake_needs_a_reason_and_queues_the_page(): void
     {
-        // Arrange - a rejected section shows the button
+        // Arrange - the button is on every section, no toggle first
         $this->actingAs(User::factory()->editor()->create());
         $page = $this->pageInReview();
-        $section = $page->sections()->firstOrFail();
-        $section->forceFill(['is_hidden' => true, 'rejection_reason' => 'Video still loading'])->save();
         $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
         $key = array_key_first($component->get('data.sections'));
         $action = TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.retake");
 
-        // Act
-        $component->assertActionVisible($action)->callAction($action);
+        // Act + Assert - no reason, nothing happens
+        $component->assertActionVisible($action)
+            ->callAction($action, data: ['reason' => ''])
+            ->assertHasActionErrors(['reason' => 'required']);
+        $this->assertSame(PageStatus::InReview, $page->refresh()->status);
 
-        // Assert - queued, back to the list
-        $this->assertSame(PageStatus::Queued, $page->refresh()->status);
-        $this->assertFalse($section->refresh()->is_hidden);
+        // Act - with a reason (a fresh screen: the failed modal stays open)
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
+        $key = array_key_first($component->get('data.sections'));
+        $component->callAction(TestAction::make('retakeScreenshot')->schemaComponent("sections.{$key}.retake"), data: ['reason' => 'Video still loading']);
+
+        // Assert - queued with the reason, back to the list
+        $page->refresh();
+        $this->assertSame(PageStatus::Queued, $page->status);
+        $this->assertSame('Video still loading', $page->retake_reason);
         $component->assertRedirect(PageResource::getUrl('index'));
     }
 }

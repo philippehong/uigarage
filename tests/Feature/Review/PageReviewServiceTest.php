@@ -190,7 +190,7 @@ class PageReviewServiceTest extends TestCase
         $other = Section::factory()->for($page)->create(['is_hidden' => true, 'rejection_reason' => 'Cookie banner']);
 
         // Act
-        $this->service->retake($page, $section->id);
+        $this->service->retake($page, $section->id, '  The video had not loaded  ');
 
         // Assert - queued for the station; only the retaken section is
         // un-rejected, so the station does not learn to skip it
@@ -199,6 +199,7 @@ class PageReviewServiceTest extends TestCase
         $this->assertFalse($section->refresh()->is_hidden);
         $this->assertNull($section->rejection_reason);
         $this->assertTrue($other->refresh()->is_hidden);
+        $this->assertSame('The video had not loaded', $page->retake_reason);
     }
 
     public function test_retake_is_refused_for_a_live_page(): void
