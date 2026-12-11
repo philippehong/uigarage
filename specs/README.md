@@ -15,8 +15,12 @@ Specs:
   public Hub (`/sections`, `/sections/{type}`) and Section pages with SSR.
   It replaced the planned 001 catalog core, 002 review queue and the
   server half of 003.
+- 002-page-first-browsing (implemented): pages are the main entry, each
+  section has Copy to AI; section search and section pages removed.
+- 003-capture-station (implemented, heuristic tagger): the station's
+  Playwright script `station/capture.mjs`.
 
 Planned next:
-- 003-capture-station: the Mac mini capture script (`station/capture.mjs`) and tagger drivers
+- AI tagger drivers for the station (claude-cli, anthropic-api...)
 - 004-pro-billing: Cashier, Pro $10/mo or $50/yr, watermark vs clean HD
 - 005-mcp-access: laravel/mcp + Passport for Pro
