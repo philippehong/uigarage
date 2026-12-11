@@ -8,7 +8,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Websites - clean domain, queued status, duplicate refused
+ * 1. Websites - clean domain, queued status, duplicate refused, edit saves
  * 2. Stations - admin creates and revokes, editor kept out
  * ---------------------------------------------------------
  */
@@ -18,6 +18,7 @@ namespace Tests\Feature\Admin;
 use App\Enums\WebsiteStatus;
 use App\Filament\Resources\Stations\Pages\ListStations;
 use App\Filament\Resources\Websites\Pages\CreateWebsite;
+use App\Filament\Resources\Websites\Pages\EditWebsite;
 use App\Models\Station;
 use App\Models\User;
 use App\Models\Website;
@@ -62,6 +63,24 @@ class WebsiteAndStationAdminTest extends TestCase
             ->call('create')
             ->assertHasFormErrors(['domain']);
         $this->assertSame(1, Website::query()->count());
+    }
+
+    public function test_an_existing_website_saves_without_a_duplicate_error(): void
+    {
+        // Arrange - the locked domain field is still validated on save,
+        // and the website must not count as its own duplicate.
+        $this->actingAs(User::factory()->editor()->create());
+        $website = Website::factory()->create(['domain' => 'github.com', 'name' => 'GitHub']);
+
+        // Act
+        Livewire::test(EditWebsite::class, ['record' => $website->getRouteKey()])
+            ->fillForm(['name' => 'GitHub Inc'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        // Assert
+        $this->assertSame('GitHub Inc', $website->refresh()->name);
+        $this->assertSame('github.com', $website->domain);
     }
 
     public function test_members_cannot_open_the_websites_screen(): void
