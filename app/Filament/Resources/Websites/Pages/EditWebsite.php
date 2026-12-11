@@ -8,12 +8,13 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. getHeaderActions() - none: deleting a website is not offered yet
+ * 1. getHeaderActions() - Delete website (typed-domain confirm), then back to the list
  * ---------------------------------------------------------
  */
 
 namespace App\Filament\Resources\Websites\Pages;
 
+use App\Filament\Actions\DeleteWebsiteAction;
 use App\Filament\Resources\Websites\WebsiteResource;
 use Filament\Resources\Pages\EditRecord;
 
@@ -24,10 +25,11 @@ class EditWebsite extends EditRecord
     // ──────────────────────────────────────────────
     // 1. getHeaderActions()
     // ──────────────────────────────────────────────
-    // Delete would remove captures and published sections. It comes back
-    // with the takedown flow, which also cleans the public files.
+    // Deleting leaves nothing to edit, so the page goes back to the list.
     protected function getHeaderActions(): array
     {
-        return [];
+        return [
+            DeleteWebsiteAction::make(fn () => $this->redirect(WebsiteResource::getUrl('index'))),
+        ];
     }
 }
