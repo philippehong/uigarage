@@ -23,8 +23,8 @@ const device: PageDevice = {
     width: 1440,
     height: 4000,
     tiles: [
-        { src: '/t1.webp', top: 0, height: 3000 },
-        { src: '/t2.webp', top: 3000, height: 1000 },
+        { src: '/t1.avif', top: 0, height: 3000 },
+        { src: '/t2.avif', top: 3000, height: 1000 },
     ],
 };
 
@@ -38,8 +38,8 @@ describe('stitchPlan', () => {
         expect(plan.width).toBe(1440);
         expect(plan.height).toBe(4000);
         expect(plan.draws).toEqual([
-            { src: '/t1.webp', y: 0, height: 3000 },
-            { src: '/t2.webp', y: 3000, height: 1000 },
+            { src: '/t1.avif', y: 0, height: 3000 },
+            { src: '/t2.avif', y: 3000, height: 1000 },
         ]);
     });
 

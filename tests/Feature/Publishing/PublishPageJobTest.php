@@ -89,12 +89,12 @@ class PublishPageJobTest extends TestCase
         $large = $section->imagePath(Device::Desktop, 'large');
         $this->assertNotNull($large);
         Storage::disk('public')->assertExists($large);
-        $this->assertStringEndsWith('.webp', $large);
+        $this->assertStringEndsWith('.avif', $large);
         $this->assertSame(PageStatus::Published, $this->page->fresh()?->status);
         $tile = $this->page->fresh()?->imagesFor(Device::Desktop)['tiles'][0]['path'] ?? null;
         $this->assertNotNull($tile);
         Storage::disk('public')->assertExists($tile);
-        Storage::disk('public')->assertExists("sites/{$this->page->website_id}/pages/{$this->page->id}/card.webp");
+        Storage::disk('public')->assertExists("sites/{$this->page->website_id}/pages/{$this->page->id}/card.avif");
         $this->assertSame(WebsiteStatus::Published, $this->page->website->fresh()?->status);
     }
 
@@ -107,10 +107,10 @@ class PublishPageJobTest extends TestCase
         $visible = Section::factory()->for($this->page)->create();
         $hidden = Section::factory()->for($this->page)->create(['is_hidden' => true]);
         $this->mock(SectionImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->once()->andReturn([
-            $visible->id => ['desktop' => ['thumb' => 'a.webp', 'large' => 'b.webp']],
+            $visible->id => ['desktop' => ['thumb' => 'a.avif', 'large' => 'b.avif']],
         ]));
         $this->mock(PageImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->once()->andReturn([
-            'desktop' => ['width' => 1440, 'height' => 300, 'tiles' => [['path' => 't.webp', 'top' => 0, 'height' => 300]], 'card' => 'c.webp'],
+            'desktop' => ['width' => 1440, 'height' => 300, 'tiles' => [['path' => 't.avif', 'top' => 0, 'height' => 300]], 'card' => 'c.avif'],
         ]));
 
         // Act
@@ -119,7 +119,7 @@ class PublishPageJobTest extends TestCase
         // Assert
         $this->assertNotNull($visible->fresh()?->published_at);
         $this->assertNull($hidden->fresh()?->published_at);
-        $this->assertSame('t.webp', $this->page->fresh()?->imagesFor(Device::Desktop)['tiles'][0]['path'] ?? null);
+        $this->assertSame('t.avif', $this->page->fresh()?->imagesFor(Device::Desktop)['tiles'][0]['path'] ?? null);
     }
 
     // ──────────────────────────────────────────────
@@ -173,7 +173,7 @@ class PublishPageJobTest extends TestCase
             $input = json_decode((string) $process->input, true);
             foreach ($input['crops'] as $crop) {
                 foreach ($crop['outputs'] as $output) {
-                    file_put_contents($output['path'], 'webp');
+                    file_put_contents($output['path'], 'avif');
                 }
             }
 
@@ -189,7 +189,7 @@ class PublishPageJobTest extends TestCase
         $this->assertSame($first, $second);
         $this->assertCount(2, Storage::disk('public')->allFiles());
         $this->assertSame(
-            "sites/{$this->page->website_id}/pages/{$this->page->id}/sections/{$section->id}/desktop-thumb.webp",
+            "sites/{$this->page->website_id}/pages/{$this->page->id}/sections/{$section->id}/desktop-thumb.avif",
             $first[$section->id]['desktop']['thumb'],
         );
     }

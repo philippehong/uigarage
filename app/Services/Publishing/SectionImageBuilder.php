@@ -3,7 +3,7 @@
 /**
  * SectionImageBuilder
  *
- * Builds the public WebP images of every visible section of a
+ * Builds the public AVIF images of every visible section of a
  * page, from the private masters, and stores them on the public disk.
  *
  * Table of Contents:
@@ -62,7 +62,7 @@ class SectionImageBuilder
                         'name' => $name,
                         'width' => $size['width'],
                         'mark' => $size['mark'],
-                        'path' => "{$tempDir}/{$section->id}-{$device->value}-{$name}.webp",
+                        'path' => "{$tempDir}/{$section->id}-{$device->value}-{$name}.avif",
                     ])->values()->all(),
                 ])->values()->all();
 
@@ -98,6 +98,6 @@ class SectionImageBuilder
     // Ids, not slugs, so a renamed slug never moves a file (tech spec).
     private function publicPath(Page $page, int $sectionId, Device $device, string $size): string
     {
-        return "sites/{$page->website_id}/pages/{$page->id}/sections/{$sectionId}/{$device->value}-{$size}.webp";
+        return "sites/{$page->website_id}/pages/{$page->id}/sections/{$sectionId}/{$device->value}-{$size}.avif";
     }
 }

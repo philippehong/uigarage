@@ -43,7 +43,7 @@ describe('CopyToAiButton', () => {
     it('shows its text by default', () => {
         render(
             <CopyToAiButton
-                imageUrl="/a.webp"
+                imageUrl="/a.avif"
                 payload={payload}
                 label="Hero"
             />,
@@ -57,7 +57,7 @@ describe('CopyToAiButton', () => {
     it('is icon-only when compact, but keeps its accessible name', () => {
         render(
             <CopyToAiButton
-                imageUrl="/a.webp"
+                imageUrl="/a.avif"
                 payload={payload}
                 label="Hero"
                 compact

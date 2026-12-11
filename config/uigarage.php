@@ -65,7 +65,7 @@ return [
         ],
         // Page tiles (spec 002): full-width bands of the page at 1x, so a
         // tall page loads progressively and every file stays far under the
-        // WebP 16,383 px limit. The card is the top of the page at 4:3.
+        // AVIF 16,383 px limit. The card is the top of the page at 4:3.
         'tile_height' => 3000,
         'card_width' => 640,
     ],

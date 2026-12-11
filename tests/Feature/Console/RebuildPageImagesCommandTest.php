@@ -38,7 +38,7 @@ class RebuildPageImagesCommandTest extends TestCase
         // Arrange
         $published = Page::factory()->published()->create();
         $inReview = Page::factory()->inReview()->create();
-        $images = ['desktop' => ['width' => 1440, 'height' => 900, 'tiles' => [['path' => 'a.webp', 'top' => 0, 'height' => 900]], 'card' => 'c.webp']];
+        $images = ['desktop' => ['width' => 1440, 'height' => 900, 'tiles' => [['path' => 'a.avif', 'top' => 0, 'height' => 900]], 'card' => 'c.avif']];
         $this->mock(PageImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->once()->andReturn($images));
 
         // Act
@@ -80,7 +80,7 @@ class RebuildPageImagesCommandTest extends TestCase
         $page = Page::factory()->published()->create();
         $visible = Section::factory()->published()->for($page)->create(['position' => 1]);
         $hidden = Section::factory()->for($page)->create(['position' => 2, 'is_hidden' => true]);
-        $images = ['desktop' => ['thumb' => 't.webp', 'large' => 'l.webp']];
+        $images = ['desktop' => ['thumb' => 't.avif', 'large' => 'l.avif']];
         $this->mock(PageImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->andReturn([]));
         $this->mock(SectionImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->once()->andReturn([
             $visible->id => $images,

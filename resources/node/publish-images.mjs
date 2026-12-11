@@ -2,7 +2,8 @@
  * publish-images
  *
  * Cuts the public images of a page's sections out of its private master,
- * resizes them, adds a footer bar to take-away images and writes WebP.
+ * resizes them, adds a footer bar to take-away images and writes AVIF
+ * (smaller files than WebP at the same quality).
  * Called by App\Services\Publishing\SectionImageBuilder through Laravel
  * Process: one JSON object on stdin, one JSON object on stdout.
  *
@@ -19,6 +20,12 @@
  */
 
 import sharp from 'sharp';
+import { outputSize } from './image-size.mjs';
+
+// AVIF quality 60 looks like WebP 85 in about a third fewer bytes
+// (GitHub pricing, 2026-12-11: 3.4 MB against 5.2 MB). effort 4
+// is the default speed/size balance.
+const AVIF = { quality: 60, effort: 4 };
 
 // ──────────────────────────────────────────────
 // 1. readInput()
@@ -81,16 +88,18 @@ async function cropOne(master, meta, density, box, output, footer) {
         Math.min(Math.round(box.height * density), meta.height - top),
     );
 
-    // Never upscale: a narrow crop keeps its own width.
-    const targetWidth = Math.min(output.width, width);
-    const targetHeight = Math.max(
-        1,
-        Math.round((height * targetWidth) / width),
+    // Never upscale, and keep picture plus footer bar under the AVIF
+    // 16,383 px limit (outputSize scales very tall crops down).
+    const { width: targetWidth, height: targetHeight } = outputSize(
+        width,
+        height,
+        output.width,
+        output.mark === 'footer' ? footerHeight : () => 0,
     );
 
     const resized = await sharp(master, { limitInputPixels: false })
         .extract({ left, top, width, height })
-        .resize({ width: targetWidth })
+        .resize({ width: targetWidth, height: targetHeight, fit: 'fill' })
         .toBuffer();
 
     // "footer" grows the canvas downwards and draws the bar there.
@@ -106,13 +115,13 @@ async function cropOne(master, meta, density, box, output, footer) {
                     left: 0,
                 },
             ])
-            .webp({ quality: 85 })
+            .avif(AVIF)
             .toFile(output.path);
 
         return { width: targetWidth, height: targetHeight + bar };
     }
 
-    await sharp(resized).webp({ quality: 85 }).toFile(output.path);
+    await sharp(resized).avif(AVIF).toFile(output.path);
 
     return { width: targetWidth, height: targetHeight };
 }

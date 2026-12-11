@@ -47,7 +47,7 @@ const card: PageCard = {
         icon: null,
     },
     industry: 'Developer tools',
-    image: { src: '/storage/card.webp', width: 640, height: 480 },
+    image: { src: '/storage/card.avif', width: 640, height: 480 },
     alt: 'Linear home page',
 };
 

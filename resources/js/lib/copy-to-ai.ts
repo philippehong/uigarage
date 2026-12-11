@@ -10,10 +10,10 @@
  * ---------------------------------------------------------
  * 1. Types            - result and the browser pieces it needs
  * 2. copySectionToAi() - clipboard first, download as the fallback
- * 2b. downloadSectionImage() - just the image, PNG or the WebP as served
+ * 2b. downloadSectionImage() - just the image, PNG or the AVIF as served
  * 3. fileBaseName()   - "acme-pricing-pricing-table"
  * 4. browserEnv()     - the real browser pieces
- * 5. toPng()          - footer-marked WebP to PNG through a canvas
+ * 5. toPng()          - footer-marked AVIF to PNG through a canvas
  * ---------------------------------------------------------
  *
  * Contract: specs/002-page-first-browsing/contracts/copy-to-ai-payload.md
@@ -74,7 +74,7 @@ export async function copySectionToAi(
     return { status: 'downloaded', reason: 'unsupported' };
 }
 
-// The image is the PNG when it could be made, else the footer-marked WebP
+// The image is the PNG when it could be made, else the footer-marked AVIF
 // as served. The JSON always downloads.
 async function downloadBoth(
     png: Promise<Blob>,
@@ -89,7 +89,7 @@ async function downloadBoth(
         env.download(await png, `${base}.png`);
     } catch {
         const response = await fetch(imageUrl);
-        env.download(await response.blob(), `${base}.webp`);
+        env.download(await response.blob(), `${base}.avif`);
     }
 
     env.download(
@@ -102,7 +102,7 @@ async function downloadBoth(
 // 2b. downloadSectionImage()
 // ──────────────────────────────────────────────
 // The Download button. Same file name and PNG as Copy to AI, without the
-// JSON. If the PNG cannot be made (canvas blocked by CORS), the WebP is
+// JSON. If the PNG cannot be made (canvas blocked by CORS), the AVIF is
 // saved as served, so the person always gets a file.
 export async function downloadSectionImage(
     imageUrl: string,
@@ -118,7 +118,7 @@ export async function downloadSectionImage(
         if (!response.ok) {
             throw new Error(`Image request failed: ${response.status}`);
         }
-        env.download(await response.blob(), `${base}.webp`);
+        env.download(await response.blob(), `${base}.avif`);
     }
 }
 
@@ -170,7 +170,7 @@ export function browserEnv(): CopyEnv {
 // 5. toPng()
 // ──────────────────────────────────────────────
 // PNG is the one image type every current browser can put on the
-// clipboard, so the public WebP is redrawn on a canvas. The image host
+// clipboard, so the public AVIF is redrawn on a canvas. The image host
 // must allow CORS for this once images move to a CDN.
 export async function toPng(url: string): Promise<Blob> {
     const response = await fetch(url, { mode: 'cors' });

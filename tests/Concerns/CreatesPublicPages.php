@@ -57,10 +57,10 @@ trait CreatesPublicPages
                 'width' => 1440,
                 'height' => 4000,
                 'tiles' => [
-                    ['path' => "{$base}/tiles/desktop-0.webp", 'top' => 0, 'height' => 3000],
-                    ['path' => "{$base}/tiles/desktop-1.webp", 'top' => 3000, 'height' => 1000],
+                    ['path' => "{$base}/tiles/desktop-0.avif", 'top' => 0, 'height' => 3000],
+                    ['path' => "{$base}/tiles/desktop-1.avif", 'top' => 3000, 'height' => 1000],
                 ],
-                'card' => "{$base}/card.webp",
+                'card' => "{$base}/card.avif",
             ],
         ];
     }

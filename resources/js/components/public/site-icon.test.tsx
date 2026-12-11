@@ -60,7 +60,7 @@ const site: SiteCardData = {
     icon: null,
     industry: 'Developer tools',
     pageCount: 8,
-    image: { src: '/storage/card.webp', width: 640, height: 480 },
+    image: { src: '/storage/card.avif', width: 640, height: 480 },
     alt: 'GitHub website',
 };
 

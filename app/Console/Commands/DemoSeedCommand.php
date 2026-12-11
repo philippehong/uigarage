@@ -19,7 +19,7 @@
  * ---------------------------------------------------------
  *
  * @see App\Services\Review\PageReviewService - approve() publishes like an editor would
- * @see App\Jobs\PublishPageJob                - makes the public WebP images
+ * @see App\Jobs\PublishPageJob                - makes the public AVIF images
  */
 
 namespace App\Console\Commands;

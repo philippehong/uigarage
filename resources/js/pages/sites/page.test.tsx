@@ -47,7 +47,7 @@ function section(slug: string, position: number, y: number): PageSection {
         boxes: { desktop: { x: 0, y, width: 1440, height: 1000 } },
         images: {
             desktop: {
-                src: `/storage/${slug}.webp`,
+                src: `/storage/${slug}.avif`,
                 width: 1440,
                 height: 1000,
             },
@@ -101,8 +101,8 @@ function page(overrides: Partial<PageDetail> = {}): PageDetail {
                 width: 1440,
                 height: 4000,
                 tiles: [
-                    { src: '/t0.webp', top: 0, height: 3000 },
-                    { src: '/t1.webp', top: 3000, height: 1000 },
+                    { src: '/t0.avif', top: 0, height: 3000 },
+                    { src: '/t1.avif', top: 3000, height: 1000 },
                 ],
             },
         ],
