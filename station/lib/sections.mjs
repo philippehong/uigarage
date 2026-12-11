@@ -21,8 +21,10 @@
  *    tidyBlocks()     - after mergeIntroBlocks(): taller title-only
  *                       blocks and empty spacers join a neighbour, so
  *                       no section is only a small title
- *    groupBlocks()    - intro merge, lesson skips, tidy: the blocks
- *                       each section is made of
+ *    dropWrappers()   - a block that only wraps 2+ other blocks is not
+ *                       a section: it is removed
+ *    groupBlocks()    - wrappers out, intro merge, lesson skips, tidy:
+ *                       the blocks each section is made of
  *    titleOnlyLeft()  - final check: title-only groups left (0 normally)
  * 5. buildSections()  - the final list for POST /pages/{page}/result,
  *                      with the lessons learned from review applied
@@ -458,7 +460,9 @@ export function tidyBlocks(input) {
 export function groupBlocks(blocks, lessons = {}) {
     const skip = new Set(lessons.skip_headings ?? []);
     const kept = mergeIntroBlocks(
-        blocks.map((block) => ({ ...block, boxes: { ...block.boxes } })),
+        dropWrappers(
+            blocks.map((block) => ({ ...block, boxes: { ...block.boxes } })),
+        ),
     )
         .map((block) => ({
             ...block,
@@ -468,7 +472,61 @@ export function groupBlocks(blocks, lessons = {}) {
             (block) => !(block.lessonKey !== '' && skip.has(block.lessonKey)),
         );
 
-    return tidyBlocks(kept);
+    // Again after tidying: a join can make a block that spans others.
+    return dropWrappers(tidyBlocks(kept));
+}
+
+// ──────────────────────────────────────────────
+// 4d. dropWrappers()
+// ──────────────────────────────────────────────
+// Some pages put a long run of sections inside one wrapper element, and
+// both the wrapper and the sections in it come out as blocks. Stripe
+// Enterprise: one "feature highlight" from under the hero to the bottom,
+// footer included, holding 6 real sections. The wrapper is the same
+// pixels twice, so it is dropped and the blocks inside are kept.
+//
+// A block is a wrapper when at least 2 other blocks sit fully inside it
+// (on desktop) and together cover most of its height. A hero with a
+// navbar laid over its top holds only 1 block, so it stays.
+export const WRAPPER = {
+    minInside: 2,
+    minCover: 0.8,
+    // Rounding: a block may stick out this much and still be inside.
+    slackPx: 4,
+};
+
+const desktopBox = (block) => block.boxes?.desktop ?? block.rect ?? null;
+
+export function dropWrappers(blocks) {
+    return blocks.filter((outer) => {
+        const o = desktopBox(outer);
+        if (!o || o.height <= 0) return true;
+
+        const inside = blocks
+            .filter((inner) => inner !== outer)
+            .map(desktopBox)
+            .filter(
+                (i) =>
+                    i &&
+                    i.height < o.height &&
+                    i.y >= o.y - WRAPPER.slackPx &&
+                    i.y + i.height <= o.y + o.height + WRAPPER.slackPx,
+            )
+            .sort((a, b) => a.y - b.y);
+        if (inside.length < WRAPPER.minInside) return true;
+
+        // Height covered by the blocks inside, overlaps counted once.
+        let covered = 0;
+        let reached = o.y;
+        for (const i of inside) {
+            const top = Math.max(i.y, reached);
+            const bottom = Math.min(i.y + i.height, o.y + o.height);
+            if (bottom > top) covered += bottom - top;
+            reached = Math.max(reached, bottom);
+        }
+
+        return covered / o.height < WRAPPER.minCover;
+    });
 }
 
 // The final check: how many title-only groups are left after grouping.
