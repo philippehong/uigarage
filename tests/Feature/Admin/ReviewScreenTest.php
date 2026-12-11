@@ -453,4 +453,25 @@ class ReviewScreenTest extends TestCase
         $this->assertSame(PageStatus::Queued, $page->status);
         $this->assertSame("A section can't be just a small title", $page->retake_reason);
     }
+
+    public function test_a_cut_screenshot_is_flagged_on_the_review_screen(): void
+    {
+        // Arrange - the station could not shoot the whole page
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+        $page->forceFill(['is_truncated' => true])->save();
+
+        // Act + Assert
+        Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
+            ->assertSee('Screenshot cut');
+    }
+
+    public function test_a_whole_screenshot_shows_no_cut_warning(): void
+    {
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+
+        Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()])
+            ->assertDontSee('Screenshot cut');
+    }
 }
