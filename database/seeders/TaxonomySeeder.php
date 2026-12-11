@@ -148,10 +148,16 @@ class TaxonomySeeder extends Seeder
     ];
 
     /** @var list<string> */
+    // A website can carry many of these at once (spec 004, US3), so they
+    // describe one look each and can be mixed: "Modern + Tech + Retro".
+    // New entries go at the end, so existing positions never move.
     public const STYLES = [
         'Minimal', 'Corporate', 'Bold', 'Brutalist', 'Playful', 'Illustrated', 'Editorial', 'Luxury', 'Retro',
         'Futuristic', 'Glassmorphism', 'Neumorphism', '3D', 'Gradient', 'Photography-led', 'Typographic',
         'Hand-drawn', 'Swiss grid', 'Organic',
+        'Modern', 'Tech', 'Clean', 'Elegant', 'Dark mode', 'Colorful', 'Monochrome', 'Pastel', 'Flat',
+        'Geometric', 'Bento grid', 'Product UI showcase', 'Data-heavy', 'Motion-rich', 'Maximalist',
+        'Y2K', 'Vintage', 'Grainy', 'Collage', 'Skeuomorphic', 'Developer-focused', 'Friendly', 'Premium',
     ];
 
     // Each hue carries the DESIGN.md swatch token used to draw it in the

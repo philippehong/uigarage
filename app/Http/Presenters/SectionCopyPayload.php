@@ -62,7 +62,9 @@ class SectionCopyPayload
                 'position' => $section->position,
                 'layout_notes' => $section->layout_notes,
                 'palette' => array_map(fn (array $color) => $color['hex'], $section->palette ?? []),
-                'styles' => $section->styles->pluck('name')->values()->all(),
+                // The section's own styles first, then the website's, which
+                // apply to every section of the site (spec 004, US3).
+                'styles' => $section->styles->pluck('name')->merge($website->styles->pluck('name'))->unique()->values()->all(),
                 'keywords' => $section->keywords->pluck('name')->values()->all(),
                 'structured_data' => $section->structured_data,
             ],
