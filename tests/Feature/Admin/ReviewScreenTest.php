@@ -12,6 +12,7 @@
  * 1. Queue        - default filter and order, members kept out
  * 2. Review screen - renders, saves edits, approve, reject, read-only
  * 3. Master route - admin users only, 404 without a file
+ * 4. Section reject - reason saved from the screen, Other needs a note (spec 004)
  * ---------------------------------------------------------
  */
 
@@ -19,6 +20,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\Device;
 use App\Enums\PageStatus;
+use App\Enums\SectionRejectionReason;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Filament\Resources\Pages\Pages\ReviewPage;
 use App\Jobs\PublishPageJob;
@@ -198,5 +200,53 @@ class ReviewScreenTest extends TestCase
         $this->actingAs(User::factory()->editor()->create())
             ->get(route('review.master', ['page' => $page, 'device' => 'mobile']))
             ->assertNotFound();
+    }
+
+    // ──────────────────────────────────────────────
+    // 4. Section reject (spec 004, US2)
+    // ──────────────────────────────────────────────
+    public function test_an_editor_rejects_one_section_and_approves_the_page(): void
+    {
+        // Arrange
+        Queue::fake();
+        $editor = User::factory()->editor()->create();
+        $this->actingAs($editor);
+        $page = $this->pageInReview();
+        $section = $page->sections()->sole();
+
+        // Act
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
+        $itemKey = array_key_first($component->get('data.sections'));
+        $component
+            ->set('data.page_type_id', PageType::factory()->create()->id)
+            ->set('data.website.industry_id', Industry::factory()->create(['parent_id' => Industry::factory()->create()->id])->id)
+            ->set("data.sections.{$itemKey}.rejection_reason", SectionRejectionReason::WrongCut->value)
+            ->set("data.sections.{$itemKey}.rejection_note", 'Cut through the heading')
+            ->callAction('approve')
+            ->assertHasNoFormErrors();
+
+        // Assert
+        $section->refresh();
+        $this->assertSame(SectionRejectionReason::WrongCut, $section->rejection_reason);
+        $this->assertSame('Cut through the heading', $section->rejection_note);
+        $this->assertSame($editor->id, $section->rejected_by);
+        $this->assertSame(PageStatus::Approved, $page->refresh()->status);
+    }
+
+    public function test_other_without_a_note_is_a_form_error(): void
+    {
+        $this->actingAs(User::factory()->editor()->create());
+        $page = $this->pageInReview();
+
+        $component = Livewire::test(ReviewPage::class, ['record' => $page->getRouteKey()]);
+        $itemKey = array_key_first($component->get('data.sections'));
+        $component
+            ->set('data.page_type_id', PageType::factory()->create()->id)
+            ->set('data.website.industry_id', Industry::factory()->create(['parent_id' => Industry::factory()->create()->id])->id)
+            ->set("data.sections.{$itemKey}.rejection_reason", SectionRejectionReason::Other->value)
+            ->callAction('approve')
+            ->assertHasErrors(["data.sections.{$itemKey}.rejection_note"]);
+
+        $this->assertSame(PageStatus::InReview, $page->refresh()->status);
     }
 }

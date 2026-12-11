@@ -77,7 +77,7 @@ class PublishPageJob implements ShouldQueue
             $now = now();
 
             foreach ($page->sections as $section) {
-                if ($section->is_hidden) {
+                if (! $section->isPublishable()) {
                     continue;
                 }
 

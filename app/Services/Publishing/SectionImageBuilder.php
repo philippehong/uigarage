@@ -39,7 +39,7 @@ class SectionImageBuilder
     public function build(Page $page): array
     {
         $page->loadMissing(['captures', 'sections']);
-        $sections = $page->sections->reject(fn (Section $section) => $section->is_hidden);
+        $sections = $page->sections->filter(fn (Section $section) => $section->isPublishable());
         $images = [];
         $tempDir = storage_path('app/tmp/publish-'.$page->id.'-'.Str::random(6));
         File::ensureDirectoryExists($tempDir);
@@ -62,6 +62,7 @@ class SectionImageBuilder
                         'name' => $name,
                         'width' => $size['width'],
                         'pattern' => $size['pattern'],
+                        'badge' => (bool) config('uigarage.publishing.badge'),
                         'path' => "{$tempDir}/{$section->id}-{$device->value}-{$name}.webp",
                     ])->values()->all(),
                 ])->values()->all();

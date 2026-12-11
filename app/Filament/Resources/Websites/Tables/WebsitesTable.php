@@ -8,17 +8,20 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. configure() - columns, status filter, edit action
+ * 1. configure() - columns, status filter, approve all and edit actions
  * ---------------------------------------------------------
  */
 
 namespace App\Filament\Resources\Websites\Tables;
 
+use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
+use App\Filament\Actions\ApproveWebsiteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class WebsitesTable
 {
@@ -30,6 +33,9 @@ class WebsitesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount([
+                'pages as pages_in_review_count' => fn (Builder $pages) => $pages->where('status', PageStatus::InReview),
+            ]))
             ->columns([
                 TextColumn::make('name')->searchable()->sortable(),
                 TextColumn::make('domain')->searchable(),
@@ -47,6 +53,7 @@ class WebsitesTable
                 ),
             ])
             ->recordActions([
+                ApproveWebsiteAction::make(),
                 EditAction::make(),
             ]);
     }

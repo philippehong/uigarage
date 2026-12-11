@@ -10,9 +10,10 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Attributes - fillable, casts
- * 2. Relations  - page, type, styles, keywords, colour buckets
+ * 2. Relations  - page, type, styles, keywords, colour buckets, rejectedBy
  * 3. Helpers    - box(), devices(), imagePath()
  * 4. Scopes     - publiclyVisible()
+ * 5. isPublishable() - not hidden and not rejected
  * ---------------------------------------------------------
  *
  * @see App\Services\Station\StationResultWriter - creates sections
@@ -22,6 +23,7 @@
 namespace App\Models;
 
 use App\Enums\Device;
+use App\Enums\SectionRejectionReason;
 use Carbon\CarbonImmutable;
 use Database\Factories\SectionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -50,6 +52,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property list<string>|null $pending_keywords
  * @property array<string, array<string, string>>|null $images
  * @property bool $is_hidden
+ * @property SectionRejectionReason|null $rejection_reason
+ * @property string|null $rejection_note
+ * @property int|null $rejected_by
+ * @property CarbonImmutable|null $rejected_at
  * @property CarbonImmutable|null $published_at
  * @property-read Page $page
  * @property-read SectionType $sectionType
@@ -57,7 +63,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 #[Fillable([
     'page_id', 'position', 'slug', 'section_type_id', 'title', 'description', 'layout_notes',
     'boxes', 'palette', 'structured_data', 'landmark', 'uncertain_fields', 'low_confidence_fields',
-    'ai_suggestions', 'pending_keywords', 'is_hidden',
+    'ai_suggestions', 'pending_keywords', 'is_hidden', 'rejection_reason', 'rejection_note',
 ])]
 class Section extends Model
 {
@@ -81,6 +87,8 @@ class Section extends Model
             'pending_keywords' => 'array',
             'images' => 'array',
             'is_hidden' => 'boolean',
+            'rejection_reason' => SectionRejectionReason::class,
+            'rejected_at' => 'datetime',
             'published_at' => 'datetime',
         ];
     }
@@ -92,6 +100,12 @@ class Section extends Model
     public function page(): BelongsTo
     {
         return $this->belongsTo(Page::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function rejectedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rejected_by');
     }
 
     /** @return BelongsTo<SectionType, $this> */
@@ -153,6 +167,19 @@ class Section extends Model
     {
         // Qualified, because hub queries join pages and websites, which have
         // their own published_at column.
-        $query->whereNotNull($query->qualifyColumn('published_at'))->where($query->qualifyColumn('is_hidden'), false);
+        $query->whereNotNull($query->qualifyColumn('published_at'))
+            ->where($query->qualifyColumn('is_hidden'), false)
+            ->whereNull($query->qualifyColumn('rejected_at'));
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. isPublishable()
+    // ──────────────────────────────────────────────
+    // Hidden (by choice) and rejected (by mistake of the capture) sections
+    // both stay off the public site. The publish job and the image builder
+    // ask here, so the two rules live in one place.
+    public function isPublishable(): bool
+    {
+        return ! $this->is_hidden && $this->rejected_at === null;
     }
 }

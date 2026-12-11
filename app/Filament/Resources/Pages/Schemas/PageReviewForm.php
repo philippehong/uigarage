@@ -24,6 +24,7 @@
 namespace App\Filament\Resources\Pages\Schemas;
 
 use App\Enums\PageStatus;
+use App\Enums\SectionRejectionReason;
 use App\Filament\Support\TaxonomyOptions;
 use App\Models\Page;
 use App\Models\Section as SectionModel;
@@ -112,7 +113,8 @@ class PageReviewForm
                     ->label('Website styles')
                     ->options(fn () => TaxonomyOptions::styles())
                     ->multiple()
-                    ->maxItems(3),
+                    ->searchable()
+                    ->helperText('Applies to every page and section of this site. Pick as many as fit.'),
                 Textarea::make('description')
                     ->label('Website description')
                     ->rows(3)
@@ -135,7 +137,7 @@ class PageReviewForm
             ->collapsible()
             // Untitled sections are labelled by their type, so the list reads
             // "Hero", "Pricing table" instead of a row of "Untitled".
-            ->itemLabel(fn (array $state) => (trim((string) ($state['title'] ?? '')) ?: (SectionType::query()->whereKey($state['section_type_id'] ?? 0)->value('name') ?? 'Untitled section')).(($state['is_hidden'] ?? false) ? ' (hidden)' : ''))
+            ->itemLabel(fn (array $state) => (trim((string) ($state['title'] ?? '')) ?: (SectionType::query()->whereKey($state['section_type_id'] ?? 0)->value('name') ?? 'Untitled section')).(filled($state['rejection_reason'] ?? null) ? ' (rejected)' : (($state['is_hidden'] ?? false) ? ' (hidden)' : '')))
             ->columns(2)
             ->schema([
                 Hidden::make('id'),
@@ -173,7 +175,21 @@ class PageReviewForm
                     ->hint(self::unsureHint('description')),
                 Toggle::make('is_hidden')
                     ->label('Hide this section')
-                    ->helperText('Hidden sections are never published, for example a cookie banner.'),
+                    ->helperText('Hidden sections are never published. Use Reject instead when the capture got it wrong.'),
+                // Reject tells the capture script what it got wrong (spec 004,
+                // US2). `php artisan review:lessons` groups these reasons.
+                Select::make('rejection_reason')
+                    ->label('Reject this section')
+                    ->placeholder('Not rejected')
+                    ->options(SectionRejectionReason::options())
+                    ->live()
+                    ->helperText('A rejected section is never published, and its reason becomes a lesson for the capture.'),
+                Textarea::make('rejection_note')
+                    ->label('What went wrong?')
+                    ->rows(2)
+                    ->maxLength(1000)
+                    ->visible(fn (Get $get) => filled($get('rejection_reason')))
+                    ->required(fn (Get $get) => $get('rejection_reason') === SectionRejectionReason::Other->value),
             ]);
     }
 

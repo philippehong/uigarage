@@ -8,12 +8,13 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. getHeaderActions() - none: deleting a website is not offered yet
+ * 1. getHeaderActions() - Approve all pages; delete is not offered yet
  * ---------------------------------------------------------
  */
 
 namespace App\Filament\Resources\Websites\Pages;
 
+use App\Filament\Actions\ApproveWebsiteAction;
 use App\Filament\Resources\Websites\WebsiteResource;
 use Filament\Resources\Pages\EditRecord;
 
@@ -28,6 +29,6 @@ class EditWebsite extends EditRecord
     // with the takedown flow, which also cleans the public files.
     protected function getHeaderActions(): array
     {
-        return [];
+        return [ApproveWebsiteAction::make()];
     }
 }

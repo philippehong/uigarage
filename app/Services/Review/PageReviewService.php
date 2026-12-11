@@ -13,6 +13,8 @@
  * 3. saveSection()    - one section, with AI values kept on first change
  * 4. approve()        - in_review -> approved, then publishing starts
  * 5. reject()         - in_review -> rejected, with a reason
+ * 6. approveWebsite() - approve every ready page of a website at once
+ * 7. saveRejection()  - a section's rejection reason, note, who and when
  * ---------------------------------------------------------
  *
  * @see App\Filament\Resources\Pages\Pages\ReviewPage - the screen
@@ -23,12 +25,14 @@ namespace App\Services\Review;
 
 use App\Enums\KeywordStatus;
 use App\Enums\PageStatus;
+use App\Enums\SectionRejectionReason;
 use App\Exceptions\InvalidPageTransitionException;
 use App\Jobs\PublishPageJob;
 use App\Models\Keyword;
 use App\Models\Page;
 use App\Models\Section;
 use App\Models\User;
+use App\Models\Website;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -61,6 +65,8 @@ class PageReviewService
                 'styles' => $section->styles->pluck('id')->all(),
                 'keywords' => $this->keywordNames($section),
                 'is_hidden' => $section->is_hidden,
+                'rejection_reason' => $section->rejection_reason?->value,
+                'rejection_note' => $section->rejection_note,
             ])->values()->all(),
         ];
     }
@@ -69,9 +75,9 @@ class PageReviewService
     // 2. saveEdits()
     // ──────────────────────────────────────────────
     /** @param array<string, mixed> $data the review form state */
-    public function saveEdits(Page $page, array $data, bool $includeWebsite): void
+    public function saveEdits(Page $page, array $data, bool $includeWebsite, ?User $reviewer = null): void
     {
-        DB::transaction(function () use ($page, $data, $includeWebsite) {
+        DB::transaction(function () use ($page, $data, $includeWebsite, $reviewer) {
             $page->page_type_id = $data['page_type_id'] ?? $page->page_type_id;
             $page->description = $data['description'] ?? null;
             $page->save();
@@ -85,7 +91,9 @@ class PageReviewService
                     'secondary_industry_id' => $data['website']['secondary_industry_id'] ?? null,
                     'description' => $data['website']['description'] ?? null,
                 ])->save();
-                $website->styles()->sync(array_slice((array) ($data['website']['styles'] ?? []), 0, 3));
+                // No cap: a site can be Modern, Tech and Retro at once, and
+                // its styles apply to every page and section (spec 004, US3).
+                $website->styles()->sync((array) ($data['website']['styles'] ?? []));
             }
 
             $sections = $page->sections()->with(['styles', 'keywords'])->get()->keyBy('id');
@@ -96,7 +104,7 @@ class PageReviewService
                 // An id from another page is ignored: the form can only edit
                 // this page's sections.
                 if ($section !== null) {
-                    $this->saveSection($section, (array) $sectionData);
+                    $this->saveSection($section, (array) $sectionData, $reviewer);
                 }
             }
         });
@@ -109,7 +117,7 @@ class PageReviewService
     // into ai_suggestions. Later edits leave that copy alone, so it always
     // holds what the model said, which is what accuracy stats need.
     /** @param array<string, mixed> $data */
-    private function saveSection(Section $section, array $data): void
+    private function saveSection(Section $section, array $data, ?User $reviewer): void
     {
         $suggestions = $section->ai_suggestions ?? [];
 
@@ -138,6 +146,8 @@ class PageReviewService
             'ai_suggestions' => $suggestions === [] ? null : $suggestions,
             'pending_keywords' => null,
         ])->save();
+
+        $this->saveRejection($section, $data, $reviewer);
 
         $section->styles()->sync(array_slice($newStyles, 0, 3));
 
@@ -189,6 +199,73 @@ class PageReviewService
         $page->reviewed_at = now();
         $page->rejection_reason = trim($reason);
         $page->save();
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. approveWebsite()
+    // ──────────────────────────────────────────────
+    // One click for a whole site (spec 004, US1). Each page goes through
+    // approve(), so the single-page rules hold. A page that is not ready
+    // is skipped and named, never half-approved.
+    public function approveWebsite(Website $website, User $reviewer): ApproveWebsiteResult
+    {
+        $pages = $website->pages()->where('status', PageStatus::InReview)->orderBy('id')->get();
+
+        if ($website->industry_id === null) {
+            return new ApproveWebsiteResult(
+                approved: [],
+                skipped: $pages->mapWithKeys(fn (Page $page) => [$page->id => 'The website has no industry yet.'])->all(),
+                missingIndustry: true,
+            );
+        }
+
+        $approved = [];
+        $skipped = [];
+
+        foreach ($pages as $page) {
+            if ($page->page_type_id === null) {
+                $skipped[$page->id] = 'No page type.';
+
+                continue;
+            }
+
+            $this->approve($page, $reviewer);
+            $approved[] = $page->id;
+        }
+
+        return new ApproveWebsiteResult(approved: $approved, skipped: $skipped, missingIndustry: false);
+    }
+
+    // ──────────────────────────────────────────────
+    // 7. saveRejection()
+    // ──────────────────────────────────────────────
+    // A rejection keeps who and when, so the lessons report can be trusted.
+    // Re-saving the same reason keeps the first time. Clearing the reason
+    // makes the section publishable again.
+    /** @param array<string, mixed> $data */
+    private function saveRejection(Section $section, array $data, ?User $reviewer): void
+    {
+        $reason = SectionRejectionReason::tryFrom((string) ($data['rejection_reason'] ?? ''));
+        $note = trim((string) ($data['rejection_note'] ?? '')) ?: null;
+
+        if ($reason === null) {
+            $section->forceFill(['rejection_reason' => null, 'rejection_note' => null, 'rejected_by' => null, 'rejected_at' => null])->save();
+
+            return;
+        }
+
+        if ($reason === SectionRejectionReason::Other && $note === null) {
+            throw new InvalidPageTransitionException('Add a note when the reason is "Other".');
+        }
+
+        $isNew = $section->rejection_reason !== $reason;
+
+        $section->forceFill([
+            'rejection_reason' => $reason,
+            'rejection_note' => $note,
+            'rejected_by' => $isNew ? $reviewer?->id : ($section->rejected_by ?? $reviewer?->id),
+            'rejected_at' => $isNew ? now() : ($section->rejected_at ?? now()),
+        ])->save();
     }
 
     private function ensureInReview(Page $page): void

@@ -15,13 +15,21 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Filament\Resources\Stations\Pages\ListStations;
 use App\Filament\Resources\Websites\Pages\CreateWebsite;
+use App\Filament\Resources\Websites\Pages\EditWebsite;
+use App\Filament\Resources\Websites\Pages\ListWebsites;
+use App\Jobs\PublishPageJob;
+use App\Models\Industry;
+use App\Models\Page;
+use App\Models\PageType;
 use App\Models\Station;
 use App\Models\User;
 use App\Models\Website;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -102,5 +110,44 @@ class WebsiteAndStationAdminTest extends TestCase
         $this->actingAs(User::factory()->editor()->create())
             ->get('/admin/stations')
             ->assertForbidden();
+    }
+
+    // ──────────────────────────────────────────────
+    // Approve all pages (spec 004, US1)
+    // ──────────────────────────────────────────────
+    public function test_an_editor_approves_every_page_of_a_website(): void
+    {
+        // Arrange
+        Queue::fake();
+        $this->actingAs(User::factory()->editor()->create());
+        $website = Website::factory()->create(['industry_id' => Industry::factory()->create()->id]);
+        $pages = Page::factory()->inReview()->for($website)->count(3)->create(['page_type_id' => PageType::factory()->create()->id]);
+
+        // Act
+        Livewire::test(EditWebsite::class, ['record' => $website->getRouteKey()])
+            ->assertActionVisible('approveWebsite')
+            ->callAction('approveWebsite')
+            ->assertNotified();
+
+        // Assert
+        foreach ($pages as $page) {
+            $this->assertSame(PageStatus::Approved, $page->fresh()?->status);
+        }
+        Queue::assertPushed(PublishPageJob::class, 3);
+    }
+
+    public function test_approve_all_is_hidden_when_nothing_waits_and_works_from_the_list(): void
+    {
+        Queue::fake();
+        $this->actingAs(User::factory()->editor()->create());
+        $empty = Website::factory()->create();
+        $website = Website::factory()->create(['industry_id' => Industry::factory()->create()->id]);
+        $page = Page::factory()->inReview()->for($website)->create(['page_type_id' => PageType::factory()->create()->id]);
+
+        Livewire::test(ListWebsites::class)
+            ->assertTableActionHidden('approveWebsite', $empty)
+            ->callTableAction('approveWebsite', $website);
+
+        $this->assertSame(PageStatus::Approved, $page->fresh()?->status);
     }
 }

@@ -68,8 +68,8 @@ class WebsiteForm
                     ->label('Styles')
                     ->relationship('styles', 'name')
                     ->multiple()
-                    ->maxItems(3)
                     ->preload()
+                    ->helperText('Applies to every page and section of this site. Pick as many as fit.')
                     ->hiddenOn('create'),
                 Textarea::make('description')
                     ->label('Description')

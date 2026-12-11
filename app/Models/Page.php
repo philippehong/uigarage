@@ -149,7 +149,7 @@ class Page extends Model
     public function visibleSections(): Collection
     {
         return $this->sections
-            ->filter(fn (Section $section) => $section->published_at !== null && ! $section->is_hidden)
+            ->filter(fn (Section $section) => $section->published_at !== null && $section->isPublishable())
             ->values();
     }
 

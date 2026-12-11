@@ -72,7 +72,7 @@ class ReviewPage extends EditRecord
     /** @param Page $record */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        app(PageReviewService::class)->saveEdits($record, $data, $record->isFirstPageOfWebsite());
+        app(PageReviewService::class)->saveEdits($record, $data, $record->isFirstPageOfWebsite(), $this->reviewer());
 
         // Reload so the boxes and hints show the saved values.
         return $record->refresh()->load(['sections', 'captures']);
