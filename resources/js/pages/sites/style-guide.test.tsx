@@ -18,6 +18,9 @@ import StyleGuidePage from './style-guide';
 
 vi.mock('@/components/public/seo', () => ({ default: () => null }));
 vi.mock('@inertiajs/react', () => ({
+    // Head renders its children in place, so a test can find the font
+    // stylesheets the page asks for.
+    Head: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     Link: ({
         href,
         children,
@@ -177,9 +180,18 @@ describe('StyleGuidePage', () => {
             />,
         );
 
+        // Text styles are live text now, not image crops.
+        expect(screen.queryByRole('img')).toBeNull();
+        expect(screen.getByText('Financial infrastructure')).toBeTruthy();
+        expect(screen.getByText('56px')).toBeTruthy();
+        // Inter is a Google font, so the page loads it for the preview.
         expect(
-            screen.getByRole('img', { name: /Heading 1 on the live site/ }),
+            document.querySelector(
+                'link[href="https://fonts.bunny.net/css?family=inter:400,600&display=swap"]',
+            ),
         ).toBeTruthy();
+        // Google fonts load, so no fallback note.
+        expect(screen.queryByText(/close system font/)).toBeNull();
         expect(screen.getByText('Base unit 8px')).toBeTruthy();
         expect(screen.getByText('Start now')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Tailwind CSS' })).toBeTruthy();
@@ -246,5 +258,33 @@ describe('StyleGuidePage', () => {
         );
 
         expect(screen.getByText(/No fonts recorded yet/)).toBeTruthy();
+    });
+
+    it('notes when the site font cannot load and falls back', () => {
+        render(
+            <StyleGuidePage
+                {...base}
+                guide={{
+                    ...pro,
+                    fonts: [
+                        {
+                            name: 'Inter',
+                            slug: 'inter',
+                            source: 'self_hosted',
+                            source_url: null,
+                            roles: ['heading'],
+                            weights: [600],
+                        },
+                    ],
+                }}
+                locked={[]}
+                is_pro
+                downloads={[]}
+            />,
+        );
+
+        expect(screen.getByText(/Inter is the site's own font/)).toBeTruthy();
+        expect(screen.getByText('Inter (fallback)')).toBeTruthy();
+        expect(document.querySelector('link[rel="stylesheet"]')).toBeNull();
     });
 });
