@@ -7,11 +7,12 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. launchBrowser() - Chrome first, Playwright Chromium as fallback
+ * 2. densityArgs()    - the screen density flag for 2x captures
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it } from 'vitest';
-import { launchBrowser } from './browser.mjs';
+import { densityArgs, launchBrowser } from './browser.mjs';
 
 // ──────────────────────────────────────────────
 // 1. launchBrowser()
@@ -43,7 +44,7 @@ describe('launchBrowser', () => {
         // Assert
         expect(channel).toBe('chrome');
         expect(browser.name).toBe('chrome');
-        expect(chromium.calls).toEqual([{ channel: 'chrome' }]);
+        expect(chromium.calls).toEqual([{ channel: 'chrome', args: [] }]);
     });
 
     it('falls back to Playwright Chromium and says why', async () => {
@@ -61,5 +62,33 @@ describe('launchBrowser', () => {
         expect(browser.name).toBe('bundled');
         expect(lines).toHaveLength(1);
         expect(lines[0]).toContain('H.264 videos will be blank');
+    });
+
+    it('gives both browsers the density flag', async () => {
+        // Arrange
+        const chromium = fakeChromium(false);
+
+        // Act
+        await launchBrowser(chromium, () => {}, 2);
+
+        // Assert
+        const flag = ['--force-device-scale-factor=2'];
+        expect(chromium.calls).toEqual([
+            { channel: 'chrome', args: flag },
+            { args: flag },
+        ]);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 2. densityArgs()
+// ──────────────────────────────────────────────
+describe('densityArgs', () => {
+    it('sets the screen density for 2x captures', () => {
+        expect(densityArgs(2)).toEqual(['--force-device-scale-factor=2']);
+    });
+
+    it('adds nothing at 1x', () => {
+        expect(densityArgs(1)).toEqual([]);
     });
 });
