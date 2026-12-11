@@ -64,6 +64,15 @@
     $footerTypeId = $canEditCuts ? $typeIdFor('footer') : null;
 @endphp
 
+{{-- Labels sit on the page text, so they stay faint until the pointer
+     is on them; then they are fully readable and clickable. Plain CSS:
+     the panel has no Tailwind build for custom views. --}}
+<style>
+    .ug-cut-labels { opacity: 0.45; transition: opacity 120ms ease-out; }
+    .ug-cut-labels:hover, .ug-cut-labels:focus-within { opacity: 1; }
+    @media (hover: none) { .ug-cut-labels { opacity: 0.85; } }
+</style>
+
 @if ($captures->isEmpty())
     <p style="font-size: 0.875rem; opacity: 0.7">No master image yet.</p>
 @else
@@ -155,6 +164,7 @@
                                 <span style="font-size: 0.8125rem; opacity: 0.75">
                                     Drag a line to move it. Click inside a section to cut it. x merges two sections. Remove deletes a section. Striped areas are in no section: click one to add a section there.
                                     <span x-text="snapStatus"></span>
+                                    <strong x-show="overlaps > 0" x-text="overlaps + (overlaps === 1 ? ' pair of sections overlapped' : ' pairs of sections overlapped') + '. Each now shares one line in blank space. Save cuts to keep it.'"></strong>
                                 </span>
                             </div>
                         </template>
@@ -187,7 +197,7 @@
                                     x-on:keydown.enter.prevent="jumpTo({{ $section->id }})"
                                     style="cursor: pointer; position: absolute; border: 2px {{ $section->is_hidden ? 'dashed rgb(156, 163, 175)' : 'solid var(--primary-500)' }}; left: {{ $box['x'] / $cssWidth * 100 }}%; top: {{ $box['y'] / $cssHeight * 100 }}%; width: {{ $box['width'] / $cssWidth * 100 }}%; height: {{ $box['height'] / $cssHeight * 100 }}%;"
                                 >
-                                    <span style="position: absolute; left: 0.25rem; top: 0.25rem; border-radius: 9999px; background: var(--primary-500); color: #16150f; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600">
+                                    <span class="ug-cut-labels" style="position: absolute; left: 0.25rem; top: 0.25rem; border-radius: 9999px; background: var(--primary-500); color: #16150f; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600">
                                         {{ $section->position + 1 }}. {{ $section->title ?: ($section->sectionType?->name ?? 'Untitled') }}
                                     </span>
                                 </div>
@@ -228,7 +238,7 @@
                                         {{-- z-index 3 keeps labels and buttons above the
                                              cut lines (z-index 2), so a line on a short
                                              section never covers them. --}}
-                                        <div style="position: absolute; left: 0.25rem; top: 0.25rem; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem">
+                                        <div class="ug-cut-labels" style="position: absolute; left: 0.25rem; top: 0.25rem; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem">
                                             <span
                                                 x-show="! isGap(segment)"
                                                 x-text="number(index) + '. ' + segment.label + (segment.hidden ? ' (rejected)' : '')"

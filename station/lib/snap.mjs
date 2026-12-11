@@ -141,10 +141,14 @@ export function findCut(rows, y, lo, hi) {
 // ──────────────────────────────────────────────
 // `sections` is the list from buildSections(); only boxes of `device` are
 // changed. Pairs of sections next to each other on that device share one
-// line: the upper box ends where the lower one starts. Pairs that overlap
-// by more than a few px (a sticky header over the hero) are left alone, and
-// so are pairs far apart: on tablet and mobile some blocks are not found
-// again, and the sections around that hole are not neighbours.
+// line: the upper box ends where the lower one starts. A box that sits
+// inside another (a sticky header over the hero) is left alone, and so are
+// pairs far apart: on tablet and mobile some blocks are not found again,
+// and the sections around that hole are not neighbours.
+// A partial overlap (a card pulled up into the hero with a negative
+// margin, a gradient that runs past its block) would show the same pixels
+// in two sections, so it always gets one line: in the blank band nearest
+// the middle of the overlap, or the middle itself when there is none.
 export function snapBoxes(sections, device, rows) {
     const placed = sections
         .filter((section) => section.boxes[device])
@@ -156,7 +160,12 @@ export function snapBoxes(sections, device, rows) {
         const lower = placed[index].boxes[device];
         const upperBottom = upper.y + upper.height;
         const lowerBottom = lower.y + lower.height;
-        if (upperBottom - lower.y > SNAP.maxOverlapPx) continue;
+        const overlap = upperBottom - lower.y;
+        const partial =
+            overlap > SNAP.maxOverlapPx &&
+            lower.y >= upper.y + SNAP.keepPx &&
+            lowerBottom >= upperBottom + SNAP.keepPx;
+        if (overlap > SNAP.maxOverlapPx && !partial) continue;
         if (lower.y - upperBottom > SNAP.maxGapPx) continue;
 
         const near = Math.min(upperBottom, lower.y);
@@ -169,7 +178,10 @@ export function snapBoxes(sections, device, rows) {
         );
         if (lo >= hi) continue;
 
-        const found = findCut(rows, lower.y, lo, hi);
+        const middle = Math.round((upperBottom + lower.y) / 2);
+        const found =
+            findCut(rows, partial ? middle : lower.y, lo, hi) ??
+            (partial ? { y: middle, how: 'overlap' } : null);
         if (!found) continue;
 
         upper.height = found.y - upper.y;

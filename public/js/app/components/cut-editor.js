@@ -22,6 +22,7 @@
  * 5. Segment maths  - linesOf(), moveLine(), splitAt(), mergeAt()
  * 5b. Gaps          - withGaps(), joinGaps(), gapAt(), addSection(),
  *                     removeSegment(), removedIds()
+ * 5c. Overlaps      - resolveOverlaps(), snapOverlaps()
  * 6. toPayload()    - the list ReviewPage::saveCuts() receives
  * 7. cutEditor()    - the Alpine component
  * ---------------------------------------------------------
@@ -304,6 +305,86 @@ export function joinGaps(segments) {
     return result;
 }
 
+// ──────────────────────────────────────────────
+// 5c. Overlaps
+// ──────────────────────────────────────────────
+// Older captures can hold two boxes that overlap (a card pulled up into
+// the hero). Drawn as they are, the lower label floated over the upper
+// section's text, and the line sat at a midpoint nobody chose. They are
+// shown with one shared line in the middle of the overlap, and the
+// original overlap is kept, so snapOverlaps() can move the line into a
+// blank band once the pixels are read. A box inside another (a sticky
+// header over the hero) is left alone. Saving keeps the fix.
+export function resolveOverlaps(segments) {
+    const result = segments.map((segment) => ({ ...segment }));
+
+    for (let index = 1; index < result.length; index++) {
+        const upper = result[index - 1];
+        const lower = result[index];
+        if (kindOf(upper) === 'gap' || kindOf(lower) === 'gap') continue;
+        if (lower.top >= upper.bottom) continue;
+        if (lower.top <= upper.top || lower.bottom <= upper.bottom) continue;
+
+        const line = Math.round((upper.bottom + lower.top) / 2);
+        lower.overlap = { top: lower.top, bottom: upper.bottom, line };
+        upper.bottom = line;
+        lower.top = line;
+    }
+
+    return result;
+}
+
+// Moves each evened-out line into the blank band closest to the middle of
+// its old overlap, keeping SNAP.minHeight on both sides.
+export function snapOverlaps(segments, rows, bands) {
+    if (!rows || rows.length === 0) return segments;
+
+    return segments
+        .map((segment, index) => {
+            // A line the editor already moved is theirs: leave it.
+            if (
+                !segment.overlap ||
+                index === 0 ||
+                segment.top !== segment.overlap.line
+            )
+                return segment;
+            const upper = segments[index - 1];
+            const lo = Math.max(
+                segment.overlap.top,
+                upper.top + SNAP.minHeight,
+            );
+            const hi = Math.min(
+                segment.overlap.bottom,
+                segment.bottom - SNAP.minHeight,
+            );
+            const inside = bands
+                .filter((band) => band.bottom >= lo && band.top <= hi)
+                .map((band) => ({
+                    top: Math.max(band.top, lo),
+                    bottom: Math.min(band.bottom, hi),
+                }));
+            if (inside.length === 0) return segment;
+
+            const middle = (lo + hi) / 2;
+            const distance = (band) =>
+                middle >= band.top && middle <= band.bottom
+                    ? 0
+                    : Math.min(
+                          Math.abs(middle - band.top),
+                          Math.abs(middle - band.bottom),
+                      );
+            const band = inside.sort((a, b) => distance(a) - distance(b))[0];
+            const y = Math.round((band.top + band.bottom + 1) / 2);
+
+            return { ...segment, top: y, snappedOverlap: true };
+        })
+        .map((segment, index, list) =>
+            list[index + 1]?.snappedOverlap
+                ? { ...segment, bottom: list[index + 1].top }
+                : segment,
+        );
+}
+
 // The index of the gap under y, or -1. A click in a gap adds a section
 // there instead of cutting it.
 export function gapAt(segments, y) {
@@ -409,6 +490,8 @@ export default function cutEditor(config) {
         dragging: null,
         guide: null,
         snapStatus: 'Snapping to blank space is loading.',
+        // How many overlapping section pairs start() evened out.
+        overlaps: 0,
 
         get lines() {
             return linesOf(this.segments);
@@ -420,7 +503,16 @@ export default function cutEditor(config) {
 
         start() {
             this.editing = true;
-            this.segments = withGaps(this.original, config.cssHeight);
+            const resolved = resolveOverlaps(this.original);
+            this.overlaps = resolved.filter(
+                (segment) => segment.overlap,
+            ).length;
+            this.segments = withGaps(
+                this.rows && this.rows.length
+                    ? snapOverlaps(resolved, this.rows, this.bands)
+                    : resolved,
+                config.cssHeight,
+            );
             if (this.rows === null) this.loadProfile();
         },
 
@@ -531,6 +623,15 @@ export default function cutEditor(config) {
                         config.cssHeight,
                     );
                     this.bands = findBands(this.rows);
+                    // Overlaps evened out before the pixels were read now
+                    // snap into blank space, unless a line was moved.
+                    if (this.editing) {
+                        this.segments = snapOverlaps(
+                            this.segments,
+                            this.rows,
+                            this.bands,
+                        );
+                    }
                     this.snapStatus =
                         'Lines snap to blank space. Hold Alt to place them freely.';
                 } catch {

@@ -28,8 +28,10 @@ import {
     profileRows,
     removedIds,
     removeSegment,
+    resolveOverlaps,
     SNAP,
     snapLine,
+    snapOverlaps,
     splitAt,
     toPayload,
     withGaps,
@@ -377,5 +379,74 @@ describe('gaps', () => {
         expect(gapAt(gapped, 30)).toBe(0);
         expect(gapAt(gapped, 80)).toBe(-1);
         expect(joinGaps(gapped)).toEqual(gapped);
+    });
+});
+
+// ──────────────────────────────────────────────
+// Overlaps
+// ──────────────────────────────────────────────
+describe('overlaps', () => {
+    const overlapping = [
+        {
+            id: 1,
+            splitFrom: null,
+            top: 0,
+            bottom: 700,
+            label: 'Hero',
+            hidden: false,
+        },
+        {
+            id: 2,
+            splitFrom: null,
+            top: 400,
+            bottom: 1200,
+            label: 'Feature highlight',
+            hidden: false,
+        },
+    ];
+
+    it('gives two overlapping sections one line in the middle', () => {
+        const resolved = resolveOverlaps(overlapping);
+
+        expect(resolved[0].bottom).toBe(550);
+        expect(resolved[1].top).toBe(550);
+        expect(linesOf(resolved)).toEqual([550]);
+        expect(isDirty(overlapping, resolved)).toBe(true);
+        expect(overlapping[0].bottom).toBe(700);
+    });
+
+    it('leaves a box inside another alone (a sticky header over the hero)', () => {
+        const inside = [
+            { ...overlapping[0], top: 0, bottom: 800 },
+            { ...overlapping[1], top: 0, bottom: 120 },
+        ];
+
+        expect(resolveOverlaps(inside)).toEqual(inside);
+    });
+
+    it('moves the line into the blank band inside the old overlap', () => {
+        // Blank rows 600-659 only: the gradient above has no flat rows.
+        const rows = Array.from({ length: 1200 }, (_, y) => ({
+            flat: y >= 600 && y < 660,
+            color: [255, 255, 255],
+        }));
+        const snapped = snapOverlaps(
+            resolveOverlaps(overlapping),
+            rows,
+            findBands(rows),
+        );
+
+        expect(snapped[0].bottom).toBe(630);
+        expect(snapped[1].top).toBe(630);
+    });
+
+    it('keeps a line the editor already moved', () => {
+        const rows = Array.from({ length: 1200 }, (_, y) => ({
+            flat: y >= 600 && y < 660,
+            color: [255, 255, 255],
+        }));
+        const moved = moveLine(resolveOverlaps(overlapping), 0, 500);
+
+        expect(snapOverlaps(moved, rows, findBands(rows))[1].top).toBe(500);
     });
 });

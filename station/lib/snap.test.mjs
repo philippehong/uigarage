@@ -149,6 +149,49 @@ describe('snapBoxes()', () => {
         expect(snapBoxes(sections, 'desktop', rows)).toBe(0);
     });
 
+    it('cuts a partial overlap in the blank band inside it (a gradient running past a card)', () => {
+        // Arrange: the upper block runs to 700, the lower one starts at
+        // 400. Rows 520-580 are blank: the only clean place for a line.
+        const rows = profile([
+            [520, 'content'],
+            [60, WHITE],
+            [620, 'content'],
+        ]);
+        const sections = [
+            section(1, { desktop: { x: 0, y: 0, width: 1440, height: 700 } }),
+            section(2, { desktop: { x: 0, y: 400, width: 1440, height: 800 } }),
+        ];
+
+        // Act
+        expect(snapBoxes(sections, 'desktop', rows)).toBe(1);
+
+        // Assert: one shared line, no pixel in both sections
+        expect(sections[0].boxes.desktop).toEqual({
+            x: 0,
+            y: 0,
+            width: 1440,
+            height: 550,
+        });
+        expect(sections[1].boxes.desktop).toEqual({
+            x: 0,
+            y: 550,
+            width: 1440,
+            height: 650,
+        });
+    });
+
+    it('cuts a partial overlap in its middle when no band is blank', () => {
+        const rows = profile([[1200, 'content']]);
+        const sections = [
+            section(1, { desktop: { x: 0, y: 0, width: 1440, height: 700 } }),
+            section(2, { desktop: { x: 0, y: 400, width: 1440, height: 800 } }),
+        ];
+
+        expect(snapBoxes(sections, 'desktop', rows)).toBe(1);
+        expect(sections[0].boxes.desktop.height).toBe(550);
+        expect(sections[1].boxes.desktop.y).toBe(550);
+    });
+
     it('leaves sections far apart alone (a block missing on mobile)', () => {
         // Arrange: 2,000 blank rows between two sections, as when the
         // blocks in between were not found again on mobile.
