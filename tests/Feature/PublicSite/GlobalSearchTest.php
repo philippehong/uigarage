@@ -12,7 +12,8 @@
  * 1. New filters  - website, section type, keyword (approved only)
  * 2. Word search  - section copy on /pages, website only on /sites
  * 3. Device       - the picked device's card, fallback to another
- * 4. Suggest      - groups, counts with picked filters, scope, browse
+ * 4. Suggest      - groups, counts with picked filters, scope, browse,
+ *                   industries found by their parent's name
  * 5. Preview      - total and three cards, hidden sites stay hidden
  * 6. Validation   - bad scope, bad device, long words
  * ---------------------------------------------------------
@@ -21,6 +22,7 @@
 namespace Tests\Feature\PublicSite;
 
 use App\Enums\KeywordStatus;
+use App\Models\Industry;
 use App\Models\Keyword;
 use App\Models\Page;
 use App\Models\SectionType;
@@ -181,6 +183,23 @@ class GlobalSearchTest extends TestCase
         $this->assertSame('pricing-table', $groups['section']['items'][0]['value']);
         $this->assertSame('Priceline', $groups['site']['items'][0]['label']);
         $this->assertNull($response->json('browse'));
+    }
+
+    public function test_suggest_finds_industries_by_their_parent_name(): void
+    {
+        // Arrange: Linear is tagged with a child of "SaaS and software".
+        $saas = Industry::factory()->create(['name' => 'SaaS and software', 'slug' => 'saas-and-software']);
+        $projects = Industry::factory()->create(['name' => 'Project management', 'slug' => 'project-management', 'parent_id' => $saas->id]);
+        $linear = Website::factory()->published()->create(['slug' => 'linear', 'name' => 'Linear', 'industry_id' => $projects->id]);
+        $this->publishedPage(website: $linear);
+
+        // Act
+        $response = $this->getJson('/search/suggest?term=saas&scope=industry')->assertOk();
+
+        // Assert: the parent comes first, then its child found by the
+        // parent's name.
+        $labels = collect($response->json('groups.0.items'))->pluck('label')->all();
+        $this->assertSame(['SaaS and software', 'Project management'], $labels);
     }
 
     public function test_suggest_counts_respect_picked_filters_and_hide_zero(): void

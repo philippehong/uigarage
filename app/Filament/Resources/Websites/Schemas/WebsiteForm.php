@@ -17,7 +17,7 @@
 
 namespace App\Filament\Resources\Websites\Schemas;
 
-use App\Models\Industry;
+use App\Filament\Support\TaxonomyOptions;
 use App\Models\Website;
 use App\Support\DomainNormaliser;
 use Closure;
@@ -25,7 +25,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 
 class WebsiteForm
 {
@@ -57,14 +56,17 @@ class WebsiteForm
                     ->required(fn (string $operation) => $operation === 'edit'),
                 Select::make('industry_id')
                     ->label('Main industry')
-                    ->relationship('industry', 'name', fn (Builder $query) => $query->whereNotNull('parent_id'))
+                    // Grouped like the review screen, and typing a group
+                    // name ("SaaS") lists that whole group.
+                    ->options(fn () => TaxonomyOptions::industries())
                     ->searchable()
-                    ->preload()
+                    ->getSearchResultsUsing(fn (?string $search) => TaxonomyOptions::searchIndustries($search))
                     ->hiddenOn('create'),
                 Select::make('secondary_industry_id')
                     ->label('Second industry')
-                    ->options(fn () => Industry::query()->whereNotNull('parent_id')->orderBy('name')->pluck('name', 'id'))
+                    ->options(fn () => TaxonomyOptions::industries())
                     ->searchable()
+                    ->getSearchResultsUsing(fn (?string $search) => TaxonomyOptions::searchIndustries($search))
                     ->hiddenOn('create'),
                 Select::make('styles')
                     ->label('Styles')

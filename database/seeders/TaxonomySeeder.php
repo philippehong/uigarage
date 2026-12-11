@@ -129,10 +129,14 @@ class TaxonomySeeder extends Seeder
 
     /** @var list<array{0: string, 1: list<string>}> */
     public const INDUSTRIES = [
-        ['SaaS and software', ['Developer tools', 'Productivity', 'Collaboration', 'Design tools', 'Marketing tools', 'Sales and CRM', 'HR and recruiting', 'Analytics and data', 'Security', 'Customer support', 'No-code', 'Communication']],
-        ['AI', ['AI assistants', 'AI image and video', 'AI writing', 'AI agents', 'AI infrastructure']],
+        // The last seven SaaS values, the last three AI values and
+        // "E-commerce platforms" came in 2026-12-11: the library is heavy on
+        // tech sites (Stripe, GitHub, Linear), so software gets finer values.
+        // Existing databases get them from the add_more_industries migration.
+        ['SaaS and software', ['Developer tools', 'Productivity', 'Collaboration', 'Design tools', 'Marketing tools', 'Sales and CRM', 'HR and recruiting', 'Analytics and data', 'Security', 'Customer support', 'No-code and automation', 'Communication', 'Project management', 'Cloud and hosting', 'Databases and backend', 'Monitoring and observability', 'Website builders', 'Email and newsletters', 'Forms and scheduling']],
+        ['AI', ['AI assistants', 'AI image and video', 'AI writing', 'AI agents', 'AI infrastructure', 'AI coding', 'AI models and labs', 'AI search']],
         ['Fintech and finance', ['Payments', 'Banking', 'Investing and trading', 'Crypto and Web3', 'Insurance', 'Accounting and tax', 'Lending']],
-        ['E-commerce and retail', ['Fashion and apparel', 'Beauty', 'Home and furniture', 'Food and beverage', 'Electronics', 'Marketplace', 'DTC brand']],
+        ['E-commerce and retail', ['Fashion and apparel', 'Beauty', 'Home and furniture', 'Food and beverage', 'Electronics', 'Marketplace', 'DTC brand', 'E-commerce platforms']],
         ['Health and wellness', ['Healthcare', 'Mental health', 'Fitness', 'Nutrition', 'Medtech']],
         ['Education', ['Online courses', 'Edtech', 'Schools and universities', 'Language learning']],
         ['Media and entertainment', ['News and publishing', 'Music and audio', 'Video and streaming', 'Gaming', 'Podcasts']],

@@ -156,7 +156,8 @@ class SearchSuggestions
     // ──────────────────────────────────────────────
     // A name that starts with the word beats one that has it at a word
     // start ("Pricing" before "Plan pricing"), which beats one that has it
-    // anywhere. Ties go to the bigger count.
+    // anywhere, which beats an industry found by its parent's name. Ties
+    // go to the bigger count.
     /**
      * @param  array<int, array<string, mixed>>  $values
      * @return list<array<string, mixed>>
@@ -170,11 +171,19 @@ class SearchSuggestions
             $name = Str::lower((string) $value['name']);
             $at = $needle === '' ? 0 : mb_strpos($name, $needle);
 
-            if ($at === false) {
+            // An industry also matches on its parent ("saas" finds
+            // Developer tools under "SaaS and software"), ranked last so
+            // the parent's own "All of ..." row stays on top.
+            $groupMatches = $type === 'industry'
+                && is_string($value['group'] ?? null)
+                && str_contains(Str::lower($value['group']), $needle);
+
+            if ($at === false && ! $groupMatches) {
                 continue;
             }
 
             $rank = match (true) {
+                $at === false => 3,
                 $at === 0 => 0,
                 str_contains($name, ' '.$needle) => 1,
                 default => 2,
