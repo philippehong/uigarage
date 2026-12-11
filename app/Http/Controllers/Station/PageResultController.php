@@ -18,6 +18,7 @@ namespace App\Http\Controllers\Station;
 
 use App\Http\Middleware\AuthenticateStation;
 use App\Http\Requests\Station\PageResultRequest;
+use App\Jobs\CheckSectionTypesJob;
 use App\Jobs\FetchOgImageJob;
 use App\Models\Page;
 use App\Services\Station\StationResultWriter;
@@ -37,6 +38,11 @@ class PageResultController extends StationController
         // The OG image copy is a download, so it runs after the write and
         // outside the station's request (spec 006 US6).
         FetchOgImageJob::dispatchIfNeeded($page);
+
+        // The AI type check with the editor's past fixes as examples
+        // (spec 008). Queued: it can take a minute, and it is off when no
+        // command line AI is set.
+        CheckSectionTypesJob::dispatchIfOn($page);
 
         return response()->json([
             'page_id' => $page->id,

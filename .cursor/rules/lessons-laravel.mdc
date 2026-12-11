@@ -72,3 +72,10 @@ After fixing, add a new entry using the format below.
 - **Fix:** Call `->keyBy('id')` again after `except()` / `only()` on an Eloquent Collection before using `has()` or `get($id)`.
 - **Files Affected:** `app/Services/Review/SectionCutService.php`
 - **Date:** 2026-12-11
+
+### `Page::capture()` returned the old page height after a recapture
+- **Problem:** PageMemory compared the editor's page height with the new screenshot and always found them equal in a test, even after the capture row was updated to a 10% taller page.
+- **Root Cause:** `Page::capture($device)` reads the already loaded `captures` relation. A page loaded before the masters were saved (or a test that updated the capture row) keeps the old rows.
+- **Fix:** Query fresh where the height must be current: `$page->captures()->where('device', $device->value)->first()`.
+- **Files Affected:** `app/Services/Learning/PageMemory.php`
+- **Date:** 2026-12-11

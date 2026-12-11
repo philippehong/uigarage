@@ -119,7 +119,9 @@ class ReviewLessonsCommand extends Command
     /** @return Collection<int, SectionCutEdit> */
     private function cutFixes(): Collection
     {
-        return SectionCutEdit::query()->with('page.website')->latest()->orderByDesc('id')->get();
+        // The fix log also holds type and reject fixes since spec 008; those
+        // are reported by corrections() and rejections() above.
+        return SectionCutEdit::query()->whereIn('action', SectionCutEdit::CUT_ACTIONS)->with('page.website')->latest()->orderByDesc('id')->get();
     }
 
     /** @param Collection<int, SectionCutEdit> $fixes */
@@ -137,6 +139,12 @@ class ReviewLessonsCommand extends Command
         if ($fixes->isEmpty()) {
             $lines[] = '_None yet._';
         }
+
+        // Spec 008: how many type and reject fixes the AI type check and
+        // PageMemory can learn from.
+        $tagFixes = SectionCutEdit::query()->whereNotIn('action', SectionCutEdit::CUT_ACTIONS)->get()->countBy('action');
+        $lines[] = "Fix log also holds {$tagFixes->get(SectionCutEdit::RETYPE, 0)} type changes, {$tagFixes->get(SectionCutEdit::REJECT, 0)} rejections and {$tagFixes->get(SectionCutEdit::RESTORE, 0)} restores.";
+        $lines[] = '';
 
         foreach ($fixes->take(self::CUT_FIX_LINES) as $fix) {
             $where = "{$fix->page->website->name} {$fix->page->path} {$fix->device}";

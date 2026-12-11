@@ -20,6 +20,7 @@
  * 8. retake()         - back to the station for a new screenshot
  * 9. findNewPages()   - queue a website to capture the menu pages it lacks
  * 10. rejectSection() / restoreSection() - one section, saved at once
+ * 10b. logRetype() / editor() - type and reject fixes go to the fix log (spec 008)
  * 11. nextInReview()  - the page "Approve and next" and "Next page" open
  * ---------------------------------------------------------
  *
@@ -38,8 +39,11 @@ use App\Jobs\PublishPageJob;
 use App\Models\Keyword;
 use App\Models\Page;
 use App\Models\Section;
+use App\Models\SectionCutEdit;
+use App\Models\SectionType;
 use App\Models\User;
 use App\Models\Website;
+use App\Services\Learning\ReviewFixLog;
 use App\Support\PageTitle;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,6 +53,14 @@ class PageReviewService
     // A website mixes several styles (Modern + Tech + Retro), so it gets
     // more than a section does.
     public const MAX_WEBSITE_STYLES = 6;
+
+    private readonly ReviewFixLog $fixLog;
+
+    // Optional so older tests can still call `new PageReviewService`.
+    public function __construct(?ReviewFixLog $fixLog = null)
+    {
+        $this->fixLog = $fixLog ?? new ReviewFixLog;
+    }
 
     // ──────────────────────────────────────────────
     // 1. formState()
@@ -180,8 +192,16 @@ class PageReviewService
         $isRejected = (bool) ($data['is_hidden'] ?? $section->is_hidden);
         $reason = trim((string) ($data['rejection_reason'] ?? $section->rejection_reason ?? ''));
 
+        // A type change is a fix to learn from (spec 008): logged with the
+        // block's context, and marked so the AI check leaves it alone.
+        $newTypeId = (int) ($data['section_type_id'] ?? $section->section_type_id);
+        if ($newTypeId !== $section->section_type_id) {
+            $this->logRetype($section, $newTypeId);
+            $section->type_source = Section::TYPE_FROM_EDITOR;
+        }
+
         $section->fill([
-            'section_type_id' => (int) ($data['section_type_id'] ?? $section->section_type_id),
+            'section_type_id' => $newTypeId,
             'title' => $data['title'] ?? null,
             'description' => $sends('description') ? $data['description'] : $section->description,
             'is_hidden' => $isRejected,
@@ -394,9 +414,42 @@ class PageReviewService
 
         /** @var Section $section */
         $section = $page->sections()->findOrFail($sectionId);
+        $wasHidden = $section->is_hidden;
         $section->update(['is_hidden' => $reason !== null, 'rejection_reason' => $reason]);
 
+        // Logged after the update, so a rejection's context holds its reason.
+        if ($wasHidden !== $section->is_hidden) {
+            $this->fixLog->record($page, $this->editor(), $reason !== null ? SectionCutEdit::REJECT : SectionCutEdit::RESTORE, $section);
+        }
+
         return $section;
+    }
+
+    // ──────────────────────────────────────────────
+    // 10b. logRetype() / editor()
+    // ──────────────────────────────────────────────
+    // Logged before the save, so the context still describes the block as
+    // the station typed it.
+    private function logRetype(Section $section, int $newTypeId): void
+    {
+        $slugs = SectionType::query()->whereKey([$section->section_type_id, $newTypeId])->pluck('slug', 'id');
+
+        $this->fixLog->record(
+            $section->page,
+            $this->editor(),
+            SectionCutEdit::RETYPE,
+            $section,
+            typeBefore: $slugs[$section->section_type_id] ?? null,
+            typeAfter: $slugs[$newTypeId] ?? null,
+        );
+    }
+
+    // The signed-in editor, when there is one (none in a console command).
+    private function editor(): ?User
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $user : null;
     }
 
     // ──────────────────────────────────────────────

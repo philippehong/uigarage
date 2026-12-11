@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property int $position
  * @property string $slug
  * @property int $section_type_id
+ * @property string|null $type_source null (station), memory, ai or editor (spec 008)
  * @property string|null $title
  * @property string|null $description
  * @property string|null $layout_notes
@@ -56,12 +57,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property-read SectionType $sectionType
  */
 #[Fillable([
-    'page_id', 'position', 'slug', 'section_type_id', 'title', 'description', 'layout_notes',
+    'page_id', 'position', 'slug', 'section_type_id', 'type_source', 'title', 'description', 'layout_notes',
     'boxes', 'palette', 'structured_data', 'landmark', 'uncertain_fields', 'low_confidence_fields',
     'ai_suggestions', 'pending_keywords', 'is_hidden', 'rejection_reason',
 ])]
 class Section extends Model
 {
+    // Where a section's type came from (spec 008). Station rules leave it
+    // null. The AI type check never overrides a type an editor chose,
+    // directly or through PageMemory.
+    public const TYPE_FROM_MEMORY = 'memory';
+
+    public const TYPE_FROM_AI = 'ai';
+
+    public const TYPE_FROM_EDITOR = 'editor';
+
     // ──────────────────────────────────────────────
     // 1. Attributes
     // ──────────────────────────────────────────────

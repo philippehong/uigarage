@@ -9,7 +9,8 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. write()            - the transaction: page fields, sections, fonts, counts
+ * 1. write()            - the transaction: page fields, sections, fonts, counts,
+ *                         then the editor's earlier fixes replayed (PageMemory)
  * 1b. writeMeta()       - head tags from the station (spec 006 US6)
  *     guessPageType()  - rules on address, title and h1 when no type was sent
  * 2. writeSection()     - one section row plus its pivots
@@ -35,6 +36,7 @@ use App\Models\Section;
 use App\Models\SectionType;
 use App\Models\Style;
 use App\Services\Fonts\PageFonts;
+use App\Services\Learning\PageMemory;
 use App\Support\ConfidenceRules;
 use App\Support\PageTitle;
 use App\Support\PageTypeGuesser;
@@ -46,7 +48,10 @@ use Illuminate\Support\Str;
 
 class StationResultWriter
 {
-    public function __construct(private readonly PageFonts $pageFonts) {}
+    public function __construct(
+        private readonly PageFonts $pageFonts,
+        private readonly PageMemory $memory,
+    ) {}
 
     /** @var Collection<string, SectionType> */
     private Collection $types;
@@ -78,6 +83,10 @@ class StationResultWriter
             $slugs = SlugAllocator::sequence(
                 array_values($sections->map(fn (array $section) => (string) $section['section_type'])->all()),
             );
+
+            // The editor's fixes on the old sections, replayed below on the
+            // new ones (spec 008), so a recapture never undoes their work.
+            $memory = $this->memory->remember($page);
 
             // Replace, never append: a retried post ends in the same state.
             $page->sections()->delete();
@@ -117,6 +126,10 @@ class StationResultWriter
             $page->failure_message = null;
             $page->save();
 
+            // Replays types, names and cuts the editor fixed on this page
+            // before. It renumbers and recounts when anything changed.
+            $remembered = $memory === null ? 0 : $this->memory->apply($page, $memory);
+
             // Fonts (spec 006): the station's list when it sent one, else
             // worked out from the sections just saved (older stations).
             $this->pageFonts->save(
@@ -124,7 +137,9 @@ class StationResultWriter
                 $result['fonts'] ?? $this->pageFonts->fromSections($page->sections()->get()),
             );
 
-            return ['sections' => $sections->count(), 'low_confidence' => $lowConfidence];
+            return $remembered === 0
+                ? ['sections' => $sections->count(), 'low_confidence' => $lowConfidence]
+                : ['sections' => $page->sections()->count(), 'low_confidence' => $page->low_confidence_count];
         });
     }
 
