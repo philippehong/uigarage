@@ -19,9 +19,10 @@
  * fills them later and already holds the new list), so every step checks
  * that its rows exist first and does nothing otherwise.
  *
- * @see Database\Seeders\TaxonomySeeder - the full list for fresh installs
+ * @see TaxonomySeeder - the full list for fresh installs
  */
 
+use Database\Seeders\TaxonomySeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
