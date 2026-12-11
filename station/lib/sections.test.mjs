@@ -19,6 +19,7 @@ import {
     classifyBlock,
     MAX_SECTIONS,
     mergeIntroBlocks,
+    mergeSameType,
 } from './sections.mjs';
 
 // ──────────────────────────────────────────────
@@ -298,14 +299,23 @@ describe('buildSections', () => {
     });
 
     it('never returns more than the API allows', () => {
+        // Types alternate, so the same-type merge does not join them.
         const blocks = Array.from({ length: 80 }, (_, index) =>
-            block({ top: index * 60, height: 50, images: 1 }),
+            block({
+                top: index * 60,
+                height: 50,
+                images: 1,
+                headings: [index % 2 ? 'Odd' : 'Even'],
+            }),
         );
+        const lessons = { type_by_heading: { odd: 'faq', even: 'features' } };
 
         expect(
-            buildSections(blocks, {
-                desktop: { cssWidth: 1440, height: 99999 },
-            }),
+            buildSections(
+                blocks,
+                { desktop: { cssWidth: 1440, height: 99999 } },
+                lessons,
+            ),
         ).toHaveLength(MAX_SECTIONS);
     });
 });
@@ -346,5 +356,81 @@ describe('headingKey', () => {
         );
         expect(headingKey(undefined)).toBe('');
         expect(headingKey('x'.repeat(200))).toHaveLength(120);
+    });
+});
+
+describe('mergeSameType', () => {
+    it('joins two pricing tables in a row into one section', () => {
+        // Arrange - hero, two pricing blocks, footer (types from lessons)
+        const lessons = {
+            type_by_heading: {
+                'pricing that fits': 'pricing-table',
+                'start building': 'pricing-table',
+            },
+        };
+        const blocks = [
+            block({ top: 0, height: 700, headings: ['Ship faster'] }),
+            block({
+                top: 700,
+                height: 500,
+                headings: ['Pricing that fits'],
+                buttonLabels: ['Get started'],
+                buttons: 1,
+                boxes: {
+                    desktop: { x: 0, y: 700, width: 1440, height: 500 },
+                    mobile: { x: 0, y: 900, width: 390, height: 800 },
+                },
+            }),
+            block({
+                top: 1200,
+                height: 900,
+                headings: ['Start building'],
+                buttonLabels: ['Start now'],
+                buttons: 2,
+                boxes: {
+                    desktop: { x: 0, y: 1200, width: 1440, height: 900 },
+                    mobile: { x: 0, y: 1700, width: 390, height: 1500 },
+                },
+            }),
+            block({ tag: 'footer', top: 2100, height: 400, isLast: true }),
+        ];
+
+        // Act
+        const sections = buildSections(blocks, SIZES, lessons);
+
+        // Assert - one pricing section covering both, positions renumbered
+        expect(
+            sections.map((section) => [section.position, section.section_type]),
+        ).toEqual([
+            [1, 'hero'],
+            [2, 'pricing-table'],
+            [3, 'footer'],
+        ]);
+        expect(sections[1].boxes.desktop).toEqual({
+            x: 0,
+            y: 700,
+            width: 1440,
+            height: 1400,
+        });
+        expect(sections[1].boxes.mobile).toEqual({
+            x: 0,
+            y: 900,
+            width: 390,
+            height: 2300,
+        });
+        expect(sections[1].structured_data.copy.headings).toEqual([
+            'Pricing that fits',
+            'Start building',
+        ]);
+        expect(sections[1].structured_data.counts.buttons).toBe(3);
+    });
+
+    it('leaves different neighbours alone', () => {
+        const sections = [
+            { position: 1, section_type: 'hero' },
+            { position: 2, section_type: 'faq' },
+        ];
+
+        expect(mergeSameType(sections)).toEqual(sections);
     });
 });
