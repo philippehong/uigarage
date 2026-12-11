@@ -104,8 +104,8 @@ export function localePrefix(homePath) {
     return LOCALE_SEGMENT.test(clean) ? clean.toLowerCase() : '';
 }
 
-// Accepts a full URL or a bare path ("/pricing").
-function pathWithoutLocale(url, prefix) {
+// Accepts a full URL or a bare path ("/pricing"). Exported for details.mjs.
+export function pathWithoutLocale(url, prefix) {
     const raw = String(url).startsWith('/')
         ? String(url)
         : new URL(url).pathname;
@@ -206,8 +206,9 @@ const PAGE_TYPE_RULES = [
     [/^\/(customers|case-studies|stories)\/[^/]+$/, 'case-study'],
     [/^\/(contact|contact-us|contact-sales)$/, 'contact'],
     [/^\/(blog|news)$/, 'blog-index'],
-    [/^\/(blog|news)\/[^/]+$/, 'blog-post'],
-    [/^\/changelog$/, 'changelog'],
+    // Dated paths too: /blog/2026/05/launch.
+    [/^\/(blog|news)(\/[^/]+){1,3}$/, 'blog-post'],
+    [/^\/(changelog|release-notes)(\/[^/]+){0,3}$/, 'changelog'],
     [/^\/(careers|jobs)$/, 'careers'],
     [/^\/(integrations|marketplace)$/, 'integrations'],
     [
