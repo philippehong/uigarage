@@ -3,7 +3,7 @@
 /**
  * PageImageBuilder
  *
- * Builds the public, watermarked page tiles (the whole page cut in
+ * Builds the public page tiles (the whole page cut in
  * full-width bands) and the 4:3 card image of a page, from its private
  * masters. Tiles and the card are plain crops for the same sharp script
  * the section images use, so no new image code is needed (spec 002, R1).
@@ -61,8 +61,8 @@ class PageImageBuilder
                 $height = $capture->cssHeight();
                 $tiles = $this->tileBoxes($height);
 
-                // One crop per tile at 1x (output width = CSS width), with
-                // the faint pattern, like every large public image.
+                // One crop per tile at 1x (output width = CSS width). Tiles
+                // are shown on the site, so they carry no mark.
                 $crops = [];
                 foreach ($tiles as $index => $tile) {
                     $crops[] = [
@@ -71,7 +71,7 @@ class PageImageBuilder
                         'outputs' => [[
                             'name' => "tile-{$index}",
                             'width' => $width,
-                            'pattern' => true,
+                            'mark' => 'none',
                             'path' => "{$tempDir}/{$device->value}-tile-{$index}.webp",
                         ]],
                     ];
@@ -86,7 +86,7 @@ class PageImageBuilder
                         'outputs' => [[
                             'name' => 'card',
                             'width' => (int) config('uigarage.publishing.card_width'),
-                            'pattern' => false,
+                            'mark' => 'none',
                             'path' => "{$tempDir}/card.webp",
                         ]],
                     ];
@@ -95,7 +95,7 @@ class PageImageBuilder
                 $this->script->run([
                     'master' => $masterPath,
                     'density' => $capture->density,
-                    'watermark' => config('uigarage.publishing.watermark'),
+                    'footer' => config('uigarage.publishing.footer'),
                     'crops' => $crops,
                 ]);
 

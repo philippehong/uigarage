@@ -2,14 +2,14 @@
  * publish-images
  *
  * Cuts the public images of a page's sections out of its private master,
- * resizes them, adds the UI Garage watermark and writes WebP files.
+ * resizes them, adds a footer bar to take-away images and writes WebP.
  * Called by App\Services\Publishing\SectionImageBuilder through Laravel
  * Process: one JSON object on stdin, one JSON object on stdout.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. readInput()      - parse stdin
- * 2. watermarkSvg()   - corner mark, plus a faint tiled pattern when asked
+ * 2. footerSvg()      - the bar added below take-away images
  * 3. cropOne()        - one box, one output size
  * 4. main()           - every crop, then print the result
  * ---------------------------------------------------------
@@ -32,42 +32,27 @@ async function readInput() {
 }
 
 // ──────────────────────────────────────────────
-// 2. watermarkSvg()
+// 2. footerSvg()
 // ──────────────────────────────────────────────
-// The mark is drawn at output size, so it looks the same on a 480 px
-// thumbnail and a 1440 px large image. Text is escaped because it is put
-// inside SVG markup.
-function watermarkSvg(width, height, text, pattern) {
+// Images shown on the site carry no mark. Images people take away (Copy
+// to AI, download) get a slim dark bar added below the picture, so the
+// design itself is never covered. The bar is drawn at output size, so it
+// reads the same at any width. Text is escaped for the SVG markup.
+export function footerHeight(width) {
+    return Math.max(28, Math.round(width / 40));
+}
+
+function footerSvg(width, text) {
     const safe = String(text)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
-    const size = Math.max(11, Math.round(width / 60));
-    const padX = Math.round(size * 0.9);
-    const padY = Math.round(size * 0.55);
-    const boxWidth = Math.round(safe.length * size * 0.62 + padX * 2);
-    const boxHeight = Math.round(size + padY * 2);
-    const x = width - boxWidth - size;
-    // Gallery cards show thumbnails (no pattern) in a 16:9 window from the
-    // top, so their mark sits at the bottom of that window, not of the
-    // whole image, or a tall section would hide it below the crop.
-    const visibleHeight = pattern
-        ? height
-        : Math.min(height, Math.round((width * 9) / 16));
-    const y = Math.max(0, visibleHeight - boxHeight - size);
-
-    const tiles = pattern
-        ? `<defs><pattern id="p" width="${size * 18}" height="${size * 9}" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
-               <text x="0" y="${size * 4}" font-family="sans-serif" font-size="${size * 1.1}" font-weight="700" fill="#ffffff" fill-opacity="0.07">${safe}</text>
-               <text x="0" y="${size * 4 + 1}" font-family="sans-serif" font-size="${size * 1.1}" font-weight="700" fill="#000000" fill-opacity="0.05">${safe}</text>
-           </pattern></defs>
-           <rect width="100%" height="100%" fill="url(#p)"/>`
-        : '';
+    const height = footerHeight(width);
+    const size = Math.round(height * 0.42);
 
     return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-        ${tiles}
-        <rect x="${x}" y="${y}" width="${boxWidth}" height="${boxHeight}" rx="${boxHeight / 2}" fill="#16150f" fill-opacity="0.72"/>
-        <text x="${x + boxWidth / 2}" y="${y + boxHeight / 2}" dominant-baseline="central" text-anchor="middle"
+        <rect width="100%" height="100%" fill="#16150f"/>
+        <text x="${Math.round(height * 0.5)}" y="${height / 2}" dominant-baseline="central"
               font-family="sans-serif" font-size="${size}" font-weight="600" fill="#ffda18">${safe}</text>
     </svg>`);
 }
@@ -78,7 +63,7 @@ function watermarkSvg(width, height, text, pattern) {
 // The box is in CSS px, the master in device px, so everything is
 // multiplied by the density, then clamped so a box touching the edge
 // never asks for pixels outside the image.
-async function cropOne(master, meta, density, box, output, watermark) {
+async function cropOne(master, meta, density, box, output, footer) {
     const left = Math.min(
         Math.max(0, Math.round(box.x * density)),
         meta.width - 1,
@@ -108,19 +93,26 @@ async function cropOne(master, meta, density, box, output, watermark) {
         .resize({ width: targetWidth })
         .toBuffer();
 
-    await sharp(resized)
-        .composite([
-            {
-                input: watermarkSvg(
-                    targetWidth,
-                    targetHeight,
-                    watermark,
-                    output.pattern,
-                ),
-            },
-        ])
-        .webp({ quality: 85 })
-        .toFile(output.path);
+    // "footer" grows the canvas downwards and draws the bar there.
+    // Anything else ("none") writes the crop as it is.
+    if (output.mark === 'footer') {
+        const bar = footerHeight(targetWidth);
+        await sharp(resized)
+            .extend({ bottom: bar, background: '#16150f' })
+            .composite([
+                {
+                    input: footerSvg(targetWidth, footer),
+                    top: targetHeight,
+                    left: 0,
+                },
+            ])
+            .webp({ quality: 85 })
+            .toFile(output.path);
+
+        return { width: targetWidth, height: targetHeight + bar };
+    }
+
+    await sharp(resized).webp({ quality: 85 }).toFile(output.path);
 
     return { width: targetWidth, height: targetHeight };
 }
@@ -143,7 +135,7 @@ async function main() {
                 input.density,
                 crop.box,
                 output,
-                input.watermark ?? 'UI Garage',
+                input.footer ?? input.watermark ?? 'UI Garage',
             );
             results.push({
                 key: crop.key,

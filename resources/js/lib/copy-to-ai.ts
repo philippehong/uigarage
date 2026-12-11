@@ -12,7 +12,7 @@
  * 2. copySectionToAi() - clipboard first, download as the fallback
  * 3. fileBaseName()   - "acme-pricing-pricing-table"
  * 4. browserEnv()     - the real browser pieces
- * 5. toPng()          - watermarked WebP to PNG through a canvas
+ * 5. toPng()          - footer-marked WebP to PNG through a canvas
  * ---------------------------------------------------------
  *
  * Contract: specs/002-page-first-browsing/contracts/copy-to-ai-payload.md
@@ -73,7 +73,7 @@ export async function copySectionToAi(
     return { status: 'downloaded', reason: 'unsupported' };
 }
 
-// The image is the PNG when it could be made, else the watermarked WebP
+// The image is the PNG when it could be made, else the footer-marked WebP
 // as served. The JSON always downloads.
 async function downloadBoth(
     png: Promise<Blob>,
