@@ -9,7 +9,7 @@
  * ---------------------------------------------------------
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SitesIndex from '@/pages/sites/index';
 import type { BrowseFilters, BrowseSites, Seo, SiteCard } from '@/types/public';
@@ -116,24 +116,9 @@ describe('SitesIndex', () => {
 // 3. SearchBox
 // ──────────────────────────────────────────────
 describe('SearchBox', () => {
-    it('searches while keeping the picked filters', () => {
-        render(
-            <SitesIndex
-                {...props([site], {
-                    industry: [{ slug: 'fintech', name: 'Fintech' }],
-                })}
-            />,
-        );
+    it('leaves search to the top bar', () => {
+        render(<SitesIndex {...props([site])} />);
 
-        fireEvent.change(screen.getByLabelText('Search sites'), {
-            target: { value: ' stripe ' },
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-
-        expect(visit).toHaveBeenCalledWith(
-            '/sites?industry=fintech&q=stripe',
-            {},
-            { preserveState: true, preserveScroll: true },
-        );
+        expect(screen.queryByRole('search')).toBeNull();
     });
 });
