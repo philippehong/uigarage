@@ -8,7 +8,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. configure()             - columns, status filter, actions
+ * 1. configure()             - columns, status filter, actions (incl. Delete website)
  * 2. approvePagesAction()    - approve every ready page in review (spec 004)
  * 3. findNewPagesAction()    - send the website back to capture its new menu pages
  * ---------------------------------------------------------
@@ -21,6 +21,7 @@ namespace App\Filament\Resources\Websites\Tables;
 use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Exceptions\InvalidPageTransitionException;
+use App\Filament\Actions\DeleteWebsiteAction;
 use App\Models\User;
 use App\Models\Website;
 use App\Services\Review\PageReviewService;
@@ -64,6 +65,7 @@ class WebsitesTable
                 self::approvePagesAction(),
                 self::findNewPagesAction(),
                 EditAction::make(),
+                DeleteWebsiteAction::make(),
             ]);
     }
 
