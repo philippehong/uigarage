@@ -55,7 +55,7 @@ export default function FullPageDownloadButton({
             disabled={busy}
             aria-label={`Download the full ${device.label.toLowerCase()} page`}
             title="Download the full page as one image"
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-label text-ink transition-transform duration-150 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-8 shrink-0 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-label text-ink transition-transform duration-150 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
         >
             <Icon
                 aria-hidden="true"
