@@ -14,6 +14,7 @@
  * 4. Header         - title, website icon and link, live link, category groups
  * 5. DeviceTabs     - icon + label, only when the page has 2+ devices
  * 6. SiblingNav     - previous and next page of the same website
+ * 7. livePath()     - "github.com/pricing" for the live link
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*
@@ -186,11 +187,17 @@ function Header({ page, seo }: Props) {
                     href={page.liveUrl}
                     rel="nofollow noopener"
                     target="_blank"
-                    className="inline-flex items-center gap-1.5 rounded-pill underline-offset-4 hover:text-ink hover:underline"
+                    className="inline-flex min-w-0 items-center gap-1.5 rounded-pill underline-offset-4 hover:text-ink hover:underline"
                 >
-                    Visit live page
+                    {/* The live address ("github.com/pricing") tells pages of one
+                        site apart better than any title the site wrote. */}
+                    <span className="truncate">
+                        {livePath(page.website.domain, page.path)}
+                    </span>
                     <ExternalLink aria-hidden="true" className="size-4" />
-                    <span className="sr-only">(opens in a new tab)</span>
+                    <span className="sr-only">
+                        Visit live page (opens in a new tab)
+                    </span>
                 </a>
             </p>
             {page.facets.length > 0 ? (
@@ -333,4 +340,13 @@ function SiblingNav({
             ) : null}
         </nav>
     );
+}
+
+// ──────────────────────────────────────────────
+// 7. livePath()
+// ──────────────────────────────────────────────
+// "github.com" + "/pricing" reads "github.com/pricing"; the home page is
+// just the domain.
+export function livePath(domain: string, path: string): string {
+    return path === '/' || path === '' ? domain : `${domain}${path}`;
 }

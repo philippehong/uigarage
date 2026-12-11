@@ -32,6 +32,7 @@ use App\Models\Page;
 use App\Models\Section;
 use App\Models\Style;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 class PageDetailPresenter
 {
@@ -55,8 +56,11 @@ class PageDetailPresenter
         return [
             'id' => $page->id,
             'url' => PageCardPresenter::url($page),
-            'title' => $page->title ?: PageCardPresenter::label($page),
+            // Our generated title. The site's own <title> stays in the
+            // database for search and Copy to AI only.
+            'title' => Str::ucfirst(PageCardPresenter::label($page)),
             'label' => PageCardPresenter::label($page),
+            'path' => $page->path ?: '/',
             'description' => $page->description,
             'liveUrl' => $page->url,
             'type' => $page->pageType ? ['name' => $page->pageType->name, 'slug' => $page->pageType->slug] : null,
@@ -188,9 +192,9 @@ class PageDetailPresenter
             $sibling->setRelation('website', $page->website);
 
             return [
-                // The page title names the page best ("GitHub Features"); two
-                // pages can share a page type. The UI truncates long titles.
-                'label' => $sibling->title ?: ($sibling->pageType->name ?? $sibling->path),
+                // Same generated title as the cards, so prev/next and the
+                // list name a page the same way. The UI truncates long ones.
+                'label' => Str::ucfirst(PageCardPresenter::label($sibling)),
                 'url' => PageCardPresenter::url($sibling),
             ];
         };

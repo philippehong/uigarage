@@ -161,6 +161,8 @@ export type PageDetail = {
     url: string;
     title: string;
     label: string;
+    // The path on the live site ("/pricing"), shown under the heading.
+    path: string;
     description: string | null;
     liveUrl: string;
     type: { name: string; slug: string } | null;
