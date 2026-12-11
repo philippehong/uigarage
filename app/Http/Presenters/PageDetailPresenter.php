@@ -33,7 +33,6 @@ use App\Models\Section;
 use App\Models\Style;
 use App\Support\PageTitle;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Str;
 
 class PageDetailPresenter
 {
