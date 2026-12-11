@@ -1,30 +1,32 @@
 /**
  * Home
  *
- * The public home page: a centered headline, the newest published pages
- * as cards, and a way into the browse list (spec 002, FR-001).
+ * The public home page: a centered headline, the newest published
+ * websites as cards, and a way into the browse list.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Types - page props
- * 2. Home  - hero, newest pages, empty state
+ * 2. Home  - hero, newest sites, empty state
  * ---------------------------------------------------------
  *
- * Dependencies: components/public/page-card, components/public/seo
+ * Dependencies: components/public/site-card, page-card grid, seo
  * Data source: App\Http\Controllers\PublicSite\HomeController
  */
 
 import { Link } from '@inertiajs/react';
-import PageCard, { PageCardGrid } from '@/components/public/page-card';
+import { PageCardGrid } from '@/components/public/page-card';
 import Seo from '@/components/public/seo';
-import type { PageCard as PageCardData, Seo as SeoData } from '@/types/public';
+import SiteCard from '@/components/public/site-card';
+import type { Seo as SeoData, SiteCard as SiteCardData } from '@/types/public';
 
 // ──────────────────────────────────────────────
 // 1. Types
 // ──────────────────────────────────────────────
 type Props = {
-    pages: PageCardData[];
+    sites: SiteCardData[];
     total: number;
+    pageTotal: number;
     seo: SeoData;
 };
 
@@ -32,7 +34,7 @@ type Props = {
 // 2. Home
 // ──────────────────────────────────────────────
 // One filled primary action (Browse all pages), per DESIGN.md.
-export default function Home({ pages, total, seo }: Props) {
+export default function Home({ sites, pageTotal, seo }: Props) {
     return (
         <>
             <Seo seo={seo} />
@@ -56,30 +58,31 @@ export default function Home({ pages, total, seo }: Props) {
                 <section aria-labelledby="newest" className="grid gap-6">
                     <div className="flex items-baseline justify-between gap-4">
                         <h2 id="newest" className="text-h2">
-                            Newest pages
+                            Newest sites
                         </h2>
-                        {total > pages.length ? (
+                        {pageTotal > 0 ? (
                             <Link
                                 href="/pages"
                                 className="rounded-pill text-label text-ink-muted underline-offset-4 hover:text-ink hover:underline"
                             >
-                                See all {total.toLocaleString('en-US')}
+                                See all {pageTotal.toLocaleString('en-US')}{' '}
+                                {pageTotal === 1 ? 'page' : 'pages'}
                             </Link>
                         ) : null}
                     </div>
-                    {pages.length > 0 ? (
+                    {sites.length > 0 ? (
                         <PageCardGrid>
-                            {pages.map((page, index) => (
-                                <PageCard
-                                    key={page.id}
-                                    page={page}
+                            {sites.map((site, index) => (
+                                <SiteCard
+                                    key={site.id}
+                                    site={site}
                                     priority={index === 0}
                                 />
                             ))}
                         </PageCardGrid>
                     ) : (
                         <p className="rounded-lg border border-line bg-surface p-8 text-body">
-                            No pages yet. New ones are added after review.
+                            No sites yet. New ones are added after review.
                         </p>
                     )}
                 </section>

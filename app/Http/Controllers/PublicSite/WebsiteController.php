@@ -50,6 +50,7 @@ class WebsiteController extends Controller
             'website' => [
                 'name' => $website->name,
                 'domain' => $website->domain,
+                'icon' => PageCardPresenter::icon($website),
                 'description' => $website->description,
                 'industry' => $website->industry ? [
                     'name' => $website->industry->name,

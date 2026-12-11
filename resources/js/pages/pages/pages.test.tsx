@@ -39,7 +39,12 @@ const card: PageCard = {
     url: '/sites/linear/home',
     title: 'Linear home page',
     type: { name: 'Home', slug: 'home' },
-    website: { name: 'Linear', domain: 'linear.app', url: '/sites/linear' },
+    website: {
+        name: 'Linear',
+        domain: 'linear.app',
+        url: '/sites/linear',
+        icon: null,
+    },
     industry: 'Developer tools',
     image: { src: '/storage/card.webp', width: 640, height: 480 },
     alt: 'Linear home page',

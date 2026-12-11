@@ -13,6 +13,8 @@
  * 2. url()      - the page's public URL
  * 3. card()     - the card image with its size, for no layout shift
  * 4. label()    - "Acme pricing page" for titles and alt text
+ * 5. website()  - the website block every card and page header shows
+ * 6. icon()     - the website's 256x256 icon URL, or null for a letter
  * ---------------------------------------------------------
  *
  * @see resources/js/components/public/page-card.tsx - renders it
@@ -21,6 +23,7 @@
 namespace App\Http\Presenters;
 
 use App\Models\Page;
+use App\Models\Website;
 use Illuminate\Support\Str;
 
 class PageCardPresenter
@@ -39,11 +42,7 @@ class PageCardPresenter
             'url' => self::url($page),
             'title' => $page->title ?: self::label($page),
             'type' => $page->pageType ? ['name' => $page->pageType->name, 'slug' => $page->pageType->slug] : null,
-            'website' => [
-                'name' => $website->name,
-                'domain' => $website->domain,
-                'url' => route('sites.show', ['website' => $website->slug]),
-            ],
+            'website' => self::website($website),
             'industry' => $website->industry?->name,
             'image' => self::card($page),
             'alt' => self::label($page),
@@ -87,5 +86,31 @@ class PageCardPresenter
         $type = $page->pageType ? Str::lower($page->pageType->name).' ' : '';
 
         return "{$page->website->name} {$type}page";
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. website()
+    // ──────────────────────────────────────────────
+    // One shape for the website on cards and the page view, so the icon
+    // shows the same way everywhere.
+    /** @return array{name: string, domain: string, url: string, icon: string|null} */
+    public static function website(Website $website): array
+    {
+        return [
+            'name' => $website->name,
+            'domain' => $website->domain,
+            'url' => route('sites.show', ['website' => $website->slug]),
+            'icon' => self::icon($website),
+        ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. icon()
+    // ──────────────────────────────────────────────
+    // Null until websites:fetch-icons or the station finish found one. The
+    // React side then shows the website's first letter instead.
+    public static function icon(Website $website): ?string
+    {
+        return $website->icon_path ? PublicImage::url($website->icon_path) : null;
     }
 }
