@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $url
  * @property string $path
  * @property string $slug
+ * @property string|null $retake_reason why an editor asked for a new screenshot
  * @property string|null $title
  * @property int|null $page_type_id
  * @property string|null $description
@@ -61,7 +62,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<string, array{width: int, height: int, tiles: list<array{path: string, top: int, height: int}>, card?: string}>|null $images
  * @property-read Website $website
  */
-#[Fillable(['website_id', 'url', 'path', 'slug', 'title', 'page_type_id', 'description'])]
+#[Fillable(['website_id', 'url', 'path', 'slug', 'title', 'page_type_id', 'description', 'retake_reason'])]
 class Page extends Model
 {
     // ──────────────────────────────────────────────
