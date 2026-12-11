@@ -9,7 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Attributes - fillable, casts
- * 2. Relations  - website, page type, captures, sections, reviewer
+ * 2. Relations  - website, page type, captures, sections, reviewer, cutEdits
  * 3. Helpers    - capture(), isFirstPageOfWebsite(), visibleSections(), imagesFor()
  * 4. Scopes     - published(), inReview(), publiclyVisible()
  * ---------------------------------------------------------
@@ -123,6 +123,13 @@ class Page extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    // Cut lines an editor fixed on the review screen (spec 007).
+    /** @return HasMany<SectionCutEdit, $this> */
+    public function cutEdits(): HasMany
+    {
+        return $this->hasMany(SectionCutEdit::class);
     }
 
     // ──────────────────────────────────────────────

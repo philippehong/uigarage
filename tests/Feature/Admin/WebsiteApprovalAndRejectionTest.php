@@ -35,6 +35,7 @@ use App\Models\Style;
 use App\Models\User;
 use App\Models\Website;
 use App\Services\Review\PageReviewService;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
@@ -151,43 +152,55 @@ class WebsiteApprovalAndRejectionTest extends TestCase
         // Arrange
         $this->actingAs(User::factory()->editor()->create());
         [, $ready] = $this->websiteInReview();
-
-        // Act
         $component = Livewire::test(ReviewPage::class, ['record' => $ready->getRouteKey()]);
         $key = array_key_first($component->get('data.sections'));
-        $component->set("data.sections.{$key}.is_hidden", true)->call('save');
+        $reject = TestAction::make('rejectSection')->schemaComponent("sections.{$key}.sectionActions");
+
+        // Act
+        $component->callAction($reject, data: ['reason' => '']);
 
         // Assert
-        $component->assertHasErrors(["data.sections.{$key}.rejection_reason"]);
+        $component->assertHasActionErrors(['reason' => 'required']);
         $this->assertFalse($ready->sections()->sole()->is_hidden);
     }
 
-    public function test_a_rejected_section_keeps_its_reason_until_un_rejected(): void
+    public function test_reject_section_saves_at_once_and_restore_clears_the_reason(): void
     {
         // Arrange
         $this->actingAs(User::factory()->editor()->create());
         [, $ready] = $this->websiteInReview();
         $component = Livewire::test(ReviewPage::class, ['record' => $ready->getRouteKey()]);
         $key = array_key_first($component->get('data.sections'));
+        $at = "sections.{$key}.sectionActions";
 
-        // Act - reject with a reason
+        // Act - reject with a reason, no Save
         $component
-            ->set("data.sections.{$key}.is_hidden", true)
-            ->set("data.sections.{$key}.rejection_reason", 'Two sections in one, cut at the logos.')
-            ->call('save')
-            ->assertHasNoErrors();
+            ->callAction(TestAction::make('rejectSection')->schemaComponent($at), data: ['reason' => 'Two sections in one, cut at the logos.'])
+            ->assertHasNoActionErrors();
 
-        // Assert
+        // Assert - saved and mirrored in the form
         $section = $ready->sections()->sole();
         $this->assertTrue($section->is_hidden);
         $this->assertSame('Two sections in one, cut at the logos.', $section->rejection_reason);
+        $this->assertTrue($component->get("data.sections.{$key}.is_hidden"));
 
-        // Act - un-reject: the old reason must not teach the tagger anything
-        $component->set("data.sections.{$key}.is_hidden", false)->call('save');
+        // Act - restore: the old reason must not teach the tagger anything
+        $component->callAction(TestAction::make('restoreSection')->schemaComponent($at));
 
         // Assert
         $this->assertNull($section->refresh()->rejection_reason);
         $this->assertFalse($section->is_hidden);
+    }
+
+    public function test_sections_of_a_live_page_cannot_be_rejected(): void
+    {
+        // Arrange
+        $page = Page::factory()->published()->create();
+        $section = Section::factory()->for($page)->create();
+
+        // Act + Assert
+        $this->expectException(InvalidPageTransitionException::class);
+        app(PageReviewService::class)->rejectSection($page, $section->id, 'Not wanted');
     }
 
     // ──────────────────────────────────────────────

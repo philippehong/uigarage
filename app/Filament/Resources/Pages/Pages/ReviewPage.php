@@ -12,31 +12,36 @@
  * 1. Settings                  - resource and title
  * 2. mutateFormDataBeforeFill() - form state from the service
  * 3. handleRecordUpdate()       - save edits through the service
- * 4. getHeaderActions()         - View public page, Unpublish, Reject, Approve
- * 5. approveAction()            - save, then approve
+ * 4. getHeaderActions()         - View public page, Unpublish, Approve whole website
+ * 5. approveAction()            - sticky bar: save, approve, open the next page
+ * 5a. nextPageAction()          - sticky bar: open the next page, approve nothing
  * 5b. approveWebsiteAction()    - save, then approve every ready page of the site
- * 6. rejectAction()             - reason modal, then reject
  * 6b. viewPublicAction()        - opens the live public page in a new tab
  * 6c. unpublishAction()         - takes a published page back to review
- * 7. getFormActions()           - Save whenever tags are editable
+ * 7. getFormActions()           - the sticky bar
+ * 7b. saveCuts()                - called by the cut editor on the screenshot
  * 8. reviewer()                 - the signed-in admin user
+ * 9. goToNext()                 - next page in review, or the list
  * ---------------------------------------------------------
  *
  * @see App\Services\Review\PageReviewService               - save, approve, reject
+ * @see App\Services\Review\SectionCutService               - cut lines
  * @see App\Filament\Resources\Pages\Schemas\PageReviewForm - the form
  */
 
 namespace App\Filament\Resources\Pages\Pages;
 
+use App\Enums\Device;
 use App\Enums\PageStatus;
 use App\Exceptions\InvalidPageTransitionException;
+use App\Exceptions\InvalidSectionCutsException;
 use App\Filament\Resources\Pages\PageResource;
 use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
 use App\Models\User;
 use App\Services\Review\PageReviewService;
+use App\Services\Review\SectionCutService;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Contracts\Support\Htmlable;
@@ -51,6 +56,10 @@ class ReviewPage extends EditRecord
     // 1. Settings
     // ──────────────────────────────────────────────
     protected static string $resource = PageResource::class;
+
+    // Approve and next stays at the bottom of the screen while the editor
+    // scrolls the sections (spec 007).
+    public static bool $formActionsAreSticky = true;
 
     public function getTitle(): string|Htmlable
     {
@@ -94,25 +103,23 @@ class ReviewPage extends EditRecord
         return [
             $this->viewPublicAction(),
             $this->unpublishAction(),
-            $this->rejectAction(),
             $this->approveWebsiteAction(),
-            $this->approveAction(),
         ];
     }
 
     // ──────────────────────────────────────────────
     // 5. approveAction()
     // ──────────────────────────────────────────────
-    // Approve saves the form first, so an editor who fixed a tag and hit
-    // Approve does not lose the fix. Publishing then runs in the queue.
-    private function approveAction(): Action
+    // Approve saves the form first, so an editor who fixed a type and hit
+    // Approve does not lose the fix. Publishing then runs in the queue,
+    // and the next page in review opens at once (spec 007).
+    public function approveAction(): Action
     {
         return Action::make('approve')
-            ->label('Approve and publish')
+            ->label('Approve and next')
+            ->icon('heroicon-o-check')
             ->color('primary')
-            ->requiresConfirmation()
-            ->modalDescription('Images are built in the background. The page goes live once they are ready.')
-            ->visible(fn () => $this->record->status === PageStatus::InReview)
+            ->keyBindings(['mod+enter'])
             ->action(function (): void {
                 $this->save(shouldRedirect: false, shouldSendSavedNotification: false);
 
@@ -125,8 +132,22 @@ class ReviewPage extends EditRecord
                 }
 
                 Notification::make()->success()->title('Approved. Publishing has started.')->send();
-                $this->redirect(PageResource::getUrl('index'));
+                $this->goToNext();
             });
+    }
+
+    // ──────────────────────────────────────────────
+    // 5a. nextPageAction()
+    // ──────────────────────────────────────────────
+    // Skips this page without approving it. Unsaved edits are lost, the
+    // same as leaving with Cancel.
+    public function nextPageAction(): Action
+    {
+        return Action::make('nextPage')
+            ->label('Next page')
+            ->icon('heroicon-o-arrow-right')
+            ->color('gray')
+            ->action(fn () => $this->goToNext());
     }
 
     // ──────────────────────────────────────────────
@@ -164,37 +185,6 @@ class ReviewPage extends EditRecord
                 }
                 $notification->send();
 
-                $this->redirect(PageResource::getUrl('index'));
-            });
-    }
-
-    // ──────────────────────────────────────────────
-    // 6. rejectAction()
-    // ──────────────────────────────────────────────
-    // A reason is required, so the station side can learn what went wrong.
-    private function rejectAction(): Action
-    {
-        return Action::make('reject')
-            ->label('Reject')
-            ->color('danger')
-            ->outlined()
-            ->visible(fn () => $this->record->status === PageStatus::InReview)
-            ->schema([
-                Textarea::make('reason')
-                    ->label('Why is this page rejected?')
-                    ->required()
-                    ->maxLength(1000),
-            ])
-            ->action(function (array $data): void {
-                try {
-                    app(PageReviewService::class)->reject($this->record, $this->reviewer(), (string) $data['reason']);
-                } catch (InvalidPageTransitionException $exception) {
-                    Notification::make()->danger()->title('Could not reject')->body($exception->getMessage())->send();
-
-                    return;
-                }
-
-                Notification::make()->success()->title('Page rejected.')->send();
                 $this->redirect(PageResource::getUrl('index'));
             });
     }
@@ -246,18 +236,78 @@ class ReviewPage extends EditRecord
     // ──────────────────────────────────────────────
     // 7. getFormActions()
     // ──────────────────────────────────────────────
-    // Tags stay editable after review, so approved and published pages
-    // keep a Save button. Only a page still being captured is read-only.
+    // The sticky bar. In review: Approve and next, Save, Next page. Tags
+    // stay editable after review, so approved and published pages keep a
+    // Save button. Only a page still being captured is read-only.
     protected function getFormActions(): array
     {
         if (! $this->record->status->tagsAreEditable()) {
             return [$this->getCancelFormAction()->label('Back')];
         }
 
+        if ($this->record->status === PageStatus::InReview) {
+            return [
+                $this->approveAction(),
+                $this->getSaveFormAction()->label('Save')->color('gray'),
+                $this->nextPageAction(),
+            ];
+        }
+
         return [
-            $this->getSaveFormAction()->label($this->record->status === PageStatus::InReview ? 'Save edits' : 'Save changes'),
+            $this->getSaveFormAction()->label('Save changes'),
             $this->getCancelFormAction(),
         ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 7b. saveCuts()
+    // ──────────────────────────────────────────────
+    // Called from the cut editor with the sections of one device, top to
+    // bottom. Returns true when saved, so the editor leaves edit mode.
+    // Unsaved edits in the form are kept for sections that still exist.
+    /** @param array<mixed> $sections */
+    public function saveCuts(string $device, array $sections): bool
+    {
+        $deviceCase = Device::tryFrom($device);
+        if ($deviceCase === null) {
+            return false;
+        }
+
+        try {
+            $result = app(SectionCutService::class)->apply($this->record, $deviceCase, $sections, $this->reviewer());
+        } catch (InvalidSectionCutsException $exception) {
+            Notification::make()->danger()->title('Could not save the cuts')->body($exception->getMessage())->send();
+
+            return false;
+        }
+
+        $this->record->refresh()->load(['sections', 'captures']);
+        $this->refillSections();
+
+        $changes = array_filter([
+            $result['moved'] ? "{$result['moved']} moved" : null,
+            $result['split'] ? "{$result['split']} added" : null,
+            $result['merged'] ? "{$result['merged']} merged" : null,
+        ]);
+        Notification::make()->success()->title('Cuts saved.')->body($changes === [] ? 'Nothing changed.' : 'Sections: '.implode(', ', $changes).'.')->send();
+
+        return true;
+    }
+
+    // The repeater is rebuilt from the database, then each section that
+    // was already in the form gets its current (maybe unsaved) values back.
+    private function refillSections(): void
+    {
+        $items = $this->data['sections'] ?? [];
+        $inForm = collect(is_array($items) ? array_values(array_filter($items, 'is_array')) : [])
+            ->keyBy(fn (array $item) => (int) ($item['id'] ?? 0));
+
+        $sections = array_map(
+            fn (array $item) => $inForm->has($item['id']) ? [...$item, ...$inForm->get($item['id']), 'id' => $item['id']] : $item,
+            app(PageReviewService::class)->formState($this->record)['sections'],
+        );
+
+        $this->form->fill([...$this->data ?? [], 'sections' => $sections]);
     }
 
     // ──────────────────────────────────────────────
@@ -269,5 +319,17 @@ class ReviewPage extends EditRecord
         $user = auth()->user();
 
         return $user;
+    }
+
+    // ──────────────────────────────────────────────
+    // 9. goToNext()
+    // ──────────────────────────────────────────────
+    private function goToNext(): void
+    {
+        $next = app(PageReviewService::class)->nextInReview($this->record);
+
+        $this->redirect($next === null
+            ? PageResource::getUrl('index')
+            : PageResource::getUrl('review', ['record' => $next]));
     }
 }

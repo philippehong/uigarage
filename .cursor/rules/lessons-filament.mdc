@@ -66,3 +66,17 @@ After fixing, add a new entry using the format below.
 - **Rule:** A disabled field is still validated. Scope a uniqueness rule by `$operation`, or ignore the current record.
 - **Files Affected:** `app/Filament/Resources/Websites/Schemas/WebsiteForm.php`, `tests/Feature/Admin/WebsiteAndStationAdminTest.php`
 - **Date:** 2026-12-11
+
+### Custom JS in a Filament view: ship it as an Alpine component, not a `<script>`
+- **Problem:** The review screen's cut editor needed real JavaScript (drag, canvas, maths) inside a Filament form view. An inline `<script>` in a Blade view does not run again after Livewire morphs the form, and the panel does not use our Vite build.
+- **Root Cause:** Livewire replaces the view's HTML on every update; scripts in it are not executed. Filament panels load their own prebuilt assets.
+- **Fix:** Write the code as an ES module with `export default function cutEditor(config) { return {...} }` in `resources/js/filament/`, register it with `FilamentAsset::register([AlpineComponent::make('cut-editor', resource_path(...))], package: 'app')`, run `php artisan filament:assets` (copies it to `public/js/app/components/`, committed), and use `x-load x-load-src="{{ FilamentAsset::getAlpineComponentSrc('cut-editor', 'app') }}" x-data="cutEditor({...})"`. Pure helpers are named exports, so Vitest imports the same file. Give the element a `wire:key` that changes with the saved data, so Alpine starts fresh after a save. A test checks the public copy matches the source.
+- **Files Affected:** `resources/js/filament/cut-editor.js`, `public/js/app/components/cut-editor.js`, `app/Providers/AppServiceProvider.php`, `resources/views/filament/review/master-preview.blade.php`
+- **Date:** 2026-12-11
+
+### `TestAction` cannot find an action that is hidden
+- **Problem:** `assertActionHidden(TestAction::make('restoreSection')->schemaComponent(...))` failed with `Action [restoreSection] not found in schema`.
+- **Root Cause:** An action whose `visible()` is false inside a schema `Actions` component is not registered, so the test helper cannot look it up.
+- **Fix:** Assert the visible state after the change instead (call Reject, then call Restore), or check the saved data.
+- **Files Affected:** `tests/Feature/Admin/WebsiteApprovalAndRejectionTest.php`
+- **Date:** 2026-12-11

@@ -11,7 +11,7 @@
  * ---------------------------------------------------------
  * 1. write()            - the transaction: page fields, sections, counts
  * 2. writeSection()     - one section row plus its pivots
- * 3. syncKeywords()     - approved keywords attach, unknown ones stay pending
+ * 3. syncKeywords()     - every keyword attaches, approved (spec 007)
  * 4. syncColors()       - background, accent and tone buckets
  * 5. lookups()          - slug to id maps, loaded once per result
  * ---------------------------------------------------------
@@ -123,7 +123,9 @@ class StationResultWriter
         /** @var SectionType $type */
         $type = $this->types->get($data['section_type']);
         $keywords = array_values(collect((array) ($data['keywords'] ?? []))->map(fn ($keyword) => Str::lower(trim((string) $keyword)))->filter()->unique()->all());
-        $pending = array_values(array_filter($keywords, fn (string $keyword) => ! $this->keywordIds->has($keyword)));
+        // Keywords are approved automatically since spec 007: nobody types
+        // or checks them on the review screen any more.
+        $pending = [];
 
         $lowConfidence = ConfidenceRules::lowConfidenceFields(
             array_values((array) ($data['uncertain_fields'] ?? [])),
@@ -147,7 +149,7 @@ class StationResultWriter
             'landmark' => $data['landmark'] ?? null,
             'uncertain_fields' => $data['uncertain_fields'] ?? null,
             'low_confidence_fields' => $lowConfidence,
-            'pending_keywords' => $pending === [] ? null : $pending,
+            'pending_keywords' => null,
         ]);
 
         $section->styles()->sync(
@@ -162,8 +164,8 @@ class StationResultWriter
     // ──────────────────────────────────────────────
     // 3. syncKeywords()
     // ──────────────────────────────────────────────
-    // Only approved keywords attach. New ones wait on the section as
-    // pending_keywords for an editor, so the public list stays clean.
+    // Every keyword attaches. A new one is created as approved, and one
+    // still pending from before spec 007 is approved now.
     /** @param list<string> $keywords */
     private function syncKeywords(Section $section, array $keywords): void
     {
@@ -217,9 +219,14 @@ class StationResultWriter
 
         $this->styleIds = Style::query()->pluck('id', 'slug');
         $this->colorIds = ColorBucket::query()->pluck('id', 'slug');
-        $this->keywordIds = Keyword::query()
-            ->where('status', KeywordStatus::Approved)
-            ->whereIn('name', $sectionCollection->pluck('keywords')->flatten()->map(fn ($keyword) => Str::lower(trim((string) $keyword)))->unique())
-            ->pluck('id', 'name');
+        $names = $sectionCollection->pluck('keywords')->flatten()->map(fn ($keyword) => Str::lower(trim((string) $keyword)))->filter()->unique();
+        $this->keywordIds = $names->mapWithKeys(function (string $name) {
+            $keyword = Keyword::query()->firstOrCreate(['slug' => Str::slug($name) ?: md5($name)], ['name' => $name, 'status' => KeywordStatus::Approved]);
+            if ($keyword->status !== KeywordStatus::Approved) {
+                $keyword->update(['status' => KeywordStatus::Approved]);
+            }
+
+            return [$name => $keyword->id];
+        });
     }
 }

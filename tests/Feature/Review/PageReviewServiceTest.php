@@ -72,16 +72,17 @@ class PageReviewServiceTest extends TestCase
         $this->assertArrayNotHasKey('description', $section->ai_suggestions);
     }
 
-    public function test_kept_pending_keywords_become_approved(): void
+    public function test_keywords_sent_by_a_caller_become_approved(): void
     {
-        // Arrange
+        // Arrange - the review screen no longer sends keywords (spec 007),
+        // but a caller that does still gets them approved.
         $page = Page::factory()->inReview()->create();
         Section::factory()->for($page)->create(['pending_keywords' => ['glowing border']]);
         $state = $this->service->formState($page);
-        $this->assertSame(['glowing border'], $state['sections'][0]['keywords']);
+        $this->assertArrayNotHasKey('keywords', $state['sections'][0]);
 
         // Act
-        $state['sections'][0]['keywords'][] = 'Bento Grid';
+        $state['sections'][0]['keywords'] = ['glowing border', 'Bento Grid'];
         $this->service->saveEdits($page, $state, false);
 
         // Assert

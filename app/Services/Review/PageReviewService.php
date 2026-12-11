@@ -19,6 +19,8 @@
  * 7. unpublish()      - published -> in_review, off the public site
  * 8. retake()         - back to the station for a new screenshot
  * 9. findNewPages()   - queue a website to capture the menu pages it lacks
+ * 10. rejectSection() / restoreSection() - one section, saved at once
+ * 11. nextInReview()  - the page "Approve and next" and "Next page" open
  * ---------------------------------------------------------
  *
  * @see App\Filament\Resources\Pages\Pages\ReviewPage - the screen
@@ -50,12 +52,12 @@ class PageReviewService
     // ──────────────────────────────────────────────
     // 1. formState()
     // ──────────────────────────────────────────────
-    // Keywords shown to the editor are the approved ones plus the pending
-    // suggestions, so they can keep or drop each one in a single field.
+    // Sections only carry what the review screen edits (spec 007): type,
+    // name and the reject state.
     /** @return array<string, mixed> */
     public function formState(Page $page): array
     {
-        $page->loadMissing(['website.styles', 'sections.styles', 'sections.keywords']);
+        $page->loadMissing(['website.styles', 'sections']);
 
         return [
             'page_type_id' => $page->page_type_id,
@@ -70,9 +72,6 @@ class PageReviewService
                 'id' => $section->id,
                 'section_type_id' => $section->section_type_id,
                 'title' => $section->title,
-                'description' => $section->description,
-                'styles' => $section->styles->pluck('id')->all(),
-                'keywords' => $this->keywordNames($section),
                 'is_hidden' => $section->is_hidden,
                 'rejection_reason' => $section->rejection_reason,
             ])->values()->all(),
@@ -151,6 +150,12 @@ class PageReviewService
             }
         };
 
+        // The review screen no longer shows section styles, keywords or
+        // descriptions (spec 007): style belongs to the website and keywords
+        // come from capture. A field missing from the form is left as it is,
+        // so saving never wipes them.
+        $sends = fn (string $field): bool => array_key_exists($field, $data);
+
         $newStyles = collect((array) ($data['styles'] ?? []))->map(fn ($id) => (int) $id)->sort()->values()->all();
         $oldStyles = $section->styles->pluck('id')->sort()->values()->all();
         $newKeywords = collect((array) ($data['keywords'] ?? []))->map(fn ($name) => Str::lower(trim((string) $name)))->filter()->unique()->sort()->values()->all();
@@ -158,27 +163,38 @@ class PageReviewService
 
         $remember('section_type_id', $section->section_type_id, (int) ($data['section_type_id'] ?? $section->section_type_id));
         $remember('title', $section->title, $data['title'] ?? null);
-        $remember('description', $section->description, $data['description'] ?? null);
-        $remember('styles', $oldStyles, $newStyles);
-        $remember('keywords', $oldKeywords, $newKeywords);
+        if ($sends('description')) {
+            $remember('description', $section->description, $data['description']);
+        }
+        if ($sends('styles')) {
+            $remember('styles', $oldStyles, $newStyles);
+        }
+        if ($sends('keywords')) {
+            $remember('keywords', $oldKeywords, $newKeywords);
+        }
 
         // A rejected section is hidden and keeps the editor's reason, which
         // `review:lessons` turns into lessons for the tagger. Un-rejecting
         // clears the reason, so it never teaches the wrong thing.
-        $isRejected = (bool) ($data['is_hidden'] ?? false);
-        $reason = trim((string) ($data['rejection_reason'] ?? ''));
+        $isRejected = (bool) ($data['is_hidden'] ?? $section->is_hidden);
+        $reason = trim((string) ($data['rejection_reason'] ?? $section->rejection_reason ?? ''));
 
         $section->fill([
             'section_type_id' => (int) ($data['section_type_id'] ?? $section->section_type_id),
             'title' => $data['title'] ?? null,
-            'description' => $data['description'] ?? null,
+            'description' => $sends('description') ? $data['description'] : $section->description,
             'is_hidden' => $isRejected,
             'rejection_reason' => $isRejected && $reason !== '' ? $reason : null,
             'ai_suggestions' => $suggestions === [] ? null : $suggestions,
-            'pending_keywords' => null,
         ])->save();
 
-        $section->styles()->sync(array_slice($newStyles, 0, 3));
+        if ($sends('styles')) {
+            $section->styles()->sync(array_slice($newStyles, 0, 3));
+        }
+
+        if (! $sends('keywords')) {
+            return;
+        }
 
         // An editor is trusted: a keyword they keep or type becomes an
         // approved keyword.
@@ -192,6 +208,7 @@ class PageReviewService
         })->pluck('id')->all();
 
         $section->keywords()->sync($keywordIds);
+        $section->update(['pending_keywords' => null]);
     }
 
     // ──────────────────────────────────────────────
@@ -343,6 +360,57 @@ class PageReviewService
         $website->find_new_pages = true;
         $website->status = WebsiteStatus::Queued;
         $website->save();
+    }
+
+    // ──────────────────────────────────────────────
+    // 10. rejectSection() / restoreSection()
+    // ──────────────────────────────────────────────
+    // One button per section (spec 007) replaces the old toggle, so the
+    // change is saved at once instead of waiting for Save. On a live page
+    // the visible sections are fixed by its images, so it is refused.
+    public function rejectSection(Page $page, int $sectionId, string $reason): Section
+    {
+        if (trim($reason) === '') {
+            throw new InvalidPageTransitionException('Rejecting a section needs a reason.');
+        }
+
+        return $this->setSectionRejection($page, $sectionId, trim($reason));
+    }
+
+    public function restoreSection(Page $page, int $sectionId): Section
+    {
+        return $this->setSectionRejection($page, $sectionId, null);
+    }
+
+    private function setSectionRejection(Page $page, int $sectionId, ?string $reason): Section
+    {
+        if (! $page->status->tagsAreEditable() || $page->status->sectionsAreLocked()) {
+            throw new InvalidPageTransitionException("Sections cannot be rejected or restored while the page is {$page->status->label()}. Unpublish it first.");
+        }
+
+        /** @var Section $section */
+        $section = $page->sections()->findOrFail($sectionId);
+        $section->update(['is_hidden' => $reason !== null, 'rejection_reason' => $reason]);
+
+        return $section;
+    }
+
+    // ──────────────────────────────────────────────
+    // 11. nextInReview()
+    // ──────────────────────────────────────────────
+    // The queue order of the review list: oldest submitted first. The next
+    // page comes after this one in that order, wrapping to the start, so
+    // "Next page" walks the whole queue. Null when nothing else is waiting.
+    public function nextInReview(Page $current): ?Page
+    {
+        $queue = Page::query()->inReview()->whereKeyNot($current->id)->orderBy('submitted_at')->orderBy('id');
+
+        $after = (clone $queue)->where(function ($query) use ($current) {
+            $query->where('submitted_at', '>', $current->submitted_at)
+                ->orWhere(fn ($same) => $same->where('submitted_at', $current->submitted_at)->where('id', '>', $current->id));
+        })->first();
+
+        return $after ?? $queue->first();
     }
 
     private function ensureInReview(Page $page): void
