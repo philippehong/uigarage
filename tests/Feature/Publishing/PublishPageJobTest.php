@@ -15,6 +15,7 @@
  * 4. test_a_failure_keeps_the_page_approved_with_a_reason
  * 5. test_publishing_twice_rewrites_the_same_files
  * 6. test_a_page_image_failure_publishes_nothing
+ * 7. Website status - queued or capturing is kept
  * ---------------------------------------------------------
  */
 
@@ -35,6 +36,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PublishPageJobTest extends TestCase
@@ -51,6 +53,8 @@ class PublishPageJobTest extends TestCase
         Storage::fake('public');
 
         $this->page = Page::factory()->approved()->create();
+        // Captured and reviewed: the station is done with this website.
+        $this->page->website->forceFill(['status' => WebsiteStatus::InReview])->save();
         Capture::factory()->for($this->page)->create([
             'device' => Device::Desktop,
             'master_path' => 'sites/1/pages/1/captures/desktop/master.png',
@@ -217,5 +221,39 @@ class PublishPageJobTest extends TestCase
             $this->assertNull($this->page->fresh()?->images);
             $this->assertNull($section->fresh()?->published_at);
         }
+    }
+
+    // ──────────────────────────────────────────────
+    // 7. Website status
+    // ──────────────────────────────────────────────
+    // Publishing one page while the station is queued for (a retake) or
+    // capturing the same website must not take that work away.
+    /** @return array<string, array{0: WebsiteStatus, 1: WebsiteStatus}> */
+    public static function websiteStatuses(): array
+    {
+        return [
+            'queued for a retake stays queued' => [WebsiteStatus::Queued, WebsiteStatus::Queued],
+            'capturing stays capturing' => [WebsiteStatus::Capturing, WebsiteStatus::Capturing],
+            'in review becomes published' => [WebsiteStatus::InReview, WebsiteStatus::Published],
+        ];
+    }
+
+    #[DataProvider('websiteStatuses')]
+    public function test_publishing_keeps_a_website_the_station_is_working_on(WebsiteStatus $before, WebsiteStatus $after): void
+    {
+        // Arrange
+        $website = $this->page->website;
+        $website->forceFill(['status' => $before])->save();
+        Section::factory()->for($this->page)->create();
+        $this->mock(SectionImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->andReturn([]));
+        $this->mock(PageImageBuilder::class, fn (MockInterface $mock) => $mock->shouldReceive('build')->andReturn([]));
+
+        // Act
+        PublishPageJob::dispatchSync($this->page->id);
+
+        // Assert
+        $this->assertSame(PageStatus::Published, $this->page->fresh()?->status);
+        $this->assertSame($after, $website->fresh()?->status);
+        $this->assertNotNull($website->fresh()?->published_at);
     }
 }

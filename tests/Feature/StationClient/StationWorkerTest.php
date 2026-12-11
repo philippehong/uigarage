@@ -35,6 +35,8 @@ class StationWorkerTest extends TestCase
             'uigarage.role' => 'station',
             'uigarage.station.server_url' => 'https://ui.test',
             'uigarage.station.token' => 'ugs_test',
+            // Off unless a test turns it on: a local .env may set it.
+            'uigarage.station.ai_driver' => 'none',
         ]);
 
         $this->master = tempnam(sys_get_temp_dir(), 'master').'.png';
