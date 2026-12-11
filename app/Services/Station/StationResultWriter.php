@@ -33,6 +33,7 @@ use App\Models\Section;
 use App\Models\SectionType;
 use App\Models\Style;
 use App\Support\ConfidenceRules;
+use App\Support\PageTitle;
 use App\Support\SectionBoxes;
 use App\Support\SlugAllocator;
 use Illuminate\Support\Collection;
@@ -85,7 +86,10 @@ class StationResultWriter
                 $lowConfidence += $this->writeSection($page, $section, $slugs[$index]);
             }
 
-            $page->title = $result['title'] ?? $page->title;
+            // The site's HTML title is kept as-is; the name we show is our
+            // own ("GitHub Pricing"), unless an editor chose one (PageTitle).
+            $keepName = PageTitle::isCustom($page);
+            $page->original_title = $result['title'] ?? $page->original_title;
             $page->page_type_id = $result['page_type'] !== null
                 ? PageType::where('slug', $result['page_type'])->value('id')
                 : $page->page_type_id;
@@ -93,6 +97,9 @@ class StationResultWriter
             $page->tagger_driver = $result['tagger']['driver'];
             $page->tagger_model = $result['tagger']['model'];
             $page->prompt_version = $result['tagger']['prompt_version'];
+            // After page_type_id, so an id-like URL can fall back to the type.
+            $page->load(['website', 'pageType']);
+            $page->title = $keepName ? $page->title : PageTitle::for($page);
             $page->low_confidence_count = $lowConfidence;
             $page->status = PageStatus::InReview;
             $page->submitted_at = now();

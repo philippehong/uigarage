@@ -31,6 +31,7 @@ use App\Models\Keyword;
 use App\Models\Page;
 use App\Models\Section;
 use App\Models\Style;
+use App\Support\PageTitle;
 use Illuminate\Database\Eloquent\Collection;
 
 class PageDetailPresenter
@@ -55,7 +56,7 @@ class PageDetailPresenter
         return [
             'id' => $page->id,
             'url' => PageCardPresenter::url($page),
-            'title' => $page->title ?: PageCardPresenter::label($page),
+            'title' => PageTitle::display($page),
             'label' => PageCardPresenter::label($page),
             'description' => $page->description,
             'liveUrl' => $page->url,
@@ -188,9 +189,9 @@ class PageDetailPresenter
             $sibling->setRelation('website', $page->website);
 
             return [
-                // The page title names the page best ("GitHub Features"); two
-                // pages can share a page type. The UI truncates long titles.
-                'label' => $sibling->title ?: ($sibling->pageType->name ?? $sibling->path),
+                // The page name ("GitHub Features") names it best; two pages
+                // can share a page type. The UI truncates long names.
+                'label' => PageTitle::display($sibling),
                 'url' => PageCardPresenter::url($sibling),
             ];
         };

@@ -241,7 +241,7 @@ class PageViewTest extends TestCase
         $first = $this->publishedPage(['title' => 'Home page'], $website);
         Page::factory()->inReview()->for($website)->create();
         $middle = $this->publishedPage(['title' => null], $website);
-        $middle->forceFill(['page_type_id' => PageType::factory()->create(['name' => 'Pricing'])->id])->save();
+        $middle->forceFill(['path' => '/pricing', 'page_type_id' => PageType::factory()->create(['name' => 'Pricing'])->id])->save();
         $last = $this->publishedPage(['title' => 'About us'], $website);
         $this->publishedPage([], Website::factory()->published()->create());
 
@@ -254,6 +254,7 @@ class PageViewTest extends TestCase
 
         $this->get($this->urlOf($first))->assertInertia(fn (Assert $inertia) => $inertia
             ->where('page.siblings.previous', null)
-            ->where('page.siblings.next.label', 'Pricing'));
+            // No name saved: the default, website name plus URL name
+            ->where('page.siblings.next.label', "{$website->name} Pricing"));
     }
 }

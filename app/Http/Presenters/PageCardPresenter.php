@@ -24,6 +24,7 @@ namespace App\Http\Presenters;
 
 use App\Models\Page;
 use App\Models\Website;
+use App\Support\PageTitle;
 use Illuminate\Support\Str;
 
 class PageCardPresenter
@@ -43,7 +44,7 @@ class PageCardPresenter
             // The path on the live site ("/pricing"), shown on the website
             // page where every card has the same site name.
             'path' => $page->path ?: '/',
-            'title' => $page->title ?: self::label($page),
+            'title' => PageTitle::display($page),
             'type' => $page->pageType ? ['name' => $page->pageType->name, 'slug' => $page->pageType->slug] : null,
             'website' => self::website($website),
             'industry' => $website->industry?->name,

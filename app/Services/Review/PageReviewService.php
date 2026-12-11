@@ -34,6 +34,7 @@ use App\Models\Page;
 use App\Models\Section;
 use App\Models\User;
 use App\Models\Website;
+use App\Support\PageTitle;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -93,6 +94,9 @@ class PageReviewService
         DB::transaction(function () use ($page, $data, $includeWebsite, $lockSections) {
             $page->page_type_id = $data['page_type_id'] ?? $page->page_type_id;
             $page->description = $data['description'] ?? null;
+            // An empty name goes back to the default ("GitHub Pricing").
+            $page->load(['website', 'pageType']);
+            $page->title = filled($data['title'] ?? null) ? trim((string) $data['title']) : PageTitle::for($page);
             $page->save();
 
             // Website fields are only edited from the first page of a site

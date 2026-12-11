@@ -25,6 +25,7 @@ use App\Http\Presenters\PageCardPresenter;
 use App\Http\Presenters\PageDetailPresenter;
 use App\Models\Page;
 use App\Models\Website;
+use App\Support\PageTitle;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -58,7 +59,8 @@ class PageController extends Controller
         $sections = $page->visibleSections()->map(fn ($section) => Str::lower($section->sectionType->name))->unique()->take(4)->implode(', ');
 
         return [
-            'title' => Str::ucfirst($label),
+            // "GitHub Pricing page design"; the layout adds " - UI Garage".
+            'title' => PageTitle::seo($page),
             'description' => Str::limit($page->description ?: "The {$label}, captured from the live site and split into sections".($sections !== '' ? ": {$sections}." : '.'), 155),
             'canonical' => PageCardPresenter::url($page),
             'noindex' => false,
@@ -67,7 +69,7 @@ class PageController extends Controller
                 ['label' => 'Home', 'href' => route('home')],
                 ['label' => 'Pages', 'href' => route('pages.index')],
                 ['label' => $page->website->name, 'href' => route('sites.show', ['website' => $page->website->slug])],
-                ['label' => $page->pageType->name ?? ($page->title ?: $page->slug), 'href' => null],
+                ['label' => PageTitle::pageName((string) $page->path, $page->pageType?->name, $page->website->name), 'href' => null],
             ],
         ];
     }

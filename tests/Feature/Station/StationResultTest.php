@@ -55,6 +55,9 @@ class StationResultTest extends TestCase
         $this->assertSame(PageStatus::InReview, $page->status);
         $this->assertSame('pricing', $page->pageType?->slug);
         $this->assertSame('claude-cli', $page->tagger_driver);
+        // Our own name, not the site's HTML title, which is kept aside
+        $this->assertSame('Linear Pricing', $page->title);
+        $this->assertSame('Pricing | Linear', $page->original_title);
         $this->assertNotNull($page->submitted_at);
 
         $sections = $page->sections()->get();
@@ -69,6 +72,20 @@ class StationResultTest extends TestCase
         $navbar = $sections[0];
         $roles = $navbar->colorBuckets->mapWithKeys(fn ($bucket) => [$bucket->pivot->role => $bucket->slug])->all();
         $this->assertSame(['background' => 'black', 'accent' => 'purple', 'tone' => 'dark'], $roles);
+    }
+
+    public function test_a_page_name_chosen_by_an_editor_survives_a_recapture(): void
+    {
+        // Arrange
+        $headers = $this->stationHeaders();
+        $page = $this->claimedPage();
+        $page->forceFill(['title' => 'Linear Plans', 'original_title' => 'Pricing | Linear'])->save();
+
+        // Act
+        $this->postJson("/api/station/pages/{$page->id}/result", $this->validResult(), $headers)->assertOk();
+
+        // Assert
+        $this->assertSame('Linear Plans', $page->refresh()->title);
     }
 
     public function test_every_section_box_is_saved_full_width(): void

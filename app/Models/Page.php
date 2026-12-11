@@ -41,7 +41,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $url
  * @property string $path
  * @property string $slug
- * @property string|null $title
+ * @property string|null $title our display name ("GitHub Pricing"), see App\Support\PageTitle
+ * @property string|null $original_title the site's own HTML title
  * @property int|null $page_type_id
  * @property string|null $description
  * @property PageStatus $status
@@ -61,7 +62,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<string, array{width: int, height: int, tiles: list<array{path: string, top: int, height: int}>, card?: string}>|null $images
  * @property-read Website $website
  */
-#[Fillable(['website_id', 'url', 'path', 'slug', 'title', 'page_type_id', 'description'])]
+#[Fillable(['website_id', 'url', 'path', 'slug', 'title', 'original_title', 'page_type_id', 'description'])]
 class Page extends Model
 {
     // ──────────────────────────────────────────────
