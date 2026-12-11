@@ -77,7 +77,18 @@ export function FontList({ fonts }: { fonts: GuideFont[] }) {
                     key={font.slug}
                     className="grid gap-1 rounded-lg border border-line bg-surface p-5"
                 >
-                    <p className="text-h3">{font.name}</p>
+                    {/* System fonts have no page: they say nothing
+                        about a design. */}
+                    {font.source === 'system' ? (
+                        <p className="text-h3">{font.name}</p>
+                    ) : (
+                        <Link
+                            href={`/fonts/${font.slug}`}
+                            className="w-fit rounded-pill text-h3 underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+                        >
+                            {font.name}
+                        </Link>
+                    )}
                     <p className="text-caption text-ink-muted">
                         {[
                             SOURCE_LABELS[font.source] ?? font.source,

@@ -66,17 +66,6 @@ class BrowseFilters
     // A guard against absurd URLs: nobody picks 20 colours on purpose.
     private const MAX_VALUES = 20;
 
-    // Font menu groups, in this order (spec 006 US2).
-    private const FONT_SOURCES = [
-        'google' => 'Google Fonts',
-        'adobe' => 'Adobe Fonts',
-        'fontshare' => 'Fontshare',
-        'bunny' => 'Bunny Fonts',
-        'self_hosted' => 'Self-hosted',
-        'system' => 'System fonts',
-        'unknown' => 'Other',
-    ];
-
     /** @var Collection<int, PageType> */
     public Collection $types;
 
@@ -518,7 +507,8 @@ class BrowseFilters
             ->pluck('total', 'font_id');
 
         // Sorted by source, then name, so the menu shows each source once.
-        $order = array_flip(array_keys(self::FONT_SOURCES));
+        // Font menu groups follow Font::SOURCE_LABELS order (spec 006 US2).
+        $order = array_flip(array_keys(Font::SOURCE_LABELS));
 
         return array_values(Font::query()
             ->whereIn('id', $counts->keys())
@@ -527,7 +517,7 @@ class BrowseFilters
             ->map(fn (Font $font) => [
                 'slug' => $font->slug,
                 'name' => $font->name,
-                'group' => self::FONT_SOURCES[$font->source] ?? 'Other',
+                'group' => Font::SOURCE_LABELS[$font->source] ?? 'Other',
                 'count' => (int) $counts[$font->id],
             ])->all());
     }

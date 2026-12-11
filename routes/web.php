@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\MasterImageController;
+use App\Http\Controllers\PublicSite\FontController;
 use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
 use App\Http\Controllers\PublicSite\PageController;
@@ -17,6 +18,9 @@ Route::get('/', HomeController::class)->name('home');
 Route::get('pages', PageBrowseController::class)->name('pages.index');
 Route::get('pages/{pageType:slug}', PageBrowseController::class)->name('pages.type');
 Route::get('sites', SiteBrowseController::class)->name('sites.index');
+// Sites using one font (spec 006, US5). System fonts and fonts only on
+// sites in review answer 404 in the controller.
+Route::get('fonts/{font:slug}', FontController::class)->name('fonts.show');
 Route::get('sites/{website:slug}', WebsiteController::class)->name('sites.show');
 
 // Site style guide (spec 006). Declared before the page route, or

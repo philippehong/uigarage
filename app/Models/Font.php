@@ -41,6 +41,17 @@ class Font extends Model
 
     public const ROLES = ['heading', 'body', 'button', 'code', 'other'];
 
+    // How each source is named on the site (filters, font pages).
+    public const SOURCE_LABELS = [
+        'google' => 'Google Fonts',
+        'adobe' => 'Adobe Fonts',
+        'fontshare' => 'Fontshare',
+        'bunny' => 'Bunny Fonts',
+        'self_hosted' => 'Self-hosted',
+        'system' => 'System fonts',
+        'unknown' => 'Other',
+    ];
+
     /** @return array<string, string> */
     protected function casts(): array
     {

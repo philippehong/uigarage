@@ -76,9 +76,9 @@
 
 ## Phase 7: User Story 5 - Sites using a font or colour (P5, PR 6, branch `feature/font-pages`)
 
-- [ ] T037 [US5] `FontController` (`/fonts/{font}`, 404 rules, noindex under 3, 24 per page) + `pages/fonts/show.tsx`; tests
-- [ ] T038 [US5] Guide links: font names → `/fonts/{slug}`, colours → `/sites?color={bucket}`; Vitest
-- [ ] T039 [US5] Sitemap lists indexable font pages; test
+- [x] T037 [US5] `FontController` (`/fonts/{font}`, 404 rules, noindex under 3, 24 per page) + `pages/fonts/show.tsx`; tests
+- [x] T038 [US5] Guide links: font names → `/fonts/{slug}`, colours → `/sites?color={bucket}`; Vitest
+- [ ] T039 [US5] (Open: the app has no sitemap yet. Add font pages when the sitemap is built.) Sitemap lists indexable font pages; test
 
 ## Phase 8: Polish (each PR)
 
