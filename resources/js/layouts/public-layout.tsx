@@ -7,7 +7,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. PublicLayout - header, main, footer
- * 2. TopBar       - logo, nav, account link
+ * 2. TopBar       - logo, nav, site search, account link
  * ---------------------------------------------------------
  *
  * Used by: app.tsx for home, pages/* and sites/*
@@ -15,6 +15,7 @@
 
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { NavSearch } from '@/components/public/site-search';
 
 // ──────────────────────────────────────────────
 // 1. PublicLayout
@@ -44,9 +45,12 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
 // ──────────────────────────────────────────────
 // 2. TopBar
 // ──────────────────────────────────────────────
-// Signed-in people get a link to their account instead of Log in.
+// Signed-in people get a link to their account instead of Log in. The
+// site search sits in the bar on every page but home, which has its own
+// big search. On phones it drops to a second row so it stays usable.
 function TopBar() {
     const { auth } = usePage().props;
+    const showSearch = usePage().url.split('?')[0] !== '/';
 
     return (
         <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
@@ -73,6 +77,12 @@ function TopBar() {
                     </Link>
                 </nav>
                 <span className="flex-1" />
+                {showSearch ? (
+                    <NavSearch
+                        placement="bar"
+                        className="hidden max-w-sm sm:flex"
+                    />
+                ) : null}
                 {auth.user ? (
                     <Link
                         href="/dashboard"
@@ -89,6 +99,11 @@ function TopBar() {
                     </Link>
                 )}
             </div>
+            {showSearch ? (
+                <div className="px-6 pb-3 sm:hidden">
+                    <NavSearch placement="row" />
+                </div>
+            ) : null}
         </header>
     );
 }

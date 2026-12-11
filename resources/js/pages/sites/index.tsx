@@ -1,7 +1,7 @@
 /**
  * Sites browse list
  *
- * The public list at /sites (spec 004): a search box, the same filter bar
+ * The public list at /sites (spec 004): the same filter bar
  * as /pages, a grid of site cards and Previous / Next links. Handles
  * loading (skeletons), empty and full states.
  *
@@ -24,7 +24,6 @@ import { PageCardGrid, SkeletonGrid } from '@/components/public/page-card';
 import Pagination from '@/components/public/pagination';
 import Seo from '@/components/public/seo';
 import SiteCard from '@/components/public/site-card';
-import SiteSearch from '@/components/public/site-search';
 import { useNavigating } from '@/hooks/use-navigating';
 import { clearHref } from '@/lib/browse-url';
 import type {
@@ -55,15 +54,10 @@ export default function SitesIndex({ sites, filters, search, seo }: Props) {
                     <Crumbs items={seo.breadcrumbs} />
                     <h1 className="text-h1">Sites</h1>
                     <p className="max-w-prose text-body-l text-ink-muted">
-                        Real websites in the library. Search by name or
-                        industry, or filter by style and color.
+                        Real websites in the library. Search by name or industry
+                        from the top bar, or filter by style and color.
                     </p>
                 </div>
-                <SiteSearch
-                    filters={filters.active}
-                    search={search}
-                    className="max-w-xl"
-                />
                 <FilterBar
                     filters={filters}
                     total={sites.total}
