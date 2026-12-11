@@ -135,7 +135,7 @@ function TopBar() {
                 ) : null}
                 {auth.user ? (
                     <Link
-                        href="/dashboard"
+                        href="/account"
                         className="shrink-0 rounded-pill px-4 py-2 text-label whitespace-nowrap text-ink hover:bg-surface-muted"
                     >
                         Account

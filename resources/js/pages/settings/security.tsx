@@ -1,12 +1,24 @@
+/**
+ * Account > Security
+ *
+ * Password, two-factor sign-in and passkeys, each in its own card.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. Security - Password card (form), two-factor and passkeys cards
+ * ---------------------------------------------------------
+ *
+ * Layout: layouts/account-layout.tsx (inside PublicLayout)
+ * Data source: App\Http\Controllers\Settings\SecurityController
+ */
+
 import { Form, Head } from '@inertiajs/react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/security';
+import { AccountCard } from '@/layouts/account-layout';
 /* @chisel-passkeys */
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
 import ManagePasskeys from '@/components/manage-passkeys';
@@ -28,17 +40,12 @@ export default function Security(props: Props) {
 
     return (
         <>
-            <Head title="Security settings" />
+            <Head title="Security" />
 
-            <h1 className="sr-only">Security settings</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Update password"
-                    description="Ensure your account is using a long, random password to stay secure"
-                />
-
+            <AccountCard
+                title="Password"
+                description="Use a long password you don't use anywhere else."
+            >
                 <Form
                     {...SecurityController.update.form()}
                     options={{
@@ -59,7 +66,7 @@ export default function Security(props: Props) {
                             currentPasswordInput.current?.focus();
                         }
                     }}
-                    className="space-y-6"
+                    className="grid gap-5"
                 >
                     {({ errors, processing }) => (
                         <>
@@ -115,42 +122,39 @@ export default function Security(props: Props) {
                                 />
                             </div>
 
-                            <div className="flex items-center gap-4">
-                                <Button
+                            <div>
+                                <button
+                                    type="submit"
                                     disabled={processing}
                                     data-test="update-password-button"
+                                    className="inline-flex h-10 items-center rounded-pill border border-line px-4 text-label text-ink hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none disabled:opacity-60"
                                 >
-                                    Save
-                                </Button>
+                                    Save password
+                                </button>
                             </div>
                         </>
                     )}
                 </Form>
-            </div>
+            </AccountCard>
 
             {/* @chisel-2fa */}
-            <ManageTwoFactor
-                canManageTwoFactor={props.canManageTwoFactor}
-                requiresConfirmation={props.requiresConfirmation}
-                twoFactorEnabled={props.twoFactorEnabled}
-            />
+            <AccountCard>
+                <ManageTwoFactor
+                    canManageTwoFactor={props.canManageTwoFactor}
+                    requiresConfirmation={props.requiresConfirmation}
+                    twoFactorEnabled={props.twoFactorEnabled}
+                />
+            </AccountCard>
             {/* @end-chisel-2fa */}
 
             {/* @chisel-passkeys */}
-            <ManagePasskeys
-                canManagePasskeys={props.canManagePasskeys}
-                passkeys={props.passkeys}
-            />
+            <AccountCard>
+                <ManagePasskeys
+                    canManagePasskeys={props.canManagePasskeys}
+                    passkeys={props.passkeys}
+                />
+            </AccountCard>
             {/* @end-chisel-passkeys */}
         </>
     );
 }
-
-Security.layout = {
-    breadcrumbs: [
-        {
-            title: 'Security settings',
-            href: edit(),
-        },
-    ],
-};

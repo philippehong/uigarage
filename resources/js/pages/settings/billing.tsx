@@ -21,7 +21,6 @@ import { Head, Link, router } from '@inertiajs/react';
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import Heading from '@/components/heading';
 
 // ──────────────────────────────────────────────
 // 1. Types
@@ -44,15 +43,7 @@ export default function Billing({ billing, prices }: Props) {
     return (
         <>
             <Head title="Billing" />
-            <h1 className="sr-only">Billing</h1>
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Plan and billing"
-                    description="Your plan, card and invoices"
-                />
-                <StateCard billing={billing} prices={prices} />
-            </div>
+            <StateCard billing={billing} prices={prices} />
         </>
     );
 }

@@ -61,6 +61,9 @@ Route::middleware(['auth', 'pro', 'throttle:60,1'])->prefix('downloads')->name('
     Route::get('pages/{page}/{device}', [CleanDownloadController::class, 'page'])->whereNumber('page')->name('page');
 });
 
+// "Account" in the top bar. A stable address, whatever the first tab is.
+Route::middleware('auth')->get('account', fn () => redirect('/settings/profile'))->name('account');
+
 // Saves (spec 009, US3). Reading needs an account; changes need Pro.
 // Collections are private: the controllers answer 404 for anyone else's.
 Route::middleware(['auth', 'flag:saves'])->prefix('saved')->name('saved.')->group(function () {
@@ -93,7 +96,9 @@ Route::middleware('throttle:120,1')->prefix('search')->name('search.')->group(fu
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    // Sign-in lands here (Fortify home). The starter dashboard is gone, so
+    // people go back to the site; Account is one click away in the top bar.
+    Route::redirect('dashboard', '/')->name('dashboard');
 
     // Clean HD masters for the review screen. The controller also checks
     // the admin role: auth alone would let any member in.

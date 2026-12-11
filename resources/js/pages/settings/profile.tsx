@@ -1,15 +1,28 @@
+/**
+ * Account > Profile
+ *
+ * Name and email (approved Account design), the email check note, and
+ * Delete account.
+ *
+ * Table of Contents:
+ * ---------------------------------------------------------
+ * 1. Profile - Profile card (form) and the Delete account card
+ * ---------------------------------------------------------
+ *
+ * Layout: layouts/account-layout.tsx (inside PublicLayout)
+ * Data source: App\Http\Controllers\Settings\ProfileController
+ */
+
 import { Form, Head, usePage } from '@inertiajs/react';
 /* @chisel-email-verification */
 import { Link } from '@inertiajs/react';
 /* @end-chisel-email-verification */
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/profile';
+import { AccountCard } from '@/layouts/account-layout';
 import type { Auth } from '@/types';
 /* @chisel-email-verification */
 import { send } from '@/routes/verification';
@@ -32,117 +45,90 @@ export default function Profile(
 ) {
     const { auth } = usePage<PageProps>().props;
 
+    // Name and email side by side from tablet up (approved Account
+    // design). Save is a quiet pill: the page has no loud action.
     return (
         <>
-            <Head title="Profile settings" />
+            <Head title="Profile" />
 
-            <h1 className="sr-only">Profile settings</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Profile"
-                    description="Update your name and email address"
-                />
-
+            <AccountCard title="Profile">
                 <Form
                     {...ProfileController.update.form()}
                     options={{
                         preserveScroll: true,
                     }}
-                    className="space-y-6"
+                    className="grid gap-5"
                 >
                     {({ processing, errors }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
+                            <div className="grid gap-5 sm:grid-cols-2">
+                                <div className="grid content-start gap-2">
+                                    <Label htmlFor="name">Name</Label>
+                                    <Input
+                                        id="name"
+                                        defaultValue={auth.user.name}
+                                        name="name"
+                                        required
+                                        autoComplete="name"
+                                    />
+                                    <InputError message={errors.name} />
+                                </div>
 
-                                <Input
-                                    id="name"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.name}
-                                    name="name"
-                                    required
-                                    autoComplete="name"
-                                    placeholder="Full name"
-                                />
-
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.name}
-                                />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.email}
-                                    name="email"
-                                    required
-                                    autoComplete="username"
-                                    placeholder="Email address"
-                                />
-
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.email}
-                                />
+                                <div className="grid content-start gap-2">
+                                    <Label htmlFor="email">Email</Label>
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        defaultValue={auth.user.email}
+                                        name="email"
+                                        required
+                                        autoComplete="username"
+                                    />
+                                    <InputError message={errors.email} />
+                                </div>
                             </div>
 
                             {/* @chisel-email-verification */}
                             {mustVerifyEmail &&
                                 auth.user.email_verified_at === null && (
-                                    <div>
-                                        <p className="-mt-4 text-sm text-muted-foreground">
-                                            Your email address is unverified.{' '}
+                                    <div className="grid gap-1 text-small text-ink-muted">
+                                        <p>
+                                            Your email is not confirmed yet.{' '}
                                             <Link
                                                 href={send()}
                                                 as="button"
-                                                className="decoration-neutral-300 dark:decoration-neutral-500 text-foreground underline underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current!"
+                                                className="text-ink underline underline-offset-4"
                                             >
-                                                Click here to re-send the
-                                                verification email.
+                                                Send the email again
                                             </Link>
                                         </p>
 
                                         {status ===
                                             'verification-link-sent' && (
-                                            <div className="text-green-600 mt-2 text-sm font-medium">
-                                                A new verification link has been
-                                                sent to your email address.
-                                            </div>
+                                            <p className="text-ink">
+                                                Sent. Check your inbox.
+                                            </p>
                                         )}
                                     </div>
                                 )}
                             {/* @end-chisel-email-verification */}
 
-                            <div className="flex items-center gap-4">
-                                <Button
+                            <div>
+                                <button
+                                    type="submit"
                                     disabled={processing}
                                     data-test="update-profile-button"
+                                    className="inline-flex h-10 items-center rounded-pill border border-line px-4 text-label text-ink hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none disabled:opacity-60"
                                 >
-                                    Save
-                                </Button>
+                                    Save changes
+                                </button>
                             </div>
                         </>
                     )}
                 </Form>
-            </div>
+            </AccountCard>
 
             <DeleteUser />
         </>
     );
 }
-
-Profile.layout = {
-    breadcrumbs: [
-        {
-            title: 'Profile settings',
-            href: edit(),
-        },
-    ],
-};
