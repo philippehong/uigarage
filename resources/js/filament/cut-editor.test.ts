@@ -19,6 +19,8 @@ import { describe, expect, it } from 'vitest';
 import {
     addSection,
     findBands,
+    gapAt,
+    joinGaps,
     isDirty,
     linesOf,
     mergeAt,
@@ -332,7 +334,7 @@ describe('gaps', () => {
         expect(removed[1]).toMatchObject({
             kind: 'gap',
             id: null,
-            removedId: 2,
+            removedIds: [2],
         });
         expect(removedIds(removed)).toEqual([2]);
         expect(
@@ -345,5 +347,35 @@ describe('gaps', () => {
             id: null,
             section_type_id: 7,
         });
+    });
+
+    it('joins a removed section with the gap next to it into one gap', () => {
+        // Arrange - menu bar missed (0-60), then the hero is removed
+        const gapped = withGaps(
+            [{ ...segments[0], top: 60 }, segments[1], segments[2]],
+            400,
+        );
+
+        // Act
+        const removed = removeSegment(gapped, 1);
+
+        // Assert - one gap 0-100 that remembers the hero, then features
+        expect(removed).toHaveLength(3);
+        expect(removed[0]).toMatchObject({ kind: 'gap', top: 0, bottom: 100 });
+        expect(removedIds(removed)).toEqual([1]);
+
+        // Removing features too makes one gap 0-300 with both ids
+        const both = removeSegment(removed, 1);
+        expect(both).toHaveLength(2);
+        expect(both[0]).toMatchObject({ kind: 'gap', top: 0, bottom: 300 });
+        expect(removedIds(both)).toEqual([1, 2]);
+    });
+
+    it('finds the gap under a point', () => {
+        const gapped = withGaps([{ ...segments[0], top: 60 }], 100);
+
+        expect(gapAt(gapped, 30)).toBe(0);
+        expect(gapAt(gapped, 80)).toBe(-1);
+        expect(joinGaps(gapped)).toEqual(gapped);
     });
 });

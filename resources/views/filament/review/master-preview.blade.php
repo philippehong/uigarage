@@ -153,7 +153,7 @@
                                     Cancel
                                 </button>
                                 <span style="font-size: 0.8125rem; opacity: 0.75">
-                                    Drag a line to move it. Click inside a section to cut it. x merges two sections. Remove deletes a section. Striped areas are in no section: add one there.
+                                    Drag a line to move it. Click inside a section to cut it. x merges two sections. Remove deletes a section. Striped areas are in no section: click one to add a section there.
                                     <span x-text="snapStatus"></span>
                                 </span>
                             </div>
@@ -225,12 +225,23 @@
                                         }"
                                         style="position: absolute; left: 0; right: 0; pointer-events: none"
                                     >
-                                        <div style="position: absolute; left: 0.25rem; top: 0.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem">
+                                        {{-- z-index 3 keeps labels and buttons above the
+                                             cut lines (z-index 2), so a line on a short
+                                             section never covers them. --}}
+                                        <div style="position: absolute; left: 0.25rem; top: 0.25rem; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem">
                                             <span
-                                                x-text="isGap(segment) ? segment.label : (number(index) + '. ' + segment.label + (segment.hidden ? ' (rejected)' : ''))"
-                                                x-bind:style="isGap(segment) ? { background: 'rgb(220, 38, 38)', color: '#fff' } : { background: 'var(--primary-500)', color: '#16150f' }"
-                                                style="border-radius: 9999px; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600"
+                                                x-show="! isGap(segment)"
+                                                x-text="number(index) + '. ' + segment.label + (segment.hidden ? ' (rejected)' : '')"
+                                                style="border-radius: 9999px; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600; background: var(--primary-500); color: #16150f"
                                             ></span>
+                                            <button
+                                                type="button"
+                                                x-show="isGap(segment)"
+                                                title="Add a section over this area"
+                                                x-on:pointerdown.stop
+                                                x-on:click.stop="add(index)"
+                                                style="pointer-events: auto; border-radius: 9999px; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600; background: rgb(220, 38, 38); color: #fff; cursor: pointer"
+                                            >Not in any section</button>
                                             <button
                                                 type="button"
                                                 x-show="isGap(segment)"
@@ -282,7 +293,7 @@
                                         x-on:keydown.down.prevent="nudge(index, $event.shiftKey ? 10 : 1)"
                                         x-on:keydown.delete.prevent="merge(index)"
                                         x-on:keydown.backspace.prevent="merge(index)"
-                                        style="position: absolute; left: 0; right: 0; height: 14px; margin-top: -7px; cursor: row-resize; display: flex; align-items: center; outline-offset: 2px"
+                                        style="position: absolute; z-index: 2; left: 0; right: 0; height: 14px; margin-top: -7px; cursor: row-resize; display: flex; align-items: center; outline-offset: 2px"
                                     >
                                         <div style="height: 3px; width: 100%; background: var(--primary-500); box-shadow: 0 0 0 1px rgba(22, 21, 15, 0.6)"></div>
                                         <button
