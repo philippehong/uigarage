@@ -51,9 +51,10 @@ class PagesRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('review')
-                    ->label('Review')
-                    ->url(fn (Page $record) => PageResource::getUrl('review', ['record' => $record]))
-                    ->visible(fn (Page $record) => $record->status === PageStatus::InReview),
+                    // Review while in review, Edit once reviewed (tags stay
+                    // editable on live pages), Open when there is nothing to edit.
+                    ->label(fn (Page $record) => PageResource::actionLabel($record))
+                    ->url(fn (Page $record) => PageResource::getUrl('review', ['record' => $record])),
             ]);
     }
 }

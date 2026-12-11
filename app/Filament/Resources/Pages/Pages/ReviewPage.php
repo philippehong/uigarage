@@ -18,7 +18,7 @@
  * 6. rejectAction()             - reason modal, then reject
  * 6b. viewPublicAction()        - opens the live public page in a new tab
  * 6c. unpublishAction()         - takes a published page back to review
- * 7. getFormActions()           - Save only while in review
+ * 7. getFormActions()           - Save whenever tags are editable
  * 8. reviewer()                 - the signed-in admin user
  * ---------------------------------------------------------
  *
@@ -54,10 +54,12 @@ class ReviewPage extends EditRecord
 
     public function getTitle(): string|Htmlable
     {
-        // "Review Acme home page" reads better than "Review Acme /".
+        // "Review Acme home page" reads better than "Review Acme /". After
+        // review the same screen is for edits, so the verb changes.
         $page = $this->record->path === '/' ? 'home page' : $this->record->path;
+        $verb = $this->record->status === PageStatus::InReview ? 'Review' : 'Edit';
 
-        return "Review {$this->record->website->name} {$page}";
+        return "{$verb} {$this->record->website->name} {$page}";
     }
 
     // ──────────────────────────────────────────────
@@ -244,15 +246,16 @@ class ReviewPage extends EditRecord
     // ──────────────────────────────────────────────
     // 7. getFormActions()
     // ──────────────────────────────────────────────
-    // A page that left review is read-only, so it has no Save button.
+    // Tags stay editable after review, so approved and published pages
+    // keep a Save button. Only a page still being captured is read-only.
     protected function getFormActions(): array
     {
-        if ($this->record->status !== PageStatus::InReview) {
+        if (! $this->record->status->tagsAreEditable()) {
             return [$this->getCancelFormAction()->label('Back')];
         }
 
         return [
-            $this->getSaveFormAction()->label('Save edits'),
+            $this->getSaveFormAction()->label($this->record->status === PageStatus::InReview ? 'Save edits' : 'Save changes'),
             $this->getCancelFormAction(),
         ];
     }

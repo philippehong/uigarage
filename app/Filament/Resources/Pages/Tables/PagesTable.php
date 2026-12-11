@@ -59,7 +59,9 @@ class PagesTable
             ->recordUrl(fn (Page $record) => PageResource::getUrl('review', ['record' => $record]))
             ->recordActions([
                 Action::make('review')
-                    ->label(fn (Page $record) => $record->status === PageStatus::InReview ? 'Review' : 'Open')
+                    // Review while in review, Edit once reviewed (tags stay
+                    // editable on live pages), Open when there is nothing to edit.
+                    ->label(fn (Page $record) => PageResource::actionLabel($record))
                     ->url(fn (Page $record) => PageResource::getUrl('review', ['record' => $record])),
             ]);
     }

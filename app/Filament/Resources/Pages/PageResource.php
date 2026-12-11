@@ -12,6 +12,7 @@
  * 2. form()/table() - delegated to Schemas/ and Tables/
  * 3. canCreate()    - pages only come from the station
  * 4. getPages()     - queue list and the review screen
+ * 5. actionLabel()  - Review, Edit or Open, for row buttons
  * ---------------------------------------------------------
  *
  * @see App\Filament\Resources\Pages\Pages\ReviewPage - the review screen
@@ -89,5 +90,18 @@ class PageResource extends Resource
             'index' => ListPages::route('/'),
             'review' => ReviewPage::route('/{record}/review'),
         ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. actionLabel()
+    // ──────────────────────────────────────────────
+    // One label rule for every table that links to the review screen.
+    public static function actionLabel(Page $page): string
+    {
+        return match (true) {
+            $page->status === PageStatus::InReview => 'Review',
+            $page->status->tagsAreEditable() => 'Edit',
+            default => 'Open',
+        };
     }
 }
