@@ -51,7 +51,9 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
         // A minmax(0,1fr) column keeps each row as wide as the
         // panel. A plain grid row grows to its longest text and pushes the
         // Copy button out of view.
-        <ol className="grid grid-cols-[minmax(0,1fr)] gap-1">
+        // Compact rows (28px buttons, 4px padding) so a long page's list
+        // fits on screen without scrolling the panel.
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
             {sections.map((section) => {
                 const image = section.images[device];
                 const payload = section.copy[device];
@@ -61,7 +63,7 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
                     <li
                         key={section.slug}
                         className={cn(
-                            'flex min-w-0 items-center gap-2 rounded-md p-2 transition-colors duration-150',
+                            'flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 transition-colors duration-150',
                             activeSlug === section.slug
                                 ? 'bg-brand-soft'
                                 : 'hover:bg-surface-muted',
@@ -87,12 +89,14 @@ export function SectionRows({ sections, device, activeSlug, onPick }: Props) {
                                     imageUrl={image.src}
                                     payload={payload}
                                     label={name}
+                                    className="h-7 w-7"
                                 />
                                 <CopyToAiButton
                                     imageUrl={image.src}
                                     payload={payload}
                                     label={name}
                                     compact
+                                    className="h-7 w-7"
                                 />
                             </>
                         ) : null}
@@ -112,7 +116,7 @@ export default function SectionList(props: Props) {
             aria-label="Sections on this page"
             className="sticky top-24 hidden max-h-[calc(100vh-7rem)] overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-surface p-3 lg:block"
         >
-            <div className="flex items-center justify-between gap-2 pb-2 pl-2">
+            <div className="flex items-center justify-between gap-2 pb-1 pl-2">
                 <h2 className="text-label text-ink-muted">
                     {props.sections.length}{' '}
                     {props.sections.length === 1 ? 'section' : 'sections'}

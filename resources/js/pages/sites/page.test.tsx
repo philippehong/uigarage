@@ -189,6 +189,20 @@ describe('PageView', () => {
         ).toBeGreaterThan(0);
     });
 
+    it('keeps section rows and their buttons compact', () => {
+        render(<PageView page={page()} seo={seo} />);
+        const row = screen
+            .getByText('2 sections')
+            .closest('nav')
+            ?.querySelector('li');
+
+        expect(row?.className).toContain('py-1');
+        row?.querySelectorAll('button').forEach((button) => {
+            expect(button.className).toContain('h-7');
+            expect(button.className).not.toContain('h-9');
+        });
+    });
+
     it('highlights a section row on hover unless it is active', () => {
         render(<PageView page={page()} seo={seo} />);
         const row = screen
