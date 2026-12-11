@@ -25,6 +25,7 @@ import {
     classifyBlock,
     MAX_SECTIONS,
     groupBlocks,
+    isFilterBar,
     isTitleOnly,
     mergeIntroBlocks,
     mergeSameType,
@@ -738,6 +739,36 @@ describe('isTitleOnly', () => {
                 }),
             ),
         ).toBe(false);
+    });
+});
+
+describe('isFilterBar', () => {
+    const tabs = (top, overrides = {}) =>
+        block({
+            top,
+            height: 48,
+            headings: [],
+            text: 'All Corporate Engineering Industry Product',
+            textLength: 42,
+            buttons: 5,
+            ...overrides,
+        });
+
+    it('joins blog filter tabs to the post list below (stripe.com/blog)', () => {
+        const tidy = tidyBlocks([content(0), tabs(1000), content(1100)]);
+
+        expect(tops(tidy)).toEqual([
+            [0, 900],
+            [1000, 1000],
+        ]);
+    });
+
+    it('is not a block with a heading, pictures or a tall body', () => {
+        expect(isFilterBar(tabs(1000))).toBe(true);
+        expect(isFilterBar(tabs(1000, { headings: ['Blog'] }))).toBe(false);
+        expect(isFilterBar(tabs(1000, { images: 6 }))).toBe(false);
+        expect(isFilterBar(tabs(1000, { height: 300 }))).toBe(false);
+        expect(isFilterBar(tabs(1000, { buttons: 1 }))).toBe(false);
     });
 });
 

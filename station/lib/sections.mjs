@@ -17,6 +17,7 @@
  * 4. mergeIntroBlocks() - join heading-only and tiny strips to a neighbour
  *    blockKey()       - one id per (merged) block, for structures
  *    isTitleOnly()    - a heading or eyebrow with nothing else
+ *    isFilterBar()    - a row of tabs or filter chips, joins what it sorts
  *    tidyBlocks()     - after mergeIntroBlocks(): taller title-only
  *                       blocks and empty spacers join a neighbour, so
  *                       no section is only a small title
@@ -330,6 +331,8 @@ export const TIDY = {
     titleMaxText: 320,
     eyebrowMaxText: 80,
     spacerMaxPx: 450,
+    filterBarMaxPx: 120,
+    filterBarMaxText: 160,
 };
 
 const isLandmarkBlock = (block) =>
@@ -360,6 +363,25 @@ export function isTitleOnly(block) {
         !hasMedia(block) &&
         block.buttons <= TIDY.titleMaxButtons &&
         block.inputs === 0
+    );
+}
+
+// A row of short tabs or filter chips with no heading ("All, Corporate,
+// Engineering, Product" above a blog list). It only sorts the content
+// under it, so it joins that content like a title does. Many buttons, so
+// isTitleOnly() would not take it.
+export function isFilterBar(block) {
+    const items = block.buttons + block.links;
+    return (
+        !block.isFirst &&
+        !isLandmarkBlock(block) &&
+        block.headings.length === 0 &&
+        items >= 2 &&
+        block.height <= TIDY.filterBarMaxPx &&
+        block.textLength > 0 &&
+        block.textLength <= TIDY.filterBarMaxText &&
+        !hasMedia(block) &&
+        block.inputs <= 1
     );
 }
 
@@ -394,7 +416,10 @@ export function tidyBlocks(input) {
         const isClosingCta = block.buttons > 0 && next && isFooterBlock(next);
         // Two titles joined still make a title (two headings, nothing
         // else), so the pair carries on down to the content.
-        const isTitle = isTitleOnly(block) || block.isTitlePair === true;
+        const isTitle =
+            isTitleOnly(block) ||
+            isFilterBar(block) ||
+            block.isTitlePair === true;
         if (isTitle && !isClosingCta) {
             if (next && !isFooterBlock(next)) {
                 list[index + 1] = {
