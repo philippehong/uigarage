@@ -10,7 +10,8 @@
  * 2. cleanPageUrl()      - drop query, hash and trailing slash; null when off-site
  * 3. PRIORITY_PATTERNS   - paths we want first, in order
  * 4. localePrefix()      - "/au" when the home page redirected to a locale
- * 5. pickPagesToCapture()- known pages, then main-navigation pages (fallback: ranked links)
+ * 5. pickPagesToCapture()- known pages, key pages, then main-navigation pages (fallback: ranked links)
+ *    isLanguageCopy()    - /fr, /de: the same site in another language
  * 6. pageTypeFromPath()  - page type slug guessed from the URL path
  * 7. homeUrlFor()        - the page the station explores the site from
  * 8. withTrailingSlash() - the same address with a final slash
@@ -138,6 +139,36 @@ export function pathWithoutLocale(url, prefix) {
 // Paths are compared without the locale, so "/" and "/au" are one page.
 const NAV_MAX_DEPTH = 2;
 
+// Pages every site should have when they exist, taken before the menu
+// fills the cap. Webflow's menu has 20+ feature pages, which used to push
+// out Pricing, Customers and Blog.
+const KEY_PAGES = [
+    /^\/pricing$/,
+    /^\/(customers|case-studies|stories)$/,
+    /^\/enterprise$/,
+    /^\/(blog|news)$/,
+    /^\/(contact|contact-us|contact-sales)$/,
+];
+
+// Feature pages look alike, so a few are enough.
+const FEATURE_PAGE = /^\/(feature|features|product|products)\/[^/]+$/;
+const MAX_FEATURE_PAGES = 8;
+
+// webflow.com/fr is the home page in French. Only real language codes
+// count, so a page like /ai or /go is never dropped.
+const LANGUAGE_CODES = new Set(
+    'ar bg cs da de el en es et fi fr he hi hr hu id it ja ko lt lv ms nb nl no pl pt ro ru sk sl sr sv th tr uk vi zh'.split(
+        ' ',
+    ),
+);
+
+export function isLanguageCopy(path) {
+    const first = path.split('/').filter(Boolean)[0] ?? '';
+    const match = /^([a-z]{2})(?:[-_][a-z]{2,4})?$/i.exec(first);
+
+    return match !== null && LANGUAGE_CODES.has(match[1].toLowerCase());
+}
+
 export function pickPagesToCapture(
     knownUrls,
     foundUrls,
@@ -153,10 +184,17 @@ export function pickPagesToCapture(
         skipPaths.map((path) => pathWithoutLocale(path, prefix)),
     );
 
+    let features = 0;
     const add = (url) => {
         const key = pathWithoutLocale(url, prefix);
         if (seen.has(key) || chosen.length >= max) {
             return;
+        }
+        if (FEATURE_PAGE.test(key)) {
+            if (features >= MAX_FEATURE_PAGES) {
+                return;
+            }
+            features += 1;
         }
         seen.add(key);
         chosen.push(url);
@@ -164,15 +202,28 @@ export function pickPagesToCapture(
 
     knownUrls.forEach(add);
 
+    const usable = (url) => {
+        const path = pathWithoutLocale(url, prefix);
+
+        return !SKIP_PATTERN.test(path) && !isLanguageCopy(path);
+    };
+
     const nav = navUrls.filter((url) => {
         const path = pathWithoutLocale(url, prefix);
         const depth = path.split('/').filter(Boolean).length;
 
-        return (
-            path !== '/' && depth <= NAV_MAX_DEPTH && !SKIP_PATTERN.test(path)
-        );
+        return path !== '/' && depth <= NAV_MAX_DEPTH && usable(url);
     });
     if (nav.length > 0) {
+        const everywhere = [...nav, ...foundUrls.filter(usable)];
+        KEY_PAGES.forEach((pattern) => {
+            const url = everywhere.find((link) =>
+                pattern.test(pathWithoutLocale(link, prefix)),
+            );
+            if (url) {
+                add(url);
+            }
+        });
         nav.forEach(add);
 
         return chosen;
@@ -186,7 +237,12 @@ export function pickPagesToCapture(
             );
             return { url, path, order, rank };
         })
-        .filter((link) => link.rank !== -1 && !SKIP_PATTERN.test(link.path))
+        .filter(
+            (link) =>
+                link.rank !== -1 &&
+                !SKIP_PATTERN.test(link.path) &&
+                !isLanguageCopy(link.path),
+        )
         .sort((a, b) => a.rank - b.rank || a.order - b.order);
 
     ranked.forEach((link) => add(link.url));
@@ -214,7 +270,7 @@ const PAGE_TYPE_RULES = [
     [/^\/(careers|jobs)$/, 'careers'],
     [/^\/(integrations|marketplace)$/, 'integrations'],
     [
-        /^\/(product|products|features|platform|enterprise|security|solutions)(\/[^/]+)?$/,
+        /^\/(product|products|feature|features|platform|enterprise|security|solutions)(\/[^/]+)?$/,
         'product-and-features',
     ],
     [/^\/docs(\/|$)/, 'docs'],
