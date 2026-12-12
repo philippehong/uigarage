@@ -12,7 +12,8 @@
  * ---------------------------------------------------------
  * 1. Fixture - a 1,200 px master with a blank band at 520-579
  * 2. Fixes   - overlap cut in the blank band, dry run changes nothing,
- *              hero starts below a navbar that floats over it
+ *              hero starts below a navbar that floats over it, a strip
+ *              with content joins its neighbours, a blank strip stays
  * 3. Skips   - hand-cut device, published page, clean page
  * ---------------------------------------------------------
  */
@@ -124,6 +125,43 @@ class SectionsFixOverlapsTest extends TestCase
         [$navbar, $hero] = $this->boxes($page);
         $this->assertSame(['y' => 0, 'height' => 90], ['y' => $navbar['y'], 'height' => $navbar['height']]);
         $this->assertSame(['y' => 90, 'height' => 430], ['y' => $hero['y'], 'height' => $hero['height']]);
+    }
+
+    public function test_a_strip_with_content_joins_its_neighbours(): void
+    {
+        // Arrange - sections 0-480 and 600-1200: rows 480-519 are content
+        // (a button under the hero), 520-579 blank, so the line goes to 550
+        $page = $this->pageWithOverlap();
+        $sections = $page->sections()->orderBy('position')->get();
+        $sections[0]->update(['boxes' => ['desktop' => ['x' => 0, 'y' => 0, 'width' => 360, 'height' => 480]]]);
+        $sections[1]->update(['boxes' => ['desktop' => ['x' => 0, 'y' => 600, 'width' => 360, 'height' => 600]]]);
+
+        // Act
+        $this->artisan('sections:fix-overlaps', ['--dry-run' => true])
+            ->expectsOutputToContain('Would fix 1 overlap(s) on 1 page(s).')
+            ->assertSuccessful();
+        $this->artisan('sections:fix-overlaps')->assertSuccessful();
+
+        // Assert
+        [$upper, $lower] = $this->boxes($page);
+        $this->assertSame(550, $upper['y'] + $upper['height']);
+        $this->assertSame(['y' => 550, 'height' => 650], ['y' => $lower['y'], 'height' => $lower['height']]);
+    }
+
+    public function test_a_blank_strip_stays(): void
+    {
+        // Arrange - the only strip is the blank band 520-579
+        $page = $this->pageWithOverlap();
+        $sections = $page->sections()->orderBy('position')->get();
+        $sections[0]->update(['boxes' => ['desktop' => ['x' => 0, 'y' => 0, 'width' => 360, 'height' => 520]]]);
+        $sections[1]->update(['boxes' => ['desktop' => ['x' => 0, 'y' => 580, 'width' => 360, 'height' => 620]]]);
+
+        // Act + Assert
+        $this->artisan('sections:fix-overlaps', ['--dry-run' => true])
+            ->expectsOutputToContain('Would fix 0 overlap(s) on 0 page(s).')
+            ->assertSuccessful();
+        $this->artisan('sections:fix-overlaps')->assertSuccessful();
+        $this->assertSame(580, $this->boxes($page)[1]['y']);
     }
 
     // ──────────────────────────────────────────────

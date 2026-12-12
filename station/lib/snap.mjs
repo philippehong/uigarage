@@ -20,6 +20,8 @@
  *                      (onlyOverlaps: fix overlapping pairs and nothing else)
  * 5. trimTopNested() - a box that starts at the top of a bigger one (a
  *                      navbar over the hero): the bigger one starts below it
+ * 6. fillGaps()      - a strip between sections that has content joins
+ *                      its neighbours, split at its widest blank band
  * ---------------------------------------------------------
  *
  * Used by: station/capture.mjs (after buildSections, once per device) and
@@ -42,6 +44,7 @@ export const SNAP = {
     keepPx: 40,
     maxOverlapPx: 8,
     maxGapPx: 160,
+    maxFillPx: 400,
 };
 
 // ──────────────────────────────────────────────
@@ -238,4 +241,86 @@ export function trimTopNested(sections, device) {
     }
 
     return trimmed;
+}
+
+// ──────────────────────────────────────────────
+// 6. fillGaps()
+// ──────────────────────────────────────────────
+// A strip that belongs to no section is lost from every crop. On
+// raycast.com it held the hero's "Introducing Raycast MCP" button, a
+// changelog version label, and on phones the company card under a story.
+// A strip with content is split at its widest blank band: the part above
+// joins the section above, the part below joins the section below. With
+// no blank band it joins the section above. A navbar never grows, so
+// under a navbar the whole strip joins the section below. The strip after
+// the last section joins it. Blank strips stay as they are, and so do
+// strips over maxFillPx: those are usually a block the station did not
+// find on this device, and a neighbour would get the wrong label.
+// Example: hero ends 957, next starts 1180, button rows 957-970, blank
+// 971-1179: the line moves to 1075, the middle of the blank band.
+export function fillGaps(sections, device, rows) {
+    const placed = sections
+        .filter((section) => section.boxes[device])
+        .sort((a, b) => a.boxes[device].y - b.boxes[device].y);
+    const isContent = (row) => row && !row.flat;
+    let filled = 0;
+    let above = null;
+    let reach = 0;
+
+    for (let index = 0; index <= placed.length; index++) {
+        const below = placed[index] ?? null;
+        const to = below ? below.boxes[device].y : rows.length;
+        const from = reach;
+
+        if (
+            above &&
+            to - from > SNAP.maxOverlapPx &&
+            to - from <= SNAP.maxFillPx
+        ) {
+            const strip = rows.slice(from, to);
+            if (strip.filter(isContent).length >= 2) {
+                let cut = to;
+                if (below && above.section_type === 'navbar') {
+                    cut = from;
+                } else if (below) {
+                    let best = null;
+                    let start = null;
+                    for (let row = 0; row <= strip.length; row++) {
+                        if (row < strip.length && !isContent(strip[row])) {
+                            start ??= row;
+                            continue;
+                        }
+                        if (
+                            start !== null &&
+                            (!best || row - start > best.size)
+                        ) {
+                            best = { start, size: row - start };
+                        }
+                        start = null;
+                    }
+                    if (best && best.size >= SNAP.minBandPx) {
+                        cut = from + best.start + Math.floor(best.size / 2);
+                    }
+                }
+
+                const upper = above.boxes[device];
+                upper.height = cut - upper.y;
+                if (below && cut < to) {
+                    const lower = below.boxes[device];
+                    lower.height = lower.y + lower.height - cut;
+                    lower.y = cut;
+                }
+                filled++;
+            }
+        }
+
+        if (!below) break;
+        const box = below.boxes[device];
+        if (box.y + box.height >= reach) {
+            reach = box.y + box.height;
+            above = below;
+        }
+    }
+
+    return filled;
 }
