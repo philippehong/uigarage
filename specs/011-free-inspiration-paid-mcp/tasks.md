@@ -31,10 +31,10 @@ One PR per phase, merged before the next starts. Every task ships with its test.
 - [x] T030 Sitemap + JSON-LD for section type pages. Test.
 
 ## Phase 4: US5 AI answers (PR 4, `feature/ai-search-visibility`)
-- [ ] T019 `/llms.txt` (built from data, cached). Test.
-- [ ] T020 Markdown twin `/sites/{website}/{page}.md` + `Link` canonical header. Test: content type, 404 unpublished.
-- [ ] T021 `robots.txt`: AI crawler allow list, private disallows, llms.txt line. Test.
-- [ ] T022 Visible TLDR summary on page view. Vitest.
+- [x] T019 `/llms.txt` (built from data, cached). Test.
+- [x] T020 Markdown twin `/sites/{website}/{page}.md` + `Link` canonical header. Test: content type, 404 unpublished.
+- [x] T021 `robots.txt`: AI crawler allow list, private disallows, llms.txt line. Test.
+- [x] T022 Visible TLDR summary on page view. Vitest. (already shown under the heading since PR #28)
 
 ## Phase 5: US6 cross-promotion (PR 5, `feature/cross-promo`)
 - [ ] T023 Mockup of the cross-promo card (Hallmark, Emil Kowalski skills, review-animations). Wait for Philippe's OK.

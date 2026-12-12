@@ -11,6 +11,7 @@ use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\LandingPageController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
 use App\Http\Controllers\PublicSite\PageController;
+use App\Http\Controllers\PublicSite\PageMarkdownController;
 use App\Http\Controllers\PublicSite\SearchController;
 use App\Http\Controllers\PublicSite\SectionTypeController;
 use App\Http\Controllers\PublicSite\SiteBrowseController;
@@ -30,6 +31,8 @@ Route::get('/', HomeController::class)->name('home');
 // names it (spec 006 T039). public/robots.txt was removed for this.
 Route::get('sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('robots.txt', [SitemapController::class, 'robots'])->name('robots');
+// For AI answer engines (spec 011, US5).
+Route::get('llms.txt', [SitemapController::class, 'llms'])->name('llms');
 // The IndexNow key file, proof that pings come from us (spec 011).
 Route::get('indexnow-key.txt', [SitemapController::class, 'indexNowKey'])->name('indexnow.key');
 Route::get('pages', PageBrowseController::class)->name('pages.index');
@@ -55,6 +58,11 @@ Route::middleware('flag:style-guides')->group(function () {
         ->whereIn('format', ['design-md', 'tailwind', 'css', 'json'])
         ->name('sites.style-guide.download');
 });
+// The Markdown twin for AI crawlers and agents (spec 011, FR-022).
+// Declared first: the page route would read "pricing.md" as a slug.
+Route::get('sites/{website:slug}/{page:slug}.md', PageMarkdownController::class)
+    ->scopeBindings()
+    ->name('sites.page.markdown');
 Route::get('sites/{website:slug}/{page:slug}', PageController::class)
     ->scopeBindings()
     ->name('sites.page');

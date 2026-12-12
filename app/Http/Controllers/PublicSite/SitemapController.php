@@ -9,7 +9,8 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. sitemap() - the XML, cached for an hour
- * 2. robots()  - allow everything, name the sitemap
+ * 2. robots()  - allow public paths for all and named AI crawlers
+ * 2b. llms()   - /llms.txt, cached for an hour
  * 3. indexNowKey() - the IndexNow key as plain text, 404 when off
  * ---------------------------------------------------------
  *
@@ -20,6 +21,7 @@
 namespace App\Http\Controllers\PublicSite;
 
 use App\Http\Controllers\Controller;
+use App\Services\AiSearch\LlmsTxt;
 use App\Services\PublicSite\SitemapUrls;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -44,12 +46,39 @@ class SitemapController extends Controller
     // 2. robots()
     // ──────────────────────────────────────────────
     // A route instead of public/robots.txt, because the sitemap line needs
-    // the full address, which differs per environment (APP_URL).
+    // the full address, which differs per environment (APP_URL). AI
+    // crawlers are named on purpose (spec 011, FR-023): some hosts block
+    // them by default, and being quoted in AI answers is the goal.
+    public const AI_CRAWLERS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended'];
+
+    // Private or useless to a crawler: admin, account, saves, downloads.
+    public const PRIVATE_PATHS = ['/admin', '/horizon', '/settings', '/saved', '/downloads', '/mcp', '/pro', '/login', '/register'];
+
     public function robots(): Response
     {
-        $lines = ['User-agent: *', 'Disallow:', '', 'Sitemap: '.route('sitemap')];
+        $lines = ['User-agent: *'];
+        foreach (self::AI_CRAWLERS as $bot) {
+            $lines[] = "User-agent: {$bot}";
+        }
+        $lines[] = 'Allow: /';
+        foreach (self::PRIVATE_PATHS as $path) {
+            $lines[] = "Disallow: {$path}";
+        }
+        $lines = [...$lines, '', 'Sitemap: '.route('sitemap'), '# LLMs: '.route('llms')];
 
         return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    // ──────────────────────────────────────────────
+    // 2b. llms()
+    // ──────────────────────────────────────────────
+    // /llms.txt for AI answer engines, cached like the sitemap and
+    // cleared with it when a page goes live (PublicUrlsChanged).
+    public function llms(LlmsTxt $llms): Response
+    {
+        $text = Cache::remember('llms.txt', self::CACHE_SECONDS, fn (): string => $llms->build());
+
+        return response($text, 200, ['Content-Type' => 'text/markdown; charset=UTF-8']);
     }
 
     // ──────────────────────────────────────────────

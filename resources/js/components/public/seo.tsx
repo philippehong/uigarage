@@ -35,6 +35,14 @@ export default function Seo({ seo }: { seo: SeoProps }) {
                 content={seo.description}
             />
             <link head-key="canonical" rel="canonical" href={seo.canonical} />
+            {seo.markdown ? (
+                <link
+                    head-key="alternate-markdown"
+                    rel="alternate"
+                    type="text/markdown"
+                    href={seo.markdown}
+                />
+            ) : null}
             <meta
                 head-key="robots"
                 name="robots"

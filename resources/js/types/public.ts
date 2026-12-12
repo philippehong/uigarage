@@ -34,6 +34,8 @@ export type Seo = {
     lede?: string;
     // Extra JSON-LD items (spec 011, US4), e.g. ImageObjects of a page.
     images?: { url: string; caption: string }[];
+    // The page's Markdown twin (spec 011, US5), page views only.
+    markdown?: string;
 };
 
 // ──────────────────────────────────────────────
