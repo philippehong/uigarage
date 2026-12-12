@@ -12,6 +12,7 @@ use App\Http\Controllers\PublicSite\LandingPageController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
 use App\Http\Controllers\PublicSite\PageController;
 use App\Http\Controllers\PublicSite\SearchController;
+use App\Http\Controllers\PublicSite\SectionTypeController;
 use App\Http\Controllers\PublicSite\SiteBrowseController;
 use App\Http\Controllers\PublicSite\SitemapController;
 use App\Http\Controllers\PublicSite\StyleGuideController;
@@ -37,6 +38,9 @@ Route::get('sites', SiteBrowseController::class)->name('sites.index');
 // Landing pages for search (spec 011, US4): one filter, one clean URL.
 Route::get('industries/{industry:slug}', [LandingPageController::class, 'industry'])->name('industries.show');
 Route::get('styles/{style:slug}', [LandingPageController::class, 'style'])->name('styles.show');
+// Section type pages (spec 011, US7): "pricing table examples" and the like.
+Route::get('sections', [SectionTypeController::class, 'index'])->name('sections.index');
+Route::get('sections/{sectionType:slug}', [SectionTypeController::class, 'show'])->name('sections.show');
 // Sites using one font (spec 006, US5). System fonts and fonts only on
 // sites in review answer 404 in the controller.
 Route::get('fonts/{font:slug}', FontController::class)->name('fonts.show');

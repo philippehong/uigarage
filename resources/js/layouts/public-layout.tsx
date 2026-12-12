@@ -142,6 +142,12 @@ function TopBar() {
                     >
                         Sites
                     </Link>
+                    <Link
+                        href="/sections"
+                        className="rounded-pill text-label text-ink-muted hover:text-ink"
+                    >
+                        Sections
+                    </Link>
                     {billingOn && !isProMember ? (
                         <Link
                             href="/pricing"

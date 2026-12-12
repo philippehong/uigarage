@@ -15,6 +15,7 @@
  * 3. websites()     - each published website, its pages, its style guide
  * 4. fonts()        - font pages used by enough websites
  * 4b. landings()    - industry and style landing pages (spec 011)
+ * 4c. sectionTypes() - /sections and each section type page (spec 011)
  * 5. entry()        - one URL with an optional last change date
  * ---------------------------------------------------------
  *
@@ -31,6 +32,8 @@ use App\Models\Font;
 use App\Models\Industry;
 use App\Models\Page;
 use App\Models\PageType;
+use App\Models\Section;
+use App\Models\SectionType;
 use App\Models\Style;
 use App\Models\Website;
 use App\Support\ReleaseFlags;
@@ -46,7 +49,7 @@ class SitemapUrls
     /** @return list<array{loc: string, lastmod: string|null}> */
     public function all(): array
     {
-        return [...$this->lists(), ...$this->landings(), ...$this->websites(), ...$this->fonts()];
+        return [...$this->lists(), ...$this->landings(), ...$this->sectionTypes(), ...$this->websites(), ...$this->fonts()];
     }
 
     // ──────────────────────────────────────────────
@@ -181,6 +184,38 @@ class SitemapUrls
             $pages = $query->apply($query->baseQuery());
             if ((clone $pages)->count() >= $threshold) {
                 $entries[] = $this->entry(route('styles.show', ['style' => $style->slug]), $this->date($pages->max('pages.published_at')));
+            }
+        }
+
+        return $entries;
+    }
+
+    // ──────────────────────────────────────────────
+    // 4c. sectionTypes()
+    // ──────────────────────────────────────────────
+    // A type page is listed from landing_index_threshold public sections,
+    // the same rule as its noindex. One grouped query for all types.
+    /** @return list<array{loc: string, lastmod: string|null}> */
+    private function sectionTypes(): array
+    {
+        $threshold = (int) config('uigarage.public.landing_index_threshold');
+        $rows = Section::query()
+            ->publiclyVisible()
+            ->whereHas('page', fn (Builder $pages) => $pages->publiclyVisible())
+            ->selectRaw('section_type_id, COUNT(*) as total, MAX(published_at) as newest')
+            ->groupBy('section_type_id')
+            ->get()
+            ->keyBy('section_type_id');
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $entries = [$this->entry(route('sections.index'), $this->date($rows->max('newest')))];
+        foreach (SectionType::query()->whereIn('id', $rows->keys())->orderBy('slug')->get() as $type) {
+            $row = $rows[$type->id];
+            if ((int) $row->getAttribute('total') >= $threshold) {
+                $entries[] = $this->entry(route('sections.show', ['sectionType' => $type->slug]), $this->date($row->getAttribute('newest')));
             }
         }
 
