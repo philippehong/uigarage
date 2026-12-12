@@ -145,6 +145,24 @@ class BrowseFilters
     }
 
     // ──────────────────────────────────────────────
+    // 1b. pin()
+    // ──────────────────────────────────────────────
+    // An industry or style taken from the path (/industries/fintech,
+    // /styles/minimal, spec 011) counts as picked but not as a query
+    // filter, so the landing page itself stays indexable.
+    public function pin(Industry|Style $term): self
+    {
+        if ($term instanceof Industry && ! $this->industries->contains($term)) {
+            $this->industries->prepend($term);
+        }
+        if ($term instanceof Style && ! $this->styles->contains($term)) {
+            $this->styles->prepend($term);
+        }
+
+        return $this;
+    }
+
+    // ──────────────────────────────────────────────
     // 2. isFiltered()
     // ──────────────────────────────────────────────
     // Any filter or search in the URL makes the list noindex, even an

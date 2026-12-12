@@ -251,7 +251,8 @@ class PageViewTest extends TestCase
             ->where('page.facets.1.items.0.label', 'Payments')
             ->where('page.facets.2.label', 'Style')
             ->where('page.facets.2.items.0.label', 'Modern')
-            ->where('page.facets.2.items.1.href', route('pages.index', ['style' => 'tech'])));
+            ->where('page.facets.1.items.0.href', route('industries.show', ['industry' => 'payments']))
+            ->where('page.facets.2.items.1.href', route('styles.show', ['style' => 'tech'])));
     }
 
     // ──────────────────────────────────────────────

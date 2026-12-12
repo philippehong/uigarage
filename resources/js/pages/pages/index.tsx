@@ -69,12 +69,12 @@ export default function PagesIndex({
     // it is showing before the person reads the bar.
     const heading = search
         ? `Pages that say "${search}"`
-        : type
-          ? `${type.name} pages`
-          : 'Pages';
-    const lede = type
-        ? `Real ${type.name.toLowerCase()} pages, captured from live websites with every section outlined.`
-        : 'Real website pages, captured from live sites with every section outlined and tagged.';
+        : (seo.heading ?? (type ? `${type.name} pages` : 'Pages'));
+    const lede =
+        seo.lede ??
+        (type
+            ? `Real ${type.name.toLowerCase()} pages, captured from live websites with every section outlined.`
+            : 'Real website pages, captured from live sites with every section outlined and tagged.');
 
     return (
         <>

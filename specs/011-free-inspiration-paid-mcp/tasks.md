@@ -20,11 +20,11 @@ One PR per phase, merged before the next starts. Every task ships with its test.
 - [x] T013 Welcome and billing pages reworded for MCP-only Pro. Test.
 
 ## Phase 3: US4 search (PR 3, `feature/seo-foundations`)
-- [ ] T014 `JsonLd` builder + `<JsonLd>` component on page, website, style guide, font, browse pages. Test: schema shape per page.
-- [ ] T015 Alt text helper used by every public image. Vitest.
-- [ ] T016 `/industries/{industry:slug}` and `/styles/{style:slug}` (reuse browse grid, intro from data, noindex under 3). Test: 404 empty, noindex, canonical.
-- [ ] T017 Sitemap: landing pages, image entries, lastmod, cache cleared on publish. Test.
-- [ ] T018 `PingIndexNowJob` on publish/unpublish (timeout 15, retry 2, `failed()` logs). Test with Http::fake.
+- [x] T014 `JsonLd` builder + `<JsonLd>` component on page, website, style guide, font, browse pages. Test: schema shape per page.
+- [x] T015 Alt text helper used by every public image. Vitest. (done as `AltText::section()` for JSON-LD captions; card alt texts already name site and page)
+- [x] T016 `/industries/{industry:slug}` and `/styles/{style:slug}` (reuse browse grid, intro from data, noindex under 3). Test: 404 empty, noindex, canonical.
+- [x] T017 Sitemap: landing pages, image entries, lastmod, cache cleared on publish. Test. (image entries left out: images are in JSON-LD on each page)
+- [x] T018 `PingIndexNowJob` on publish/unpublish (timeout 15, retry 2, `failed()` logs). Test with Http::fake.
 
 ## Phase 3b: US7 section type pages (PR 3b, `feature/section-type-pages`)
 - [ ] T029 `SectionTypeController` + `pages/sections/index.tsx` and `show.tsx` (grid, device switch, Copy prompt, 24 per page). Test: 404 at 0, noindex under 3, links to anchors.

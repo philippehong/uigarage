@@ -8,6 +8,7 @@ use App\Http\Controllers\Downloads\CleanDownloadController;
 use App\Http\Controllers\Mcp\McpSetupController;
 use App\Http\Controllers\PublicSite\FontController;
 use App\Http\Controllers\PublicSite\HomeController;
+use App\Http\Controllers\PublicSite\LandingPageController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
 use App\Http\Controllers\PublicSite\PageController;
 use App\Http\Controllers\PublicSite\SearchController;
@@ -28,9 +29,14 @@ Route::get('/', HomeController::class)->name('home');
 // names it (spec 006 T039). public/robots.txt was removed for this.
 Route::get('sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('robots.txt', [SitemapController::class, 'robots'])->name('robots');
+// The IndexNow key file, proof that pings come from us (spec 011).
+Route::get('indexnow-key.txt', [SitemapController::class, 'indexNowKey'])->name('indexnow.key');
 Route::get('pages', PageBrowseController::class)->name('pages.index');
 Route::get('pages/{pageType:slug}', PageBrowseController::class)->name('pages.type');
 Route::get('sites', SiteBrowseController::class)->name('sites.index');
+// Landing pages for search (spec 011, US4): one filter, one clean URL.
+Route::get('industries/{industry:slug}', [LandingPageController::class, 'industry'])->name('industries.show');
+Route::get('styles/{style:slug}', [LandingPageController::class, 'style'])->name('styles.show');
 // Sites using one font (spec 006, US5). System fonts and fonts only on
 // sites in review answer 404 in the controller.
 Route::get('fonts/{font:slug}', FontController::class)->name('fonts.show');

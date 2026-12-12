@@ -9,7 +9,8 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. __invoke() - filter, sort, paginate, render
+ * 1. __invoke() - /pages and /pages/{type}
+ * 1b. render()  - filter, sort, paginate, render (also LandingPageController)
  * 2. sorted()   - Newest (default) or A to Z
  * 3. seo()      - title, description, canonical, noindex, breadcrumbs
  * ---------------------------------------------------------
@@ -45,6 +46,18 @@ class PageBrowseController extends Controller
     public function __invoke(Request $request, ?PageType $pageType = null): Response
     {
         $filters = BrowseFilters::fromQuery($request, $pageType);
+
+        return $this->render($request, $filters, fn (LengthAwarePaginator $paginator) => $this->seo($pageType, $filters, $paginator));
+    }
+
+    // ──────────────────────────────────────────────
+    // 1b. render()
+    // ──────────────────────────────────────────────
+    // Public so LandingPageController can show the same list with its
+    // own pinned filter and SEO block.
+    /** @param  callable(LengthAwarePaginator<int, Page>): array<string, mixed>  $seo */
+    public function render(Request $request, BrowseFilters $filters, callable $seo): Response
+    {
         // The device picked in the search dialog. An unknown value is
         // ignored, so the cards fall back to their default device.
         $device = Device::tryFrom(is_string($request->query('device')) ? $request->query('device') : '');
@@ -80,7 +93,7 @@ class PageBrowseController extends Controller
             'search' => $filters->search,
             'device' => $device?->value,
             'sort' => $sort,
-            'seo' => $this->seo($pageType, $filters, $paginator),
+            'seo' => $seo($paginator),
         ]);
     }
 
