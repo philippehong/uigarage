@@ -17,7 +17,7 @@ use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 
 /**
- * @property-read \Filament\Schemas\Schema $form
+ * @property-read Schema $form
  */
 class Homepage extends Page
 {

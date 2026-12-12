@@ -5,6 +5,7 @@
  * 1. version() and share() provide the common page props.
  * 2. adminToolbar() links verified admins to the current Filament record.
  */
+
 namespace App\Http\Middleware;
 
 use App\Enums\UserRole;
