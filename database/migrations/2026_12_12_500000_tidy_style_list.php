@@ -20,10 +20,11 @@
  * A fresh database has no styles yet when this runs: the TaxonomySeeder
  * fills them later with the new list, so only the column is added then.
  *
- * @see Database\Seeders\TaxonomySeeder::STYLES - the full grouped list
- * @see App\Models\Style::GROUPS                 - group keys and labels
+ * @see TaxonomySeeder::STYLES - the full grouped list
+ * @see Style::GROUPS          - group keys and labels
  */
 
+use App\Models\Style;
 use Database\Seeders\TaxonomySeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;

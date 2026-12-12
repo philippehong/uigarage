@@ -40,6 +40,10 @@ Specs:
 - 011-free-inspiration-paid-mcp (draft): everything on the site is free,
   Pro is MCP and the agent skill only ($8/mo, $39/yr), plus SEO, AI
   search visibility and links to Cromojo and Raw Studio.
+- 012-font-categories-and-styles (in progress): style list in four groups
+  without colour words or duplicates; font categories (serif, sans,
+  slab, mono, script, display) filled from Google's tags, the CSS
+  fallback and AI; /fonts browse by category.
 
 Planned next (numbers given when specified):
 - AI tagger drivers for the station (claude-cli, anthropic-api...)
