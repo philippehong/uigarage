@@ -124,7 +124,7 @@ export type ActiveFilters = Record<FilterKey | 'type', ActiveValue[]> &
 export type Device = 'desktop' | 'tablet' | 'mobile';
 
 // Which list a filter link points at: /pages or /sites.
-export type BrowseTarget = 'pages' | 'sites';
+export type BrowseTarget = 'pages' | 'sites' | 'sections';
 
 export type BrowseFilters = {
     active: ActiveFilters;

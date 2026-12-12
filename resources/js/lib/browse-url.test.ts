@@ -85,6 +85,21 @@ describe('buildHref', () => {
             buildHref('sites', { ...empty, type: ['pricing'], q: 'acme co' }),
         ).toBe('/sites?type=pricing&q=acme%20co');
     });
+
+    it('puts a single section type in the path on /sections', () => {
+        expect(
+            buildHref('sections', {
+                ...empty,
+                section: ['hero'],
+                type: ['pricing'],
+                device: 'mobile',
+                sort: 'az',
+            }),
+        ).toBe('/sections/hero?type=pricing&device=mobile');
+        expect(
+            buildHref('sections', { ...empty, section: ['hero', 'cta'] }),
+        ).toBe('/sections?section=cta,hero');
+    });
 });
 
 // ──────────────────────────────────────────────

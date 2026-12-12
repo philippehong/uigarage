@@ -7,11 +7,13 @@
  * list: /pages?color=blue,green.
  *
  * On /pages a single page type lives in the path (/pages/pricing), which
- * is a real landing page; two or more go in the query. /sites always
- * keeps the type in the query. Both lists keep the search text: on
+ * is a real landing page; two or more go in the query. /sections does the
+ * same with section types (/sections/hero). /sites always keeps the type
+ * in the query. Both lists keep the search text: on
  * /sites it searches websites, on /pages the words in screenshots
- * (spec 005). /pages also keeps the device the global search picked
- * and the sort order (A to Z, 2026-12-12).
+ * (spec 005), on /sections the words in each section. /pages and
+ * /sections keep the device; /pages also keeps the sort order (A to Z,
+ * 2026-12-12).
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -24,7 +26,7 @@
  * ---------------------------------------------------------
  *
  * Used by: components/public/filter-bar.tsx, pages/pages/index.tsx,
- * pages/sites/index.tsx
+ * pages/sites/index.tsx, pages/sections/index.tsx
  */
 
 import type {
@@ -84,17 +86,21 @@ export function stateOf(
 // whatever order a person clicked in. The page number is dropped on
 // purpose: a new filter starts at page 1.
 export function buildHref(target: BrowseTarget, state: LinkState): string {
-    const types = [...(state.type ?? [])].sort();
-    const typeInPath = target === 'pages' && types.length === 1;
-    const base = typeInPath
-        ? `/pages/${encodeURIComponent(types[0])}`
+    // The category that can live in the path: page type on /pages,
+    // section type on /sections, none on /sites.
+    const pathName: FilterName | null =
+        target === 'pages' ? 'type' : target === 'sections' ? 'section' : null;
+    const pathValues = pathName ? [...(state[pathName] ?? [])].sort() : [];
+    const inPath = pathValues.length === 1;
+    const base = inPath
+        ? `/${target}/${encodeURIComponent(pathValues[0])}`
         : `/${target}`;
     const parts: string[] = [];
 
     for (const name of FILTER_ORDER) {
         const values = [...(state[name] ?? [])].sort();
 
-        if (values.length === 0 || (name === 'type' && typeInPath)) {
+        if (values.length === 0 || (name === pathName && inPath)) {
             continue;
         }
 
@@ -105,8 +111,8 @@ export function buildHref(target: BrowseTarget, state: LinkState): string {
         parts.push(`q=${encodeURIComponent(state.q)}`);
     }
 
-    // Only /pages shows screenshots, so only it knows a device.
-    if (target === 'pages' && state.device) {
+    // /pages and /sections show screenshots, so they know a device.
+    if (target !== 'sites' && state.device) {
         parts.push(`device=${state.device}`);
     }
 
