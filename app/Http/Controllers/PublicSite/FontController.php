@@ -34,8 +34,9 @@ use Inertia\Response;
 
 class FontController extends Controller
 {
-    // A font page with fewer sites is thin content: noindex.
-    private const INDEX_THRESHOLD = 3;
+    // A font page with fewer sites is thin content: noindex. Public so
+    // the sitemap (SitemapUrls) uses the same number.
+    public const INDEX_THRESHOLD = 3;
 
     // ──────────────────────────────────────────────
     // 1. __invoke()

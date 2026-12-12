@@ -12,6 +12,7 @@ use App\Http\Controllers\PublicSite\PageBrowseController;
 use App\Http\Controllers\PublicSite\PageController;
 use App\Http\Controllers\PublicSite\SearchController;
 use App\Http\Controllers\PublicSite\SiteBrowseController;
+use App\Http\Controllers\PublicSite\SitemapController;
 use App\Http\Controllers\PublicSite\StyleGuideController;
 use App\Http\Controllers\PublicSite\StyleGuideDownloadController;
 use App\Http\Controllers\PublicSite\WebsiteController;
@@ -22,6 +23,11 @@ use Illuminate\Support\Facades\Route;
 // Public site (spec 002): pages are the way in. Sections have no URL of
 // their own; they are anchors on their page (/sites/acme/home#hero).
 Route::get('/', HomeController::class)->name('home');
+
+// Search engines: the sitemap of indexable pages, and robots.txt that
+// names it (spec 006 T039). public/robots.txt was removed for this.
+Route::get('sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('pages', PageBrowseController::class)->name('pages.index');
 Route::get('pages/{pageType:slug}', PageBrowseController::class)->name('pages.type');
 Route::get('sites', SiteBrowseController::class)->name('sites.index');
