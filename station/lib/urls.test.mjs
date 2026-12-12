@@ -8,12 +8,16 @@
  * 2. pickPagesToCapture() - known first, then navigation (fallback: ranked links)
  * 3. pageTypeFromPath()   - slug guesses and nulls
  * 4. Locale prefixes      - stripe.com/au and friends
+ * 5. homeUrlFor()         - discovery starts on the home page
+ * 6. withTrailingSlash()  - adds the final slash once
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it } from 'vitest';
 import {
     cleanPageUrl,
+    homeUrlFor,
+    withTrailingSlash,
     localePrefix,
     pageTypeFromPath,
     pickPagesToCapture,
@@ -227,5 +231,37 @@ describe('pickPagesToCapture with a main navigation', () => {
         expect(
             pickPagesToCapture(['https://stripe.com/au'], [], 25, '/au', nav),
         ).toEqual(['https://stripe.com/au', 'https://stripe.com/au/billing']);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 5. homeUrlFor()
+// ──────────────────────────────────────────────
+describe('homeUrlFor', () => {
+    it('uses the home page when it is queued', () => {
+        const known = ['https://a.com/pricing', 'https://a.com/'];
+
+        expect(homeUrlFor(known, 'a.com')).toBe('https://a.com/');
+    });
+
+    it('never starts on another queued page', () => {
+        const known = ['https://framer.com/enterprise'];
+
+        expect(homeUrlFor(known, 'framer.com')).toBe('https://framer.com/');
+    });
+});
+
+// ──────────────────────────────────────────────
+// 6. withTrailingSlash()
+// ──────────────────────────────────────────────
+describe('withTrailingSlash', () => {
+    it('adds the final slash', () => {
+        expect(withTrailingSlash('https://framer.com/blog/harness-2')).toBe(
+            'https://framer.com/blog/harness-2/',
+        );
+    });
+
+    it('leaves a slashed address alone', () => {
+        expect(withTrailingSlash('https://a.com/')).toBe('https://a.com/');
     });
 });
