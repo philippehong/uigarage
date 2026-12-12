@@ -6,7 +6,9 @@
  * so they get one shared line, in the blank band nearest the middle of the
  * overlap (the same rule the station uses since PR 54). A box that sits at
  * the top of a bigger one (a navbar over the hero) is trimmed first: the
- * bigger box starts below it. Lines that do not overlap are left alone. Called by App\Services\Review\OverlapFixer
+ * bigger box starts below it. A strip with content that belongs to no
+ * section joins its neighbours (fillGaps). Lines that do not overlap are
+ * left alone. Called by App\Services\Review\OverlapFixer
  * through Laravel Process: one JSON object on stdin, one on stdout.
  *
  * Table of Contents:
@@ -16,13 +18,14 @@
  * ---------------------------------------------------------
  *
  * Input:  {"file": "/abs/master.png", "cssHeight": 9000,
- *          "boxes": [{"id": 1, "y": 0, "height": 700}, ...]}
+ *          "boxes": [{"id": 1, "type": "hero", "y": 0, "height": 700}, ...]}
  * Output: {"ok": true, "moved": 1, "boxes": [{"id": 1, "y": 0, "height": 680}, ...]}
  *         {"ok": false, "message": "..."}
  * Dependency: sharp, station/lib/snap.mjs
  */
 
 import {
+    fillGaps,
     rowProfile,
     snapBoxes,
     trimTopNested,
@@ -49,12 +52,15 @@ async function main() {
     const rows = await rowProfile(input.file, input.cssHeight);
     const sections = input.boxes.map((box) => ({
         id: box.id,
+        section_type: box.type ?? null,
         boxes: { d: { y: box.y, height: box.height } },
     }));
 
     const trimmed = trimTopNested(sections, 'd');
     const moved =
-        trimmed + snapBoxes(sections, 'd', rows, { onlyOverlaps: true });
+        trimmed +
+        snapBoxes(sections, 'd', rows, { onlyOverlaps: true }) +
+        fillGaps(sections, 'd', rows);
 
     process.stdout.write(
         JSON.stringify({

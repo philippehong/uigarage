@@ -67,7 +67,7 @@ import {
     groupBlocks,
     titleOnlyLeft,
 } from './lib/sections.mjs';
-import { rowProfile, snapBoxes, trimTopNested } from './lib/snap.mjs';
+import { fillGaps, rowProfile, snapBoxes, trimTopNested } from './lib/snap.mjs';
 import { readFonts } from './lib/fonts.mjs';
 import { describeFonts } from './lib/fonts-source.mjs';
 import { extractSection } from './lib/structure.mjs';
@@ -777,7 +777,10 @@ async function snapToWhitespace(sections, masters, sizes, url) {
         try {
             const rows = await rowProfile(master.path, sizes[device].height);
             const moved = snapBoxes(sections, device, rows);
-            log(`${url} ${device}: ${moved} section line(s) snapped`);
+            const filled = fillGaps(sections, device, rows);
+            log(
+                `${url} ${device}: ${moved} section line(s) snapped, ${filled} gap(s) filled`,
+            );
         } catch (error) {
             log(`${url} ${device}: snapping skipped (${error.message})`);
         }

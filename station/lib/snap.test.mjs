@@ -9,6 +9,7 @@
  * 3. snapBoxes()   - boxes meet on the line, overlaps and missing boxes
  * 4. rowProfile()  - reads a real PNG made with sharp
  * 5. trimTopNested() - navbar over the hero, boxes that only touch
+ * 6. fillGaps()  - strips with content join neighbours, blank ones stay
  * ---------------------------------------------------------
  */
 
@@ -18,6 +19,7 @@ import {
     findCut,
     rowProfile,
     SNAP,
+    fillGaps,
     snapBoxes,
     trimTopNested,
 } from './snap.mjs';
@@ -352,5 +354,80 @@ describe('trimTopNested', () => {
         expect(trimTopNested([first, second, twinA, twinB], 'desktop')).toBe(0);
         expect(second.boxes.desktop.y).toBe(500);
         expect(twinB.boxes.desktop.y).toBe(2000);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 6. fillGaps()
+// ──────────────────────────────────────────────
+describe('fillGaps', () => {
+    const at = (type, y, height) => ({
+        section_type: type,
+        boxes: { desktop: { x: 0, y, width: 1440, height } },
+    });
+
+    it('gives a button under the hero to the hero (Raycast)', () => {
+        // Arrange - hero ends at 300, a button at 300-319, blank to 400
+        const hero = at('hero', 0, 300);
+        const next = at('feature-highlight', 400, 200);
+        const rows = profile([
+            [300, 'content'],
+            [20, 'content'],
+            [80, DARK],
+            [200, 'content'],
+        ]);
+
+        // Act
+        const filled = fillGaps([hero, next], 'desktop', rows);
+
+        // Assert - the line sits in the middle of the blank band (320-399)
+        expect(filled).toBe(1);
+        expect(hero.boxes.desktop).toMatchObject({ y: 0, height: 360 });
+        expect(next.boxes.desktop).toMatchObject({ y: 360, height: 240 });
+    });
+
+    it('gives a strip under a navbar to the section below', () => {
+        // Arrange - the top of the hero background, with no blank band
+        const navbar = at('navbar', 0, 92);
+        const hero = at('hero', 236, 600);
+        const rows = profile([[836, 'content']]);
+
+        // Act
+        fillGaps([navbar, hero], 'desktop', rows);
+
+        // Assert
+        expect(navbar.boxes.desktop).toMatchObject({ y: 0, height: 92 });
+        expect(hero.boxes.desktop).toMatchObject({ y: 92, height: 744 });
+    });
+
+    it('gives the strip after the last section to that section', () => {
+        // Arrange - gallery cards run 60 px past the last box
+        const gallery = at('gallery', 0, 500);
+        const rows = profile([[560, 'content']]);
+
+        // Act
+        fillGaps([gallery], 'desktop', rows);
+
+        // Assert
+        expect(gallery.boxes.desktop.height).toBe(560);
+    });
+
+    it('leaves blank strips and very tall strips alone', () => {
+        // Arrange - a 100 px blank strip, then a 500 px strip with content
+        const a = at('hero', 0, 200);
+        const b = at('feature-highlight', 300, 200);
+        const c = at('footer', 1000, 200);
+        const rows = profile([
+            [200, 'content'],
+            [100, WHITE],
+            [200, 'content'],
+            [500, 'content'],
+            [200, 'content'],
+        ]);
+
+        // Act + Assert
+        expect(fillGaps([a, b, c], 'desktop', rows)).toBe(0);
+        expect(b.boxes.desktop).toMatchObject({ y: 300, height: 200 });
+        expect(c.boxes.desktop).toMatchObject({ y: 1000, height: 200 });
     });
 });

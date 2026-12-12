@@ -606,6 +606,14 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** `station/lib/snap.mjs`, `station/capture.mjs`, `resources/node/fix-overlaps.mjs`, `app/Services/Review/OverlapFixer.php`
 - **Date:** 2026-12-12
 
+### Strips between sections that belong to no section (lost content)
+- **Problem:** On 11 of 25 pages in review, 57 strips sat between sections with no section. 15 had content: Raycast's "Introducing Raycast MCP" button under the hero, the top of a hero background under the navbar, changelog version labels, and a company card under a story on phones.
+- **Root Cause:** Section boxes come from DOM elements. Content outside every block's element (a button after the hero element, a label between entries, a sidebar that moves under the article on phones) belongs to no box. Snapping only closes gaps that hold a blank band within 160 px of the line.
+- **Fix:** `fillGaps()` in `station/lib/snap.mjs` runs after snapping: a strip of up to 400 px with content splits at its widest blank band, the part above joining the section above and the part below joining the section below. With no band it joins the section above, except under a navbar (never grows), where it joins the section below. The last strip joins the last section. Blank strips and taller strips (a block not found on that device) stay. `sections:fix-overlaps` does the same for pages in review, and its dry run now checks the pixels too.
+- **Rule:** Every visible pixel row of a master must belong to a section. When checking a capture, look at the space between sections, not only the boxes.
+- **Files Affected:** `station/lib/snap.mjs`, `station/capture.mjs`, `resources/node/fix-overlaps.mjs`, `app/Services/Review/OverlapFixer.php`
+- **Date:** 2026-12-12
+
 ---
 
 <!-- Source: .ai/rules/lessons-filament.md -->
