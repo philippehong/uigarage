@@ -187,7 +187,13 @@ One primary per view. If a second action feels just as important, one of them is
 - Active filters show as removable tags under the bar, plus "Clear all".
 - "Search all filters" (Cmd/Ctrl K) opens one palette across every category.
 - Colour filter is a swatch grid plus a tone row (light, mid, dark).
-- On phones the bar becomes one "Filters" pill that opens a bottom sheet (`rounded-t-xl`).
+- On phones the bar becomes one "Filters" pill (with the number of picks) that opens a bottom sheet (`rounded-t-xl`, 86dvh). The sheet drills in: first a list of categories, each showing what is picked or "Any"; tapping one slides to its values (search box from 9 values, swatch grid for colour). The header has Back and "Clear all", the footer one yellow "Show N pages". Picks apply at once and the sheet stays open. Built in `components/public/filter-sheet.tsx`.
+- A pane that has slid out of view gets `inert`, so keyboard and screen readers skip it.
+
+### Pro locks
+
+- A Pro-only part of a page shows `ProLock`: a blurred placeholder with fixed shapes and one "Get Pro" action. The server never sends the real values to free users, so the blur hides nothing that could be read from the page source.
+- "Get Pro" links to /pricing once the `pro-billing` flag is on, and says Pro is coming soon before that.
 
 ### Cards
 

@@ -82,8 +82,8 @@
 
 ## Phase 8: Polish (each PR)
 
-- [ ] T040 Update `specs/README.md`, `DESIGN.md` (pro-lock pattern) and lessons files for anything non-obvious
-- [ ] T041 `npm run check` green; recommend `/speckit-verify` before each PR
+- [x] T040 Update `specs/README.md`, `DESIGN.md` (pro-lock pattern) and lessons files for anything non-obvious
+- [x] T041 `npm run check` green; recommend `/speckit-verify` before each PR
 - [ ] T042 Ask Philippe to pull `main` on his MacBook and recapture 1 site to check font sources (SC-001)
 
 ## Dependencies
