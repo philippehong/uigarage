@@ -74,7 +74,8 @@ export function SectionRows({
             {sections.map((section) => {
                 const image = section.images[device];
                 const payload = section.copy[device];
-                // Pro downloads the clean HD file (spec 009, US5).
+                // Pro downloads and copies the clean HD file (spec 009,
+                // US5). Free viewers get none: Copy to AI shows the paywall.
                 const downloadUrl = section.downloads?.[device];
                 const name = section.title ?? section.type.name;
 
@@ -119,7 +120,7 @@ export function SectionRows({
                                     />
                                 ) : null}
                                 <CopyToAiButton
-                                    imageUrl={image.src}
+                                    imageUrl={downloadUrl ?? null}
                                     payload={payload}
                                     label={name}
                                     compact
