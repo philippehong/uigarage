@@ -60,14 +60,22 @@ function AdminToolbar() {
     const { adminToolbar } = usePage().props;
     if (!adminToolbar) return null;
 
-    const linkStyle = 'inline-flex min-h-10 items-center rounded-pill px-3 text-caption hover:bg-on-inverse/10 focus-visible:outline-on-inverse';
+    const linkStyle =
+        'inline-flex min-h-10 items-center rounded-pill px-3 text-caption hover:bg-on-inverse/10 focus-visible:outline-on-inverse';
 
     return (
-        <nav aria-label="Admin shortcuts" className="bg-inverse text-on-inverse">
+        <nav
+            aria-label="Admin shortcuts"
+            className="bg-inverse text-on-inverse"
+        >
             <div className="mx-auto flex max-w-page items-center gap-1 px-6">
-                <a className={linkStyle} href={adminToolbar.dashboard}>Admin dashboard</a>
+                <a className={linkStyle} href={adminToolbar.dashboard}>
+                    Admin dashboard
+                </a>
                 {adminToolbar.edit && (
-                    <a className={linkStyle} href={adminToolbar.edit.href}>{adminToolbar.edit.label}</a>
+                    <a className={linkStyle} href={adminToolbar.edit.href}>
+                        {adminToolbar.edit.label}
+                    </a>
                 )}
             </div>
         </nav>
@@ -101,8 +109,11 @@ function TopBar() {
     }, []);
 
     return (
-        <header data-scrolled={scrolled} className="group/topbar pointer-events-none sticky top-0 z-40 mx-auto max-w-page px-6 pt-3">
-            <div className="pointer-events-auto flex min-h-16 flex-wrap items-center gap-x-2 rounded-pill bg-bg/80 px-4 py-2 group-data-[scrolled=true]/topbar:shadow-hover backdrop-blur-xl min-[390px]:flex-nowrap sm:gap-4 sm:px-6">
+        <header
+            data-scrolled={scrolled}
+            className="group/topbar pointer-events-none sticky top-0 z-40 mx-auto max-w-page px-6 pt-3"
+        >
+            <div className="pointer-events-auto flex min-h-16 flex-wrap items-center gap-x-2 rounded-pill bg-bg/80 px-4 py-2 backdrop-blur-xl group-data-[scrolled=true]/topbar:shadow-hover min-[390px]:flex-nowrap sm:gap-4 sm:px-6">
                 <Link
                     href="/"
                     aria-label="UI Garage home"
@@ -144,7 +155,7 @@ function TopBar() {
                     ) : null}
                 </nav>
                 <span className="flex-1" />
-                <SearchTrigger className="hidden min-w-0 max-w-sm sm:flex" />
+                <SearchTrigger className="hidden max-w-sm min-w-0 sm:flex" />
                 {billingOn && isProMember ? (
                     <Link
                         href="/settings/billing"
@@ -166,20 +177,20 @@ function TopBar() {
                 {auth.user ? (
                     <Link
                         href="/account"
-                        className="shrink-0 rounded-pill px-2 py-2 text-label whitespace-nowrap sm:px-4 text-ink hover:bg-surface-muted"
+                        className="shrink-0 rounded-pill px-2 py-2 text-label whitespace-nowrap text-ink hover:bg-surface-muted sm:px-4"
                     >
                         Account
                     </Link>
                 ) : (
                     <Link
                         href="/login"
-                        className="shrink-0 rounded-pill px-2 py-2 text-label whitespace-nowrap sm:px-4 text-ink hover:bg-surface-muted"
+                        className="shrink-0 rounded-pill px-2 py-2 text-label whitespace-nowrap text-ink hover:bg-surface-muted sm:px-4"
                     >
                         Log in
                     </Link>
                 )}
             </div>
-            <div className="pointer-events-auto mt-2 rounded-pill bg-bg/80 group-data-[scrolled=true]/topbar:shadow-rest backdrop-blur-xl sm:hidden">
+            <div className="pointer-events-auto mt-2 rounded-pill bg-bg/80 backdrop-blur-xl group-data-[scrolled=true]/topbar:shadow-rest sm:hidden">
                 <SearchTrigger className="border-0 bg-transparent" />
             </div>
         </header>

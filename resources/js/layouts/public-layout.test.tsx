@@ -67,12 +67,23 @@ beforeEach(() => {
 // ──────────────────────────────────────────────
 describe('top bar search', () => {
     it('shows dashboard and record shortcuts above the public navbar', () => {
-        at('/sites/example', { adminToolbar: {
-            dashboard: '/admin', edit: { label: 'Edit site', href: '/admin/websites/9/edit' },
-        } });
+        at('/sites/example', {
+            adminToolbar: {
+                dashboard: '/admin',
+                edit: { label: 'Edit site', href: '/admin/websites/9/edit' },
+            },
+        });
         render(<PublicLayout>content</PublicLayout>);
-        expect(screen.getByRole('link', { name: 'Admin dashboard' }).getAttribute('href')).toBe('/admin');
-        expect(screen.getByRole('link', { name: 'Edit site' }).getAttribute('href')).toBe('/admin/websites/9/edit');
+        expect(
+            screen
+                .getByRole('link', { name: 'Admin dashboard' })
+                .getAttribute('href'),
+        ).toBe('/admin');
+        expect(
+            screen
+                .getByRole('link', { name: 'Edit site' })
+                .getAttribute('href'),
+        ).toBe('/admin/websites/9/edit');
     });
 
     it('tracks scrolling away from and back to the top', () => {
@@ -88,17 +99,22 @@ describe('top bar search', () => {
         expect(bar.dataset.scrolled).toBe('false');
     });
 
-    it.each(['/', '/pages'])('offers navbar search on %s for desktop and mobile', (url) => {
-        at(url);
-        render(<PublicLayout>content</PublicLayout>);
+    it.each(['/', '/pages'])(
+        'offers navbar search on %s for desktop and mobile',
+        (url) => {
+            at(url);
+            render(<PublicLayout>content</PublicLayout>);
 
-        expect(document.querySelectorAll('[data-search-trigger="nav"]')).toHaveLength(2);
-        fireEvent.click(
-            document.querySelector('[data-search-trigger]') as HTMLElement,
-        );
+            expect(
+                document.querySelectorAll('[data-search-trigger="nav"]'),
+            ).toHaveLength(2);
+            fireEvent.click(
+                document.querySelector('[data-search-trigger]') as HTMLElement,
+            );
 
-        expect(screen.getByRole('dialog')).toBeTruthy();
-    });
+            expect(screen.getByRole('dialog')).toBeTruthy();
+        },
+    );
 });
 
 // ──────────────────────────────────────────────

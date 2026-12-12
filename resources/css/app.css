@@ -370,25 +370,51 @@
 
 /* Home hero. Fade the orbit edges into the page and keep the entire copy
    block opaque, including when text wraps or a visitor increases font size. */
-.home-hero { container-type: inline-size; grid-template-columns: minmax(0, 1fr); }
-.home-hero-copy { width: min(100% - 2rem, 42rem); isolation: isolate; grid-template-columns: minmax(0, 1fr); }
+.home-hero {
+    container-type: inline-size;
+    grid-template-columns: minmax(0, 1fr);
+}
+.home-hero-copy {
+    width: min(100% - 2rem, 42rem);
+    isolation: isolate;
+    grid-template-columns: minmax(0, 1fr);
+}
 .home-hero-copy::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: -2rem -3rem;
     z-index: -1;
     background: var(--ug-bg);
-    mask-image: linear-gradient(to right, transparent, black 3rem, black calc(100% - 3rem), transparent),
-                linear-gradient(to bottom, transparent, black 2rem, black calc(100% - 2rem), transparent);
+    mask-image:
+        linear-gradient(
+            to right,
+            transparent,
+            black 3rem,
+            black calc(100% - 3rem),
+            transparent
+        ),
+        linear-gradient(
+            to bottom,
+            transparent,
+            black 2rem,
+            black calc(100% - 2rem),
+            transparent
+        );
     mask-composite: intersect;
 }
 .hero-orbits {
     --card-width: clamp(2.75rem, 5cqw, 4.5rem);
     /* Allow for the tilted card corners and leave a small gap at either edge. */
-    --max-radius: max(0px, calc(50cqw - var(--card-width) * .6 - .5rem));
-    mask-image: linear-gradient(to bottom, transparent, black 14%, black 86%, transparent);
+    --max-radius: max(0px, calc(50cqw - var(--card-width) * 0.6 - 0.5rem));
+    mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        black 14%,
+        black 86%,
+        transparent
+    );
 }
-.hero-orbits[data-variant="screenshots"] {
+.hero-orbits[data-variant='screenshots'] {
     --card-width: clamp(5rem, 11cqw, 10rem);
 }
 .hero-orbit {
@@ -398,7 +424,7 @@
     left: 50%;
     top: 50%;
 }
-.hero-orbit[data-ring="1"] {
+.hero-orbit[data-ring='1'] {
     --radius: min(49cqw, 49rem, var(--max-radius));
     --period: 140s;
 }
@@ -413,14 +439,14 @@
     aspect-ratio: 1;
     height: auto;
     object-fit: contain;
-    padding: .5rem;
+    padding: 0.5rem;
     background: var(--ug-surface);
     border: 1px solid var(--ug-line);
     border-radius: var(--radius-sm);
     box-shadow: var(--shadow-rest);
     transform: translate(-50%, -50%) rotate(var(--tilt));
 }
-.hero-orbits[data-variant="screenshots"] img {
+.hero-orbits[data-variant='screenshots'] img {
     aspect-ratio: 1.65;
     padding: 0;
     object-fit: cover;
@@ -428,30 +454,50 @@
 }
 /* Opposing rotations keep the artwork upright as it travels around the circle. */
 @keyframes hero-travel {
-    from { transform: rotate(var(--angle)) translateX(var(--radius)) rotate(calc(0deg - var(--angle))); }
-    to { transform: rotate(calc(var(--angle) + 360deg)) translateX(var(--radius)) rotate(calc(-360deg - var(--angle))); }
+    from {
+        transform: rotate(var(--angle)) translateX(var(--radius))
+            rotate(calc(0deg - var(--angle)));
+    }
+    to {
+        transform: rotate(calc(var(--angle) + 360deg)) translateX(var(--radius))
+            rotate(calc(-360deg - var(--angle)));
+    }
 }
-.hero-orbit[data-ring="1"] .hero-satellite { animation-direction: reverse; }
+.hero-orbit[data-ring='1'] .hero-satellite {
+    animation-direction: reverse;
+}
 @container (max-width: 48rem) {
-    .hero-orbit { --radius: min(40cqw, calc(var(--max-radius) * .78)); }
-    .hero-orbit[data-ring="1"] { --radius: var(--max-radius); }
+    .hero-orbit {
+        --radius: min(40cqw, calc(var(--max-radius) * 0.78));
+    }
+    .hero-orbit[data-ring='1'] {
+        --radius: var(--max-radius);
+    }
 }
 /* On phones the opaque copy fills the width. Place the two circles behind
    opposite ends of the text so their arcs show within the existing padding. */
 @container (max-width: 36rem) {
-    .hero-orbit { top: 20%; }
-    .hero-orbit[data-ring="1"] { top: 80%; }
+    .hero-orbit {
+        top: 20%;
+    }
+    .hero-orbit[data-ring='1'] {
+        top: 80%;
+    }
 }
 /* Give the outer screenshots the page gutters as extra orbit space. Keep
    the text and inner circle sized against the original content width. */
-.home-hero:has([data-variant="screenshots"]) {
+.home-hero:has([data-variant='screenshots']) {
     margin-inline: -1.5rem;
     padding-inline: 1.5rem;
 }
-.hero-orbits[data-variant="screenshots"] .hero-orbit[data-ring="1"] {
+.hero-orbits[data-variant='screenshots'] .hero-orbit[data-ring='1'] {
     --card-width: clamp(4.5rem, 9cqw, 8rem);
-    --radius: max(0px, calc(50cqw + 1.5rem - var(--card-width) * .6 - .5rem));
+    --radius: max(0px, calc(50cqw + 1.5rem - var(--card-width) * 0.6 - 0.5rem));
 }
 @media (prefers-reduced-motion: reduce) {
-    .hero-satellite { animation: none; transform: rotate(var(--angle)) translateX(var(--radius)) rotate(calc(0deg - var(--angle))); }
+    .hero-satellite {
+        animation: none;
+        transform: rotate(var(--angle)) translateX(var(--radius))
+            rotate(calc(0deg - var(--angle)));
+    }
 }
