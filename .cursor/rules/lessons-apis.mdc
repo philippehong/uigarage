@@ -158,3 +158,11 @@ After fixing, add a new entry using the format below.
 - **Rule:** No single page may block a website. Any new step that can wait must sit inside the page budget, and a long-running station shows its progress: check a run that takes far longer than its page count suggests.
 - **Files Affected:** `station/lib/time-limit.mjs`, `station/capture.mjs`
 - **Date:** 2026-12-12
+
+### The layout data for "Copy prompt" read wrong words and colours (Cal.com hero)
+- **Problem:** The Cal.com hero headline came out as "Where people Intro call 30m 10:00 PM 10:00 PM Booked ... find SYD the time to meet". The "NEW" pill and a white button were listed as filled CTAs, four icon links were typed as text, shadows were cut mid-colour, and colours stayed as `oklch(...)`.
+- **Root Cause:** `innerText` counts text faded to `opacity: 0` (animation steps) and screen-reader-only text. A photo and widgets set inside the `<h1>` (aria-hidden inline boxes) were read as words. Colours were only converted from `rgb()`, and shadows were cut at 120 characters.
+- **Fix:** `extractSection()` reads visible text only (`visibleText()`), lists headline chips apart in `inline` with the word they follow, reads small links with no visible text as `icon-link`, paints any CSS colour on a 1px canvas to get hex, and drops empty shadow layers instead of cutting the string. `pickCopy()` keeps a button above the headline as `badge`, judges "filled" against the section background, and keeps the subhead out of `body`.
+- **Rule:** Never take section words from `innerText` or `textContent`. Test DOM readers in real Chromium with the shapes that broke (`structure.test.mjs`). After a change, read one real section's prompt end to end.
+- **Files Affected:** `station/lib/structure.mjs`, `station/lib/layout.mjs`, `station/lib/structure.test.mjs`, `station/lib/layout.test.mjs`
+- **Date:** 2026-12-12

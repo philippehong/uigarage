@@ -9,7 +9,8 @@
  * ---------------------------------------------------------
  * 1. tidyTree()       - fold stacked copies of the same text into one
  * 2. tallyTokens()    - fonts, sizes, colours, radii... most used first
- * 3. pickCopy()       - eyebrow, headline, subhead, body, CTAs
+ * 3. pickCopy()       - eyebrow, badge, headline (+ inline chips),
+ *                        subhead, body, CTAs, icon links
  * 4. structuredData() - the extra keys for a section's structured_data
  * ---------------------------------------------------------
  *
@@ -115,8 +116,11 @@ export function tallyTokens(tree) {
 // Reading order is top to bottom, then left to right. The headline is the
 // first h1, else the first h2, else the biggest text. The eyebrow is the
 // smaller text just above it; the subhead the first real sentence below.
-// A CTA is "filled" when its background is solid (alpha byte 0x80 or up).
-export function pickCopy(tree) {
+// A button above the headline is a badge ("NEW ..."), not a call to
+// action. A CTA is "filled" when its background is solid (alpha byte 0x80
+// or up) and differs from the section's own background: a white button on
+// a white section reads as outlined. Icon-only links are listed by name.
+export function pickCopy(tree, sectionBackground = null) {
     const flat = [];
     const collect = (node) => {
         flat.push(node);
@@ -146,28 +150,54 @@ export function pickCopy(tree) {
                   node.style.size < headline.style.size,
           )
         : [];
+    const subhead = below.find(
+        (node) => node.style.size >= 16 && node.text.length > 20,
+    );
+
+    const buttons = flat.filter((node) => node.type === 'button');
+    const isBadge = (button) =>
+        Boolean(headline) && button.box.y + button.box.h <= headline.box.y + 4;
+    const badge = buttons.find(isBadge);
+    const sameColour = (a, b) =>
+        Boolean(a && b) &&
+        a.slice(0, 7).toLowerCase() === b.slice(0, 7).toLowerCase();
+    const isFilled = (button) =>
+        Boolean(
+            button.style.background &&
+            !/^#.{6}[0-7]/.test(button.style.background) &&
+            !sameColour(button.style.background, sectionBackground),
+        );
+    const iconLinks = flat
+        .filter((node) => node.type === 'icon-link')
+        .slice(0, 12)
+        .map((link) => ({ label: link.label, href: link.href }));
 
     return {
         eyebrow: above.at(-1)?.text,
+        badge: badge ? { text: badge.text, href: badge.href } : undefined,
         headline: headline?.text,
-        subhead: below.find(
-            (node) => node.style.size >= 16 && node.text.length > 20,
-        )?.text,
+        // Photos and widgets set inside the headline, in reading order.
+        headlineInline: headline?.inline?.length
+            ? headline.inline.map((chip) => ({
+                  media: chip.media,
+                  text: chip.text,
+                  after: chip.after ?? null,
+              }))
+            : undefined,
+        subhead: subhead?.text,
         body: below
-            .filter((node) => node.text.length > 40)
+            .filter((node) => node !== subhead && node.text.length > 40)
             .slice(0, 6)
             .map((node) => node.text),
-        ctas: flat
-            .filter((node) => node.type === 'button')
+        ctas: buttons
+            .filter((button) => !isBadge(button))
             .slice(0, 6)
             .map((button) => ({
                 text: button.text,
                 href: button.href,
-                filled: Boolean(
-                    button.style.background &&
-                    !/^#.{6}[0-7]/.test(button.style.background),
-                ),
+                filled: isFilled(button),
             })),
+        iconLinks: iconLinks.length ? iconLinks : undefined,
     };
 }
 
@@ -181,7 +211,7 @@ export function structuredData(structure) {
     if (!structure || structure.error || !structure.tree) return null;
     const tree = tidyTree(structure.tree);
     return {
-        copy: pickCopy(tree),
+        copy: pickCopy(tree, structure.background?.color ?? null),
         layout: {
             size: structure.size,
             ...(structure.origin ? { origin: structure.origin } : {}),
