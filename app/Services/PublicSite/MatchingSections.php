@@ -143,7 +143,9 @@ class MatchingSections
 
         $words = $filters->search !== null ? SectionTextSearch::words($filters->search) : [];
 
-        return self::query($filters)
+        // array_values() makes the list explicit: a Collection's all()
+        // keeps its keys, so the page view could get gaps after a filter.
+        return array_values(self::query($filters)
             ->where('sections.page_id', $page->id)
             ->orderBy('sections.position')
             ->get(['sections.id', 'sections.slug', 'sections.search_text'])
@@ -151,8 +153,7 @@ class MatchingSections
                 'slug' => (string) $section->slug,
                 'snippet' => $words !== [] ? SectionTextSearch::snippet((string) $section->search_text, $words) : null,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     // ──────────────────────────────────────────────
