@@ -16,6 +16,7 @@ import {
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GlobalSearchProvider from '@/components/public/global-search/search-provider';
+import HeroOrbits from '@/components/public/hero-orbits';
 import Home from '@/pages/home';
 import type { Seo, SiteCard } from '@/types/public';
 
@@ -59,6 +60,14 @@ const seo: Seo = {
     breadcrumbs: [],
 };
 
+const hero = {
+    tagline: 'Homepage headline',
+    description: 'Homepage description',
+    banner_badge: 'New',
+    banner_copy: 'Collection update',
+    banner_path: '/pages',
+};
+
 const site: SiteCard = {
     id: 6,
     name: 'GitHub',
@@ -75,9 +84,82 @@ const site: SiteCard = {
 // 2. Home
 // ──────────────────────────────────────────────
 describe('Home', () => {
-    it('lists the newest sites', () => {
-        render(<Home sites={[site]} total={1} pageTotal={2} seo={seo} />);
+    it('uses public collection media for each orbit preview', () => {
+        const artwork = {
+            ...site,
+            icon: '/icon.png',
+            image: { src: '/home.webp', width: 480, height: 300 },
+        };
+        const { container, rerender } = baseRender(
+            <HeroOrbits sites={[artwork]} variant="logos" />,
+        );
+        const sources = () =>
+            [...container.querySelectorAll('img')].map((image) =>
+                image.getAttribute('src'),
+            );
+        expect(new Set(sources())).toEqual(new Set(['/icon.png']));
+        rerender(<HeroOrbits sites={[artwork]} variant="screenshots" />);
+        expect(new Set(sources())).toEqual(new Set(['/home.webp']));
+        expect(sources()).toHaveLength(1);
+        const covers = Array.from({ length: 5 }, (_, i) => ({
+            ...artwork,
+            image: { ...artwork.image, src: '/cover-' + i + '.webp' },
+        }));
+        rerender(
+            <HeroOrbits sites={[...covers, ...covers]} variant="screenshots" />,
+        );
+        expect(sources()).toHaveLength(5);
+        expect(new Set(sources()).size).toBe(5);
+        expect(
+            [...container.querySelectorAll('.hero-orbit')].map(
+                (ring) => ring.children.length,
+            ),
+        ).toEqual([3, 2]);
+        rerender(<HeroOrbits sites={[site]} variant="screenshots" />);
+        expect(sources()).toHaveLength(0);
+    });
 
+    it('shows screenshot orbits on the default homepage', () => {
+        const artwork = {
+            ...site,
+            image: { src: '/home.webp', width: 480, height: 300 },
+        };
+        const { container } = render(
+            <Home
+                hero={hero}
+                sites={[artwork]}
+                total={1}
+                pageTotal={1}
+                seo={seo}
+            />,
+        );
+        expect(
+            container
+                .querySelector('.hero-orbits')
+                ?.getAttribute('data-variant'),
+        ).toBe('screenshots');
+    });
+
+    it('lists the newest sites', () => {
+        render(
+            <Home
+                hero={hero}
+                sites={[site]}
+                total={1}
+                pageTotal={2}
+                seo={seo}
+            />,
+        );
+
+        expect(
+            screen
+                .getByRole('link', { name: /Collection update/ })
+                .getAttribute('href'),
+        ).toBe('/pages');
+        expect(
+            screen.getByRole('heading', { name: hero.tagline }),
+        ).toBeTruthy();
+        expect(screen.getByText(hero.description)).toBeTruthy();
         expect(
             screen.getByRole('heading', { name: 'Newest sites' }),
         ).toBeTruthy();
@@ -87,7 +169,15 @@ describe('Home', () => {
     });
 
     it('links to the full list when there are more sites', () => {
-        render(<Home sites={[site]} total={40} pageTotal={80} seo={seo} />);
+        render(
+            <Home
+                hero={hero}
+                sites={[site]}
+                total={40}
+                pageTotal={80}
+                seo={seo}
+            />,
+        );
 
         expect(
             screen
@@ -97,7 +187,15 @@ describe('Home', () => {
     });
 
     it('leads with a search that opens the global search', () => {
-        render(<Home sites={[site]} total={1} pageTotal={2} seo={seo} />);
+        render(
+            <Home
+                hero={hero}
+                sites={[site]}
+                total={1}
+                pageTotal={2}
+                seo={seo}
+            />,
+        );
 
         expect(
             screen
@@ -115,7 +213,15 @@ describe('Home', () => {
     });
 
     it('opens the search when "/" is pressed', () => {
-        render(<Home sites={[site]} total={1} pageTotal={2} seo={seo} />);
+        render(
+            <Home
+                hero={hero}
+                sites={[site]}
+                total={1}
+                pageTotal={2}
+                seo={seo}
+            />,
+        );
 
         fireEvent.keyDown(window, { key: '/' });
 
@@ -123,7 +229,9 @@ describe('Home', () => {
     });
 
     it('explains an empty library', () => {
-        render(<Home sites={[]} total={0} pageTotal={0} seo={seo} />);
+        render(
+            <Home hero={hero} sites={[]} total={0} pageTotal={0} seo={seo} />,
+        );
 
         expect(
             screen.getByText('No sites yet. New ones are added after review.'),

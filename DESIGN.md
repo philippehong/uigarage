@@ -160,7 +160,7 @@ A child inside a rounded parent uses the parent radius minus the padding, so cur
 - Page container: `max-w-page` (1600px), gutter 24px, centered.
 - Breakpoints: Tailwind defaults (`sm` 640, `md` 768, `lg` 1024, `xl` 1280).
 - Gallery grids: 1 column under 640, 2 under 1024, 3 above. Gap 24. Never 4: cards must stay big enough to read the screenshot.
-- Top bar is sticky, 64px tall, `bg-bg/90` with backdrop blur and a `border-line` bottom hairline once scrolled.
+- The public top bar floats 12px below the viewport edge and stays there on scroll. Align the frosted pill with the page gutters. Use a 64px minimum height, borderless translucent page background (`bg-bg/80`) and backdrop blur. Show the soft shadow only while the page is scrolled.
 - Grids that hold nowrap content use `grid-cols-[minmax(0,1fr)]`, never an implicit auto column. An auto column grows to fit a nowrap child and breaks 320px screens.
 
 ## 6. Components

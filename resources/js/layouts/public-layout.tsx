@@ -9,6 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. PublicLayout - search provider, header, main, footer
+ *    AdminToolbar - staff shortcuts above the public navigation
  * 2. TopBar       - logo, nav, search trigger, Pro badge or Pricing, account link
  * ---------------------------------------------------------
  *
@@ -17,7 +18,7 @@
 
 import { Link, usePage } from '@inertiajs/react';
 import { Bookmark } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useFlag } from '@/lib/feature-flags';
 import GlobalSearchProvider, {
     SearchTrigger,
@@ -36,6 +37,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
                 >
                     Skip to content
                 </a>
+                <AdminToolbar />
                 <TopBar />
                 <main id="main" className="mx-auto max-w-page px-6 pt-8 pb-16">
                     {children}
@@ -51,26 +53,67 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
 }
 
 // ──────────────────────────────────────────────
+// Admin toolbar
+// ──────────────────────────────────────────────
+// Filament uses full-page navigation, so these shortcuts use ordinary links.
+function AdminToolbar() {
+    const { adminToolbar } = usePage().props;
+    if (!adminToolbar) return null;
+
+    const linkStyle =
+        'inline-flex min-h-10 items-center rounded-pill px-3 text-caption hover:bg-on-inverse/10 focus-visible:outline-on-inverse';
+
+    return (
+        <nav
+            aria-label="Admin shortcuts"
+            className="bg-inverse text-on-inverse"
+        >
+            <div className="mx-auto flex max-w-page items-center gap-1 px-6">
+                <a className={linkStyle} href={adminToolbar.dashboard}>
+                    Admin dashboard
+                </a>
+                {adminToolbar.edit && (
+                    <a className={linkStyle} href={adminToolbar.edit.href}>
+                        {adminToolbar.edit.label}
+                    </a>
+                )}
+            </div>
+        </nav>
+    );
+}
+
+// ──────────────────────────────────────────────
 // 2. TopBar
 // ──────────────────────────────────────────────
 // Signed-in people get a link to their account instead of Log in. The
-// search trigger sits in the bar on every page but home, which has its
-// own big one. On phones it drops to a second row so it stays usable.
+// search trigger stays in the bar on every public page. On phones it
+// drops to a second row so it stays usable.
 // Pro members see a small Pro badge linking to Billing; everyone else
 // gets a Pricing link once the pro-billing flag is on (spec 009, FR-008).
 // Signed-in people get a Saved link when the saves flag is on (US3), and
 // an MCP link to /mcp-setup when the mcp flag is on (US4).
 function TopBar() {
     const { auth } = usePage().props;
-    const showSearch = usePage().url.split('?')[0] !== '/';
     const billingOn = useFlag('pro-billing');
     const savesOn = useFlag('saves');
     const mcpOn = useFlag('mcp');
     const isProMember = auth.plan === 'pro';
+    const [scrolled, setScrolled] = useState(false);
+
+    // Also pick up the restored position when a visitor returns using Back.
+    useEffect(() => {
+        const updateShadow = () => setScrolled(window.scrollY > 0);
+        updateShadow();
+        window.addEventListener('scroll', updateShadow, { passive: true });
+        return () => window.removeEventListener('scroll', updateShadow);
+    }, []);
 
     return (
-        <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
-            <div className="mx-auto flex h-16 max-w-page items-center gap-3 px-6 sm:gap-6">
+        <header
+            data-scrolled={scrolled}
+            className="group/topbar pointer-events-none sticky top-0 z-40 mx-auto max-w-page px-6 pt-3"
+        >
+            <div className="pointer-events-auto flex min-h-16 flex-wrap items-center gap-x-2 rounded-pill bg-bg/80 px-4 py-2 backdrop-blur-xl group-data-[scrolled=true]/topbar:shadow-hover min-[390px]:flex-nowrap sm:gap-4 sm:px-6">
                 <Link
                     href="/"
                     aria-label="UI Garage home"
@@ -80,7 +123,7 @@ function TopBar() {
                 </Link>
                 <nav
                     aria-label="Main"
-                    className="flex items-center gap-3 sm:gap-4"
+                    className="flex shrink-0 items-center gap-2 max-[389px]:order-last max-[389px]:w-full max-[389px]:justify-center sm:gap-4"
                 >
                     <Link
                         href="/pages"
@@ -112,9 +155,7 @@ function TopBar() {
                     ) : null}
                 </nav>
                 <span className="flex-1" />
-                {showSearch ? (
-                    <SearchTrigger className="hidden max-w-sm sm:flex" />
-                ) : null}
+                <SearchTrigger className="hidden max-w-sm min-w-0 sm:flex" />
                 {billingOn && isProMember ? (
                     <Link
                         href="/settings/billing"
@@ -136,24 +177,22 @@ function TopBar() {
                 {auth.user ? (
                     <Link
                         href="/account"
-                        className="shrink-0 rounded-pill px-4 py-2 text-label whitespace-nowrap text-ink hover:bg-surface-muted"
+                        className="shrink-0 rounded-pill px-2 py-2 text-label whitespace-nowrap text-ink hover:bg-surface-muted sm:px-4"
                     >
                         Account
                     </Link>
                 ) : (
                     <Link
                         href="/login"
-                        className="shrink-0 rounded-pill px-4 py-2 text-label whitespace-nowrap text-ink hover:bg-surface-muted"
+                        className="shrink-0 rounded-pill px-2 py-2 text-label whitespace-nowrap text-ink hover:bg-surface-muted sm:px-4"
                     >
                         Log in
                     </Link>
                 )}
             </div>
-            {showSearch ? (
-                <div className="px-6 pb-3 sm:hidden">
-                    <SearchTrigger />
-                </div>
-            ) : null}
+            <div className="pointer-events-auto mt-2 rounded-pill bg-bg/80 backdrop-blur-xl group-data-[scrolled=true]/topbar:shadow-rest sm:hidden">
+                <SearchTrigger className="border-0 bg-transparent" />
+            </div>
         </header>
     );
 }

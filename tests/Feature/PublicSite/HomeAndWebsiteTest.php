@@ -20,6 +20,7 @@ use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
 use App\Models\PageType;
 use App\Models\SectionType;
+use App\Models\User;
 use App\Models\Website;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -87,6 +88,47 @@ class HomeAndWebsiteTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('sites.0.image.src', PageCardPresenter::card($homePage)['src'] ?? null));
+    }
+
+    public function test_hero_fills_two_rings_with_distinct_public_pages(): void
+    {
+        // One website supplies its cover and enough internal pages for both rings.
+        $website = Website::factory()->published()->create();
+        for ($i = 1; $i <= 26; $i++) {
+            $this->publishedPage(['path' => "/example-{$i}"], $website);
+        }
+        $hidden = $this->publishedPage(website: $website);
+        $hidden->forceFill(['published_at' => null])->save();
+
+        $props = $this->get('/')->assertOk()->viewData('page')['props'];
+        $images = $props['heroScreenshots'];
+        $this->assertCount(24, array_unique($images));
+        $this->assertCount(24, $images);
+        $this->assertSame($props['sites'][0]['image']['src'], $images[0]);
+        $this->assertNotContains(PageCardPresenter::card($hidden)['src'], $images);
+    }
+
+    public function test_admin_toolbar_opens_the_current_record_and_dashboard(): void
+    {
+        $page = $this->publishedPage();
+        $site = $page->website;
+        $this->actingAs(User::factory()->admin()->create());
+        $this->get('/')->assertInertia(fn (Assert $view) => $view
+            ->where('adminToolbar.dashboard', url('/admin'))
+            ->where('adminToolbar.edit', null));
+        $this->get("/sites/{$site->slug}")->assertInertia(fn (Assert $view) => $view
+            ->where('adminToolbar.edit.href', url("/admin/websites/{$site->id}/edit")));
+        $this->get("/sites/{$site->slug}/{$page->slug}")->assertInertia(fn (Assert $view) => $view
+            ->where('adminToolbar.edit.href', url("/admin/pages/{$page->id}/review")));
+    }
+
+    public function test_toolbar_is_only_shared_with_verified_admins(): void
+    {
+        $hidden = fn (Assert $view) => $view->where('adminToolbar', null);
+        $this->get('/')->assertInertia($hidden);
+        foreach ([User::factory(), User::factory()->editor(), User::factory()->admin()->unverified()] as $factory) {
+            $this->actingAs($factory->create())->get('/')->assertInertia($hidden);
+        }
     }
 
     public function test_brand_font_loads_from_the_app_origin(): void

@@ -11,6 +11,10 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            adminToolbar?: {
+                dashboard: string;
+                edit: { label: string; href: string } | null;
+            } | null;
             sidebarOpen: boolean;
             active_flags?: string[];
             [key: string]: unknown;
