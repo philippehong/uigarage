@@ -6,11 +6,12 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. shotHeight() - normal page, long page, page past the cut
+ * 2. isEndless()  - endless lists, not lazy images
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it } from 'vitest';
-import { MAX_PAGE_HEIGHT, shotHeight } from './page-height.mjs';
+import { MAX_PAGE_HEIGHT, isEndless, shotHeight } from './page-height.mjs';
 
 // ──────────────────────────────────────────────
 // 1. shotHeight()
@@ -30,5 +31,18 @@ describe('shotHeight', () => {
             height: MAX_PAGE_HEIGHT,
             truncated: true,
         });
+    });
+});
+
+// ──────────────────────────────────────────────
+// 2. isEndless()
+// ──────────────────────────────────────────────
+describe('isEndless', () => {
+    it('spots a list that keeps loading (Framer gallery)', () => {
+        expect(isEndless(5227, 14009, 900)).toBe(true);
+    });
+
+    it('ignores the little growth of lazy images', () => {
+        expect(isEndless(5227, 5600, 900)).toBe(false);
     });
 });
