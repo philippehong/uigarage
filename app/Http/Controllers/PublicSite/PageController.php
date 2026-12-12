@@ -143,6 +143,8 @@ class PageController extends Controller
             // Section screenshots as JSON-LD ImageObjects (spec 011, US4),
             // so image search can show and credit each section.
             'images' => $this->seoImages($page),
+            // The Markdown twin, so agents find it from the HTML (spec 011).
+            'markdown' => route('sites.page.markdown', ['website' => $page->website->slug, 'page' => $page->slug]),
         ];
     }
 

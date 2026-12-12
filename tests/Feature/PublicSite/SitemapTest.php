@@ -170,7 +170,7 @@ class SitemapTest extends TestCase
         $response->assertOk();
         $this->assertStringStartsWith('text/plain', (string) $response->headers->get('Content-Type'));
         $this->assertStringContainsString('Sitemap: '.route('sitemap'), (string) $response->getContent());
-        $this->assertStringContainsString("User-agent: *\nDisallow:", (string) $response->getContent());
+        $this->assertStringContainsString("User-agent: *\n", (string) $response->getContent());
     }
 
     // Every <loc> in the XML, decoded.

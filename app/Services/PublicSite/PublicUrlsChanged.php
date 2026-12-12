@@ -50,6 +50,7 @@ class PublicUrlsChanged
     public function notify(array $urls): void
     {
         Cache::forget('sitemap.xml');
+        Cache::forget('llms.txt');
 
         if ((string) config('uigarage.indexnow.key') !== '') {
             PingIndexNowJob::dispatch(array_values(array_unique($urls)));
