@@ -13,7 +13,8 @@
  * 2. SectionsIndex - the page
  * 3. Results       - loading, empty or full grid
  * 4. SectionGrid   - wide crops in 3 columns, phone crops in 4
- * 5. SectionCard   - crop, site, page, Copy prompt
+ * 5. SectionCard   - preview, site, page, Copy prompt
+ * 6. SectionPreview - the page screenshot from the section's top down
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*, hooks/use-navigating
@@ -53,8 +54,16 @@ export type SectionExample = {
     page: string;
     website: WebsiteRef;
     image: PublicImage | null;
+    // A window onto the full page, starting at the section (page units).
+    preview?: SectionWindow | null;
     copy: CopyPayload;
     copy_image: string;
+};
+
+export type SectionWindow = {
+    width: number;
+    height: number;
+    tiles: { src: string; top: number; height: number }[];
 };
 
 type Props = {
@@ -239,10 +248,9 @@ function SkeletonGrid({ device }: { device: Device | null }) {
 // ──────────────────────────────────────────────
 // 5. SectionCard
 // ──────────────────────────────────────────────
-// The crop links to the section inside its page, where the rest of the
-// page gives it context. Every crop sits in the same frame, top
-// aligned, so the grid reads in even rows like the Pages grid. Copy
-// prompt sits outside the link, so a click copies without leaving.
+// The preview links to the section inside its page. Every preview sits
+// in the same frame, so the grid reads in even rows like the Pages grid.
+// Copy prompt sits outside the link, so a click copies without leaving.
 function SectionCard({
     section,
     device,
@@ -259,11 +267,17 @@ function SectionCard({
             <Link
                 href={section.href}
                 className={cn(
-                    'block overflow-hidden rounded-md bg-surface-sunken focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none',
+                    'relative block overflow-hidden rounded-md bg-surface-sunken focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none',
                     frame,
                 )}
             >
-                {section.image ? (
+                {section.preview && section.preview.tiles.length > 0 ? (
+                    <SectionPreview
+                        preview={section.preview}
+                        alt={section.alt}
+                        priority={priority}
+                    />
+                ) : section.image ? (
                     <img
                         src={section.image.src}
                         width={section.image.width}
@@ -302,5 +316,48 @@ function SectionCard({
                 />
             </div>
         </article>
+    );
+}
+
+// ──────────────────────────────────────────────
+// 6. SectionPreview
+// ──────────────────────────────────────────────
+// The full page screenshot, shown from the section's top down to the
+// bottom of the frame (Philippe, 2026-12-12). A thin navbar then comes
+// with what sits under it, instead of being stretched to fill the card.
+// Tiles are placed in percentages of the window, so it needs no
+// measuring at any card width.
+function SectionPreview({
+    preview,
+    alt,
+    priority,
+}: {
+    preview: SectionWindow;
+    alt: string;
+    priority: boolean;
+}) {
+    const percent = (value: number) =>
+        `${((value / Math.max(1, preview.height)) * 100).toFixed(4)}%`;
+
+    return (
+        <span role="img" aria-label={alt} className="absolute inset-0">
+            {preview.tiles.map((tile) => (
+                <img
+                    key={tile.src}
+                    src={tile.src}
+                    alt=""
+                    width={preview.width}
+                    height={tile.height}
+                    loading={priority ? 'eager' : 'lazy'}
+                    fetchPriority={priority ? 'high' : 'auto'}
+                    decoding="async"
+                    className="absolute left-0 block w-full max-w-none"
+                    style={{
+                        top: percent(tile.top),
+                        height: percent(tile.height),
+                    }}
+                />
+            ))}
+        </span>
     );
 }

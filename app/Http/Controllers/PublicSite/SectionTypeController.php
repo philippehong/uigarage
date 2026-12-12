@@ -31,6 +31,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\PageCardPresenter;
 use App\Http\Presenters\PublicImage;
 use App\Http\Presenters\SectionCopyPayload;
+use App\Http\Presenters\SectionWindow;
 use App\Models\Section;
 use App\Models\SectionType;
 use App\Services\PublicSite\BrowseFilters;
@@ -113,7 +114,9 @@ class SectionTypeController extends Controller
     // 3. card()
     // ──────────────────────────────────────────────
     // The card links to the section inside its page (#slug), where the
-    // rest of the page gives it context.
+    // rest of the page gives it context. `preview` is the window onto the
+    // full page that the card shows; `image` is the section crop, kept
+    // for Copy prompt and as a fallback.
     /** @return array<string, mixed> */
     private function card(Section $section, Device $device): array
     {
@@ -128,6 +131,7 @@ class SectionTypeController extends Controller
             'page' => PageCardPresenter::label($page),
             'website' => PageCardPresenter::website($page->website),
             'image' => PublicImage::section($section, $device, 'large'),
+            'preview' => SectionWindow::present($section, $device),
             'copy' => SectionCopyPayload::build($section, $device),
             'copy_image' => route('downloads.section-clean', $params, false),
         ];
