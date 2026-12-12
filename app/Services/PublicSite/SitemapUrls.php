@@ -14,6 +14,7 @@
  * 2. lists()        - home, /pages, /sites and page type lists
  * 3. websites()     - each published website, its pages, its style guide
  * 4. fonts()        - font pages used by enough websites
+ * 4b. landings()    - industry and style landing pages (spec 011)
  * 5. entry()        - one URL with an optional last change date
  * ---------------------------------------------------------
  *
@@ -27,8 +28,10 @@ namespace App\Services\PublicSite;
 use App\Http\Controllers\PublicSite\FontController;
 use App\Http\Presenters\PageCardPresenter;
 use App\Models\Font;
+use App\Models\Industry;
 use App\Models\Page;
 use App\Models\PageType;
+use App\Models\Style;
 use App\Models\Website;
 use App\Support\ReleaseFlags;
 use Carbon\CarbonInterface;
@@ -43,7 +46,7 @@ class SitemapUrls
     /** @return list<array{loc: string, lastmod: string|null}> */
     public function all(): array
     {
-        return [...$this->lists(), ...$this->websites(), ...$this->fonts()];
+        return [...$this->lists(), ...$this->landings(), ...$this->websites(), ...$this->fonts()];
     }
 
     // ──────────────────────────────────────────────
@@ -148,6 +151,37 @@ class SitemapUrls
         $entries = [];
         foreach ($fonts as $font) {
             $entries[] = $this->entry(route('fonts.show', $font), $this->date($usage[$font->id] ?? null));
+        }
+
+        return $entries;
+    }
+
+    // ──────────────────────────────────────────────
+    // 4b. landings()
+    // ──────────────────────────────────────────────
+    // Same rule as the landing page's own noindex: listed from
+    // landing_index_threshold public pages. One count query per term;
+    // the result is cached with the sitemap, so this runs once an hour.
+    /** @return list<array{loc: string, lastmod: string|null}> */
+    private function landings(): array
+    {
+        $threshold = (int) config('uigarage.public.landing_index_threshold');
+        $entries = [];
+
+        foreach (Industry::query()->orderBy('slug')->get() as $industry) {
+            $query = (new BrowseFilters)->pin($industry);
+            $pages = $query->apply($query->baseQuery());
+            if ((clone $pages)->count() >= $threshold) {
+                $entries[] = $this->entry(route('industries.show', ['industry' => $industry->slug]), $this->date($pages->max('pages.published_at')));
+            }
+        }
+
+        foreach (Style::query()->orderBy('slug')->get() as $style) {
+            $query = (new BrowseFilters)->pin($style);
+            $pages = $query->apply($query->baseQuery());
+            if ((clone $pages)->count() >= $threshold) {
+                $entries[] = $this->entry(route('styles.show', ['style' => $style->slug]), $this->date($pages->max('pages.published_at')));
+            }
         }
 
         return $entries;

@@ -10,6 +10,7 @@
  * ---------------------------------------------------------
  * 1. sitemap() - the XML, cached for an hour
  * 2. robots()  - allow everything, name the sitemap
+ * 3. indexNowKey() - the IndexNow key as plain text, 404 when off
  * ---------------------------------------------------------
  *
  * @see App\Services\PublicSite\SitemapUrls - which URLs are listed
@@ -49,5 +50,17 @@ class SitemapController extends Controller
         $lines = ['User-agent: *', 'Disallow:', '', 'Sitemap: '.route('sitemap')];
 
         return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. indexNowKey()
+    // ──────────────────────────────────────────────
+    // IndexNow checks this file holds the key we send (spec 011).
+    public function indexNowKey(): Response
+    {
+        $key = (string) config('uigarage.indexnow.key');
+        abort_if($key === '', 404);
+
+        return response($key, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 }

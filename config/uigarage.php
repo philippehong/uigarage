@@ -118,6 +118,20 @@ return [
     'public' => [
         'per_page' => 24,
         'index_threshold' => 12,
+        // Industry, style and section type landing pages (spec 011) are
+        // worth indexing sooner: a niche with 3 good pages still ranks.
+        'landing_index_threshold' => 3,
+    ],
+
+    // ──────────────────────────────────────────────
+    // 4b. IndexNow (spec 011, US4)
+    // ──────────────────────────────────────────────
+    // Bing, Yandex and others re-crawl a page within minutes when we tell
+    // them it changed. Empty key = off (local, tests, CI). The key is any
+    // 8-128 letters and digits; /indexnow-key.txt serves it as proof.
+    'indexnow' => [
+        'key' => env('INDEXNOW_KEY'),
+        'endpoint' => env('INDEXNOW_ENDPOINT', 'https://api.indexnow.org/indexnow'),
     ],
 
     // ──────────────────────────────────────────────

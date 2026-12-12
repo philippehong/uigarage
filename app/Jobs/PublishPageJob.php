@@ -28,6 +28,7 @@ use App\Enums\FailureReason;
 use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Models\Page;
+use App\Services\PublicSite\PublicUrlsChanged;
 use App\Services\Publishing\PageImageBuilder;
 use App\Services\Publishing\SectionImageBuilder;
 use App\Services\Versions\PageVersions;
@@ -117,6 +118,9 @@ class PublishPageJob implements ShouldQueue
         // The site's style guide reads every published page, so it is
         // rebuilt once this one is live (spec 006).
         BuildStyleGuideJob::dispatch($page->website_id);
+
+        // Search engines hear about the new page right away (spec 011).
+        app(PublicUrlsChanged::class)->forPage($page);
     }
 
     // ──────────────────────────────────────────────

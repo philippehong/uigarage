@@ -198,10 +198,10 @@ class PageDetailPresenter
                 ? [$item($page->pageType->name, route('pages.type', ['pageType' => $page->pageType->slug]))]
                 : []],
             ['label' => 'Industry', 'items' => $website->industry
-                ? [$item($website->industry->name, route('pages.index', ['industry' => $website->industry->slug]))]
+                ? [$item($website->industry->name, route('industries.show', ['industry' => $website->industry->slug]))]
                 : []],
             ['label' => 'Style', 'items' => array_values($website->styles
-                ->map(fn (Style $style) => $item($style->name, route('pages.index', ['style' => $style->slug])))
+                ->map(fn (Style $style) => $item($style->name, route('styles.show', ['style' => $style->slug])))
                 ->all())],
             ['label' => 'Colors', 'items' => array_values($sections
                 ->flatMap(fn (Section $section) => $section->colorBuckets)

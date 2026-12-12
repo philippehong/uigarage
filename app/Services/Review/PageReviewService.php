@@ -44,6 +44,7 @@ use App\Models\SectionType;
 use App\Models\User;
 use App\Models\Website;
 use App\Services\Learning\ReviewFixLog;
+use App\Services\PublicSite\PublicUrlsChanged;
 use App\Support\PageTitle;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -324,6 +325,9 @@ class PageReviewService
 
         // The style guide must stop showing this page's styles (spec 006).
         BuildStyleGuideJob::dispatch($page->website_id);
+
+        // The sitemap drops it, and search engines re-crawl it (spec 011).
+        app(PublicUrlsChanged::class)->forPage($page);
     }
 
     // ──────────────────────────────────────────────

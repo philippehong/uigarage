@@ -28,6 +28,7 @@ namespace App\Services\Pages;
 use App\Enums\PageStatus;
 use App\Jobs\BuildStyleGuideJob;
 use App\Models\Page;
+use App\Services\PublicSite\PublicUrlsChanged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -45,6 +46,12 @@ class PageDeleter
         $wasPublished = $page->status === PageStatus::Published;
         $websiteId = $page->website_id;
         $masters = $this->masterPaths($page);
+
+        // Search engines hear about a published page leaving (spec 011).
+        // Done before the delete, while the URL can still be built.
+        if ($wasPublished) {
+            app(PublicUrlsChanged::class)->forPage($page);
+        }
 
         // Every public image of a page (tiles, card, section crops, OG
         // copy) lives in one folder, so one call removes them all.

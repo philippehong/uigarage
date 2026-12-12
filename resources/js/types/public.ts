@@ -29,6 +29,11 @@ export type Seo = {
     noindex: boolean;
     image: string | null;
     breadcrumbs: Crumb[];
+    // Landing pages (spec 011) name themselves; other lists build it.
+    heading?: string;
+    lede?: string;
+    // Extra JSON-LD items (spec 011, US4), e.g. ImageObjects of a page.
+    images?: { url: string; caption: string }[];
 };
 
 // ──────────────────────────────────────────────

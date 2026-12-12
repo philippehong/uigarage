@@ -19,6 +19,7 @@
  * 2. matches()  - the sections the list's filters point at
  * 3. backUrl()  - the results the person came from
  * 4. seo()      - title, description, canonical, image, breadcrumbs
+ * 4b. seoImages() - section screenshots for JSON-LD
  * ---------------------------------------------------------
  *
  * @see App\Http\Presenters\PageDetailPresenter - page payload
@@ -32,12 +33,14 @@ use App\Enums\Device;
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\PageCardPresenter;
 use App\Http\Presenters\PageDetailPresenter;
+use App\Http\Presenters\PublicImage;
 use App\Models\Page;
 use App\Models\User;
 use App\Models\Website;
 use App\Services\PublicSite\BrowseFilters;
 use App\Services\PublicSite\MatchingSections;
 use App\Services\Saves\SavedState;
+use App\Support\AltText;
 use App\Support\PageTitle;
 use App\Support\StyleGuideLink;
 use App\Support\StyleGuidePreview;
@@ -137,6 +140,31 @@ class PageController extends Controller
                 ['label' => $page->website->name, 'href' => route('sites.show', ['website' => $page->website->slug])],
                 ['label' => PageTitle::pageName((string) $page->path, $page->pageType?->name, $page->website->name), 'href' => null],
             ],
+            // Section screenshots as JSON-LD ImageObjects (spec 011, US4),
+            // so image search can show and credit each section.
+            'images' => $this->seoImages($page),
         ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 4b. seoImages()
+    // ──────────────────────────────────────────────
+    // Desktop crops in page order, with the same alt text the page uses.
+    // Capped, because a long page would bloat the head for little gain.
+    /** @return list<array{url: string, caption: string}> */
+    private function seoImages(Page $page): array
+    {
+        $images = [];
+
+        foreach ($page->visibleSections()->take(12) as $section) {
+            $device = $section->devices()[0] ?? null;
+            $image = $device ? PublicImage::section($section, $device, 'large') : null;
+
+            if ($image !== null) {
+                $images[] = ['url' => $image['src'], 'caption' => AltText::section($section, $page->website)];
+            }
+        }
+
+        return $images;
     }
 }
