@@ -8,12 +8,19 @@
  * 2. findCut()     - middle of a blank band, background edges, no band
  * 3. snapBoxes()   - boxes meet on the line, overlaps and missing boxes
  * 4. rowProfile()  - reads a real PNG made with sharp
+ * 5. trimTopNested() - navbar over the hero, boxes that only touch
  * ---------------------------------------------------------
  */
 
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { findCut, rowProfile, SNAP, snapBoxes } from './snap.mjs';
+import {
+    findCut,
+    rowProfile,
+    SNAP,
+    snapBoxes,
+    trimTopNested,
+} from './snap.mjs';
 
 // ──────────────────────────────────────────────
 // 1. Helpers
@@ -307,5 +314,43 @@ describe('rowProfile()', () => {
         expect(rows[5].flat).toBe(false);
         expect(rows[55].flat).toBe(true);
         expect(rows[55].color.map(Math.round)).toEqual(WHITE);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 5. trimTopNested()
+// ──────────────────────────────────────────────
+describe('trimTopNested', () => {
+    const box = (y, height) => ({
+        boxes: { desktop: { x: 0, y, width: 1440, height } },
+    });
+
+    it('starts the hero below a navbar that floats over it (Raycast)', () => {
+        // Arrange - both boxes start at the top of the page
+        const navbar = box(0, 92);
+        const hero = box(0, 957);
+        const next = box(1180, 3356);
+
+        // Act
+        const trimmed = trimTopNested([hero, navbar, next], 'desktop');
+
+        // Assert
+        expect(trimmed).toBe(1);
+        expect(navbar.boxes.desktop).toMatchObject({ y: 0, height: 92 });
+        expect(hero.boxes.desktop).toMatchObject({ y: 92, height: 865 });
+        expect(next.boxes.desktop).toMatchObject({ y: 1180, height: 3356 });
+    });
+
+    it('leaves boxes that follow each other, or are the same size, alone', () => {
+        // Arrange - a normal stack, and two boxes of the same size
+        const first = box(0, 500);
+        const second = box(500, 400);
+        const twinA = box(2000, 300);
+        const twinB = box(2000, 320);
+
+        // Act + Assert - 20 px apart is less than keepPx, so no trim
+        expect(trimTopNested([first, second, twinA, twinB], 'desktop')).toBe(0);
+        expect(second.boxes.desktop.y).toBe(500);
+        expect(twinB.boxes.desktop.y).toBe(2000);
     });
 });

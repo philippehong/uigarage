@@ -67,7 +67,7 @@ import {
     groupBlocks,
     titleOnlyLeft,
 } from './lib/sections.mjs';
-import { rowProfile, snapBoxes } from './lib/snap.mjs';
+import { rowProfile, snapBoxes, trimTopNested } from './lib/snap.mjs';
 import { readFonts } from './lib/fonts.mjs';
 import { describeFonts } from './lib/fonts-source.mjs';
 import { extractSection } from './lib/structure.mjs';
@@ -768,6 +768,12 @@ async function readStructures(page, blocks, url, lessons) {
 // failure here only costs the nicer crop, so it is logged, not thrown.
 async function snapToWhitespace(sections, masters, sizes, url) {
     for (const [device, master] of Object.entries(masters)) {
+        const trimmed = trimTopNested(sections, device);
+        if (trimmed > 0) {
+            log(
+                `${url} ${device}: ${trimmed} box(es) started below a box on top of them`,
+            );
+        }
         try {
             const rows = await rowProfile(master.path, sizes[device].height);
             const moved = snapBoxes(sections, device, rows);

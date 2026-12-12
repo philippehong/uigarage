@@ -4,8 +4,9 @@
  * Fixes the overlapping section boxes of one device of one page, using the
  * master screenshot. Two sections that overlap show the same pixels twice,
  * so they get one shared line, in the blank band nearest the middle of the
- * overlap (the same rule the station uses since PR 54). Lines that do not
- * overlap are left alone. Called by App\Services\Review\OverlapFixer
+ * overlap (the same rule the station uses since PR 54). A box that sits at
+ * the top of a bigger one (a navbar over the hero) is trimmed first: the
+ * bigger box starts below it. Lines that do not overlap are left alone. Called by App\Services\Review\OverlapFixer
  * through Laravel Process: one JSON object on stdin, one on stdout.
  *
  * Table of Contents:
@@ -21,7 +22,11 @@
  * Dependency: sharp, station/lib/snap.mjs
  */
 
-import { rowProfile, snapBoxes } from '../../station/lib/snap.mjs';
+import {
+    rowProfile,
+    snapBoxes,
+    trimTopNested,
+} from '../../station/lib/snap.mjs';
 
 // ──────────────────────────────────────────────
 // 1. readInput()
@@ -47,7 +52,9 @@ async function main() {
         boxes: { d: { y: box.y, height: box.height } },
     }));
 
-    const moved = snapBoxes(sections, 'd', rows, { onlyOverlaps: true });
+    const trimmed = trimTopNested(sections, 'd');
+    const moved =
+        trimmed + snapBoxes(sections, 'd', rows, { onlyOverlaps: true });
 
     process.stdout.write(
         JSON.stringify({
