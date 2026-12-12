@@ -146,3 +146,11 @@ After fixing, add a new entry using the format below.
 - **Rule:** Every visible pixel row of a master must belong to a section. When checking a capture, look at the space between sections, not only the boxes.
 - **Files Affected:** `station/lib/snap.mjs`, `station/capture.mjs`, `resources/node/fix-overlaps.mjs`, `app/Services/Review/OverlapFixer.php`
 - **Date:** 2026-12-12
+
+### One stuck page held a whole website for over an hour (Loom)
+- **Problem:** loom.com captured 12 pages in 7 minutes, then waited on its 13th (/sdk) for over an hour at 0% CPU. When the run's 110 minute limit ran out, every page would have been reported failed, the 12 good ones too.
+- **Root Cause:** Some Playwright calls (page.evaluate) have no timeout of their own, so a page whose scripts never settle waits for ever. Opened again on its own, /sdk loaded and shot in 5 seconds: the hang depends on the moment, not the page.
+- **Fix:** Each page now has a 6 minute budget (`withTimeLimit()` in `station/lib/time-limit.mjs`). Past it, the browser is closed and relaunched, only that page fails with `timeout`, and the run goes on.
+- **Rule:** No single page may block a website. Any new step that can wait must sit inside the page budget, and a long-running station shows its progress: check a run that takes far longer than its page count suggests.
+- **Files Affected:** `station/lib/time-limit.mjs`, `station/capture.mjs`
+- **Date:** 2026-12-12
