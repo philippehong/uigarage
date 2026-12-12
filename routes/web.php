@@ -41,6 +41,14 @@ Route::get('pages/{pageType:slug}', PageBrowseController::class)->name('pages.ty
 Route::get('sites', SiteBrowseController::class)->name('sites.index');
 // Landing pages for search (spec 011, US4): one filter, one clean URL.
 Route::get('industries/{industry:slug}', [LandingPageController::class, 'industry'])->name('industries.show');
+// Styles merged or removed in the 2026-12-12 tidy (spec 012) keep their
+// old links working: merged ones go to the style that took over.
+foreach (['clean' => '/styles/minimal', 'vintage' => '/styles/retro', 'startup' => '/styles/tech'] as $oldStyle => $target) {
+    Route::permanentRedirect("styles/{$oldStyle}", $target);
+}
+foreach (['modern', 'dark-mode', 'monochrome', 'pastel', 'colorful', 'gradient'] as $oldStyle) {
+    Route::permanentRedirect("styles/{$oldStyle}", '/pages');
+}
 Route::get('styles/{style:slug}', [LandingPageController::class, 'style'])->name('styles.show');
 // Section type pages (spec 011, US7): "pricing table examples" and the like.
 Route::get('sections', [SectionTypeController::class, 'index'])->name('sections.index');

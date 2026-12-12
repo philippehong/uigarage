@@ -74,8 +74,11 @@ class TaxonomySeeder extends Seeder
             }
         }
 
-        foreach (self::STYLES as $position => $name) {
-            $this->upsertBySlug(Style::class, $name, ['position' => $position]);
+        $position = 0;
+        foreach (self::STYLES as $group => $names) {
+            foreach ($names as $name) {
+                $this->upsertBySlug(Style::class, $name, ['position' => $position++, 'group' => $group]);
+            }
         }
 
         foreach (self::HUES as $position => [$name, $swatch]) {
@@ -156,16 +159,24 @@ class TaxonomySeeder extends Seeder
         ['Personal', ['Portfolio', 'Personal site', 'Creator']],
     ];
 
-    /** @var list<string> */
+    // Styles sit in four groups so the Style filter is easy to scan
+    // (Philippe, 2026-12-12). Colour words (Dark mode, Pastel...) are not
+    // styles: the Color filter covers them. Keys are Style::GROUPS.
+    /** @var array<string, list<string>> */
     public const STYLES = [
-        'Minimal', 'Corporate', 'Bold', 'Brutalist', 'Playful', 'Illustrated', 'Editorial', 'Luxury', 'Retro',
-        'Futuristic', 'Glassmorphism', 'Neumorphism', '3D', 'Gradient', 'Photography-led', 'Typographic',
-        'Hand-drawn', 'Swiss grid', 'Organic',
-        // Added in spec 004: a website mixes several of these, so the list
-        // covers the overall feel (Modern, Tech) as well as techniques.
-        'Modern', 'Tech', 'Clean', 'Dark mode', 'Elegant', 'Friendly', 'Vintage', 'Y2K', 'Cyberpunk',
-        'Geometric', 'Colorful', 'Monochrome', 'Pastel', 'Grainy', 'Collage', 'Art deco', 'Scandinavian',
-        'Data-heavy', 'Spacious', 'Dense', 'Cinematic', 'Warm', 'Startup', 'Enterprise',
+        'mood' => [
+            'Minimal', 'Bold', 'Playful', 'Elegant', 'Luxury', 'Friendly', 'Warm', 'Organic',
+            'Corporate', 'Enterprise', 'Tech', 'Futuristic', 'Cinematic', 'Maximalist',
+        ],
+        'era' => [
+            'Retro', 'Y2K', 'Art deco', 'Swiss grid', 'Brutalist', 'Neo-brutalism', 'Scandinavian', 'Cyberpunk',
+        ],
+        'technique' => [
+            'Illustrated', 'Hand-drawn', 'Photography-led', 'Typographic', '3D', 'Glassmorphism',
+            'Neumorphism', 'Claymorphism', 'Skeuomorphic', 'Geometric', 'Grainy', 'Collage', 'Pixel',
+            'Neon', 'Motion-led',
+        ],
+        'layout' => ['Editorial', 'Spacious', 'Dense', 'Data-heavy'],
     ];
 
     // Each hue carries the DESIGN.md swatch token used to draw it in the
@@ -192,9 +203,7 @@ class TaxonomySeeder extends Seeder
     // ──────────────────────────────────────────────
     // 3. upsertBySlug()
     // ──────────────────────────────────────────────
-    // Looks the value up by slug and creates it only if missing. Gradient
-    // is both a style and a tone, but they live in different tables, so
-    // the same slug is fine.
+    // Looks the value up by slug and creates it only if missing.
     /**
      * @template TModel of Model
      *
