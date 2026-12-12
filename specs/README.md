@@ -28,6 +28,8 @@ Specs:
 - 006-site-style-guide (spec only): style guide per website (DESIGN.md,
   Tailwind, CSS variables; Pro), font capture and Font filter, text
   search, style card per section, font pages. Waits for 005.
+- 010-page-versions (implemented, internal): every published state of a
+  page is kept, with capture dates, masters and cuts.
 
 Planned next (numbers given when specified):
 - AI tagger drivers for the station (claude-cli, anthropic-api...)
