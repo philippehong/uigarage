@@ -89,8 +89,10 @@ export const PRIORITY_PATTERNS = [
     /^\/(product|products|features|solutions)\/[^/]+$/,
 ];
 
+// Sign-in pages can sit deeper (raycast.com/users/sign_in), and
+// /download/mac starts a file download instead of showing a page.
 const SKIP_PATTERN =
-    /^\/(legal|privacy|terms|cookies?|login|log-in|signin|sign-in|signup|sign-up|register|account|dashboard|cart|checkout|search|tag|tags|author|cdn-cgi)(\/|$)/i;
+    /^\/(legal|privacy|terms|cookies?|login|log-in|signin|sign-in|signup|sign-up|register|account|dashboard|cart|checkout|search|tag|tags|author|cdn-cgi)(\/|$)|\/(log_?in|log-in|sign_?in|sign-in|sign_?up|sign-up)(\/|$)|^\/downloads?\/./i;
 
 // ──────────────────────────────────────────────
 // 4. localePrefix()

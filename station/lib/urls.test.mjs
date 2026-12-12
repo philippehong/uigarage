@@ -317,3 +317,29 @@ describe('Webflow page choice', () => {
         );
     });
 });
+
+describe('Raycast page choice', () => {
+    it('skips deep sign-in pages and file downloads from the top bar', () => {
+        // Arrange - Raycast's top bar: menu pages, Log in and Download
+        const home = 'https://www.raycast.com/';
+        const nav = [
+            'https://www.raycast.com/store',
+            'https://www.raycast.com/pro',
+            'https://www.raycast.com/users/sign_in',
+            'https://www.raycast.com/download/mac',
+        ];
+
+        // Act
+        const picked = pickPagesToCapture([home], [], 25, '', nav);
+
+        // Assert - a plain /download page would still be kept
+        expect(picked).toEqual([
+            home,
+            'https://www.raycast.com/store',
+            'https://www.raycast.com/pro',
+        ]);
+        expect(
+            pickPagesToCapture([], [], 25, '', ['https://arc.net/download']),
+        ).toEqual(['https://arc.net/download']);
+    });
+});

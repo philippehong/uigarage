@@ -13,7 +13,7 @@
  * 4. findBlocks()        - split the page into top-level blocks (desktop)
  * 5. measurePaths()      - find the same blocks again on another device
  * 6. collectLinks()      - every <a href> for page discovery
- * 6b. collectNavLinks()  - links in the main navigation (header, nav), not the footer
+ * 6b. collectNavLinks()  - links in the main navigation (header, nav, or the top bar), not the footer
  * 7. findOverlayCandidates() - layers that may still cover the first
  *                          screen (judged by station/lib/overlays.mjs)
  * ---------------------------------------------------------
@@ -379,11 +379,34 @@ export function collectLinks() {
 // a closed dropdown (mega menus) are still in the page, so they count.
 // Anything inside a footer is left out, even a <nav> there. Runs in the
 // browser, so it uses only DOM APIs.
+// Some navbars are plain <div>s with no header, nav or role (raycast.com),
+// so nothing matched and the menu pages were lost. Then the links shown in
+// the bar at the top of the first screen (the top 120px) are the
+// navigation. Everything stays inside the function: it runs in the page.
 export function collectNavLinks() {
+    const topBarHeight = 120;
     const selector = 'header a[href], nav a[href], [role="navigation"] a[href]';
+    const outsideFooter = (link) =>
+        !link.closest('footer, [role="contentinfo"]');
 
-    return [...document.querySelectorAll(selector)]
-        .filter((link) => !link.closest('footer, [role="contentinfo"]'))
+    const tagged = [...document.querySelectorAll(selector)].filter(
+        outsideFooter,
+    );
+    if (tagged.length > 0) {
+        return tagged.map((link) => link.href);
+    }
+
+    return [...document.querySelectorAll('a[href]')]
+        .filter(outsideFooter)
+        .filter((link) => {
+            const rect = link.getBoundingClientRect();
+            return (
+                rect.width > 0 &&
+                rect.height > 0 &&
+                rect.bottom > 0 &&
+                rect.top < topBarHeight
+            );
+        })
         .map((link) => link.href);
 }
 
