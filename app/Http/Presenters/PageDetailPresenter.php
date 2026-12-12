@@ -17,6 +17,7 @@
  * 3. section()   - one visible section, Style card (spec 006 US4), clean downloads for Pro
  * 4. facets()    - titled category groups: page type, industry, style, colors
  * 5. siblings()  - previous and next page of the same website
+ * 5b. copyPayload() - Copy to AI payload, structured data only for Pro
  * 6. social()    - the Social preview card: OG image copy, title, text (spec 006 US6)
  * ---------------------------------------------------------
  *
@@ -147,7 +148,7 @@ class PageDetailPresenter
             // Clean HD file (no footer) for Pro only (spec 009, US5).
             $downloads[$device->value] = route('downloads.section', ['section' => $section->id, 'device' => $device->value], false);
             $images[$device->value] = PublicImage::section($section, $device, 'large');
-            $copy[$device->value] = SectionCopyPayload::build($section, $device);
+            $copy[$device->value] = self::copyPayload($section, $device, $isPro);
         }
 
         return [
@@ -237,6 +238,25 @@ class PageDetailPresenter
             'previous' => $link($visible()->where('pages.id', '<', $page->id)->orderByDesc('pages.id')->first()),
             'next' => $link($visible()->where('pages.id', '>', $page->id)->orderBy('pages.id')->first()),
         ];
+    }
+
+    // ──────────────────────────────────────────────
+    // 5b. copyPayload()
+    // ──────────────────────────────────────────────
+    // Copy to AI is Pro only (Philippe, 2026-12-12). Free viewers still get
+    // the payload, because Download names its file from `source`, but
+    // without the measured layout, tokens and copy (structured_data),
+    // which is what Pro pays for. Their button shows the paywall.
+    /** @return array<string, mixed> */
+    private static function copyPayload(Section $section, Device $device, bool $isPro): array
+    {
+        $payload = SectionCopyPayload::build($section, $device);
+
+        if (! $isPro) {
+            $payload['section']['structured_data'] = null;
+        }
+
+        return $payload;
     }
 
     // ──────────────────────────────────────────────

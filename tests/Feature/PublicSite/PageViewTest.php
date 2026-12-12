@@ -30,6 +30,7 @@ use App\Models\Page;
 use App\Models\PageType;
 use App\Models\SectionType;
 use App\Models\Style;
+use App\Models\User;
 use App\Models\Website;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -140,8 +141,9 @@ class PageViewTest extends TestCase
         $section->styles()->attach(Style::factory()->create(['name' => 'Minimal']));
         $section->keywords()->attach(Keyword::factory()->create(['name' => 'toggle']));
 
-        // Act
-        $response = $this->get($this->urlOf($page))->assertOk();
+        // Act - as Pro, since Copy to AI is Pro only (structured data included)
+        $response = $this->actingAs(User::factory()->editor()->create())
+            ->get($this->urlOf($page))->assertOk();
 
         // Assert
         $response->assertInertia(fn (Assert $inertia) => $inertia
@@ -160,6 +162,26 @@ class PageViewTest extends TestCase
         $payload = json_encode($response->viewData('page')['props']['page']['sections'][0]['copy']['desktop']);
         $this->assertStringNotContainsString('"id"', (string) $payload);
         $this->assertStringNotContainsString('.avif', (string) $payload);
+    }
+
+    public function test_free_viewers_get_no_structured_data_and_no_clean_image(): void
+    {
+        // Arrange - Copy to AI is Pro only (2026-12-12)
+        $page = $this->publishedPage();
+        $this->publishedSection($page, ['structured_data' => ['layout' => 'zebra-grid-only-for-pro']]);
+
+        // Act + Assert - a visitor, then a free member
+        foreach ([null, User::factory()->create()] as $viewer) {
+            if ($viewer) {
+                $this->actingAs($viewer);
+            }
+
+            $response = $this->get($this->urlOf($page))->assertOk();
+            $response->assertInertia(fn (Assert $inertia) => $inertia
+                ->where('page.sections.0.copy.desktop.section.structured_data', null)
+                ->where('page.sections.0.downloads', null));
+            $this->assertStringNotContainsString('zebra-grid-only-for-pro', (string) $response->getContent());
+        }
     }
 
     public function test_a_section_without_styles_uses_the_website_styles(): void

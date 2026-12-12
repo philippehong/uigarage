@@ -147,7 +147,8 @@ function Outline({
 }) {
     const image = section.images[device.device];
     const payload = section.copy[device.device];
-    // Pro downloads the clean HD file (spec 009, US5).
+    // Pro downloads and copies the clean HD file (spec 009, US5).
+    // Free viewers get none, so Copy to AI shows the paywall.
     const downloadUrl = section.downloads?.[device.device];
     const name = section.title ?? section.type.name;
     const corners = outlineCorners(box, device);
@@ -201,7 +202,7 @@ function Outline({
                         />
                     ) : null}
                     <CopyToAiButton
-                        imageUrl={image.src}
+                        imageUrl={downloadUrl ?? null}
                         payload={payload}
                         label={name}
                     />

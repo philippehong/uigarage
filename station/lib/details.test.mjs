@@ -8,11 +8,12 @@
  * ---------------------------------------------------------
  * 1. listingsToOpen() - one listing per kind, in priority order
  * 2. pickDetailLink() - first real article under the listing
+ * 3. rankDetailLinks() - every candidate, best first, no repeats
  * ---------------------------------------------------------
  */
 
 import { describe, expect, it } from 'vitest';
-import { listingsToOpen, pickDetailLink } from './details.mjs';
+import { listingsToOpen, pickDetailLink, rankDetailLinks } from './details.mjs';
 
 // ──────────────────────────────────────────────
 // 1. listingsToOpen()
@@ -125,5 +126,25 @@ describe('pickDetailLink', () => {
         expect(
             pickDetailLink(listing, ['https://a.com/blogging-tips']),
         ).toBeNull();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 3. rankDetailLinks()
+// ──────────────────────────────────────────────
+describe('rankDetailLinks', () => {
+    it('lists several-word slugs first, then the rest, once each', () => {
+        const links = [
+            'https://a.com/blog/product',
+            'https://a.com/blog/harness-2',
+            'https://a.com/blog/new-launch',
+            'https://a.com/blog/harness-2',
+        ];
+
+        expect(rankDetailLinks('https://a.com/blog', links)).toEqual([
+            'https://a.com/blog/harness-2',
+            'https://a.com/blog/new-launch',
+            'https://a.com/blog/product',
+        ]);
     });
 });

@@ -79,3 +79,11 @@ After fixing, add a new entry using the format below.
 - **Fix:** Query fresh where the height must be current: `$page->captures()->where('device', $device->value)->first()`.
 - **Files Affected:** `app/Services/Learning/PageMemory.php`
 - **Date:** 2026-12-11
+
+### Publishing a page reset a site the station was capturing
+- **Problem:** Approving a page while its website was queued or capturing set the website back to "in review", so the station lost its claim.
+- **Root Cause:** `PublishPageJob` always wrote the website status after publishing.
+- **Fix:** It keeps a Queued or Capturing status and only moves the website on when nothing is waiting.
+- **Rule:** Status writes must check what else owns the row. A job never overwrites a status set by another worker.
+- **Files Affected:** `app/Jobs/PublishPageJob.php`, `tests/Feature/PublishPageJobTest.php`
+- **Date:** 2026-12-11

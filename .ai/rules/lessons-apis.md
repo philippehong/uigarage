@@ -34,3 +34,83 @@ After fixing, add a new entry using the format below.
 - **Rule:** Capture with Google Chrome, not the bundled Chromium, whenever the page may have video. When a box is blank, check the `<video>` `readyState` and `error` before changing scroll or timing code.
 - **Files Affected:** `station/lib/browser.mjs`, `station/lib/tiles.mjs`, `station/capture.mjs`, `station/lib/browser.test.mjs`, `station/lib/tiles.test.mjs`
 - **Date:** 2026-12-11
+
+### A capture splits the page at the wrong height, through text
+- **Problem:** Section lines cut through headings or cards because the DOM boxes stop short of the blank band between two sections.
+- **Root Cause:** Element boxes rarely line up with the visual gap. Margins and padding sit outside or inside them unevenly.
+- **Fix:** Each device master is read as a row profile, and the shared line moves to the edge or middle of the blank band (`snapToWhitespace()`). With no band, the DOM line stays.
+- **Rule:** Never cut at a raw DOM edge. Snap every cut into whitespace, and leave it alone when there is no whitespace.
+- **Files Affected:** `station/lib/snap.mjs`, `station/capture.mjs`
+- **Date:** 2026-12-10
+
+### Two sections show the same pixels (overlapping boxes)
+- **Problem:** A card pulled into the hero appeared in two sections, and the cut editor drew one label over the other section's text.
+- **Root Cause:** The station kept partly overlapping boxes as they were.
+- **Fix:** A partial overlap is cut once, in the blank band nearest its middle. `sections:fix-overlaps` fixes older pages in review and skips devices cut by hand.
+- **Rule:** Sections must never overlap. Fix old data with a command that skips hand-cut devices, never by recapturing.
+- **Files Affected:** `station/lib/sections.mjs`, `station/lib/snap.mjs`, `app/Services/Review/OverlapFixer.php`, `app/Console/Commands/SectionsFixOverlapsCommand.php`
+- **Date:** 2026-12-11
+
+### One section split in two, or a tiny title strip on its own
+- **Problem:** A pricing table and the pricing cards under it came out as two sections. A 60 px title ("Explore pricing for all products") became a section by itself.
+- **Root Cause:** The page's own wrappers split one visual section, and short title blocks were kept as blocks.
+- **Fix:** Neighbouring sections of the same type are joined. A block under 120 px joins the block below it, or the block above when it sits right above the footer. Nothing is ever joined into the footer.
+- **Rule:** Judge sections by what a designer sees, not by the DOM tree. After any change to grouping, look at a contact sheet of real pages.
+- **Files Affected:** `station/lib/sections.mjs`, `station/lib/sections.test.mjs`
+- **Date:** 2026-12-10
+
+### A section that only wraps other sections
+- **Problem:** One big section covered several smaller ones on the same page (Stripe, GitHub Partners).
+- **Root Cause:** A wrapper element was big enough to count as a block, and so were the blocks inside it.
+- **Fix:** `dropWrappers()` removes a block that holds 2 or more blocks covering 80% of it. `sections:drop-wrappers` cleans old pages and skips hand-edited ones.
+- **Rule:** A block that contains other blocks is a container, not a section.
+- **Files Affected:** `station/lib/sections.mjs`, `app/Services/Review/WrapperFixer.php`, `app/Console/Commands/SectionsDropWrappersCommand.php`
+- **Date:** 2026-12-11
+
+### Every page of a site has 1 section (Notion, Framer)
+- **Problem:** All Notion pages, and Framer's Pricing and Enterprise pages, came out as one section (or two).
+- **Root Cause:** The page content sat inside an element with `display: contents`. It has no box of its own, so `findBlocks()` saw one child where the page really had many.
+- **Fix:** `findBlocks()` looks through `display: contents` elements to their children (`layoutChildren()`).
+- **Rule:** When a whole site has 1 section per page, check the computed `display` of the wrappers first. Test DOM-reading code in real Chromium, not with fake objects.
+- **Files Affected:** `station/lib/measure.mjs`, `station/lib/find-blocks.test.mjs`
+- **Date:** 2026-12-11
+
+### The site header disappears from every screenshot (Vercel)
+- **Problem:** Vercel's navbar was missing on all 24 pages.
+- **Root Cause:** `dismissOverlays()` matched cookie words in the element's `textContent`. That includes `<script>` text, and Vercel's header had a script that mentions cookies, so the header was hidden as a banner.
+- **Fix:** A site header (`header`, `nav`, banner role, or anything holding a nav) is never hidden by the text check, and the text check reads `innerText`.
+- **Rule:** Never decide what to hide from `textContent`. Never hide headers or navigation as overlays. After a capture, check the top of the first master for the navbar.
+- **Files Affected:** `station/lib/measure.mjs`, `station/lib/dismiss-overlays.test.mjs`
+- **Date:** 2026-12-11
+
+### Videos drawn at half size with blank space around them (Figma)
+- **Problem:** Figma's product panels showed a small video in the top-left of a big blank frame. It looked like an animation caught too early.
+- **Root Cause:** The station shoots at 2x (`deviceScaleFactor: 2`). Headless Google Chrome draws video frames on their own layer, and that layer ignores the emulated 2x. Playwright's Chromium does not have the bug, so replays there looked fine.
+- **Fix:** `launchBrowser()` passes `--force-device-scale-factor=2` (the capture density). Measured on figma.com/design-explore: 76% of the video box blank before, 2% after.
+- **Rule:** Reproduce capture bugs with the real `capture.mjs` (same browser, same flags), not a hand-made Playwright script. Measure blank areas in numbers before and after.
+- **Files Affected:** `station/lib/browser.mjs`, `station/capture.mjs`, `station/lib/browser.test.mjs`
+- **Date:** 2026-12-11
+
+### Tall pages lose their bottom
+- **Problem:** Stripe Payments ended inside the pricing table, and review showed the page as complete.
+- **Root Cause:** Pages were cut at 16,000 CSS px, and only desktop cuts were flagged.
+- **Fix:** Masters are shot in tiles, so the limit is now 40,000 px, and review warns when any device was cut.
+- **Rule:** A cut must always be visible in review, on every device.
+- **Files Affected:** `station/lib/page-height.mjs`, `station/capture.mjs`, `app/Filament/Resources/Pages/Schemas/PageReviewForm.php`
+- **Date:** 2026-12-11
+
+### No site ever had a blog post, and menus were half read
+- **Problem:** Sites had /blog but never a single article. Framer missed /mcp, /agents and other menu pages.
+- **Root Cause:** Pages came only from the main menu, and menus link to listings, not posts. Discovery also started on the first queued page (Framer's /enterprise, with a smaller menu) instead of the home page.
+- **Fix:** `findDetailPages()` opens each blog, customer and changelog listing and adds one article, checked to open first. Discovery always starts on the home page (`homeUrlFor()`).
+- **Rule:** Explore from the home page. Every site should have one article per listing type. Check a picked URL opens before capturing it.
+- **Files Affected:** `station/lib/details.mjs`, `station/lib/urls.mjs`, `station/capture.mjs`
+- **Date:** 2026-12-12
+
+### A page answers 404 without a final slash (Framer)
+- **Problem:** `framer.com/blog/harness-2` failed with HTTP 404, while the site linked to it.
+- **Root Cause:** Framer serves blog posts only at the slashed address (`/blog/harness-2/`) and never redirects. `cleanPageUrl()` drops final slashes.
+- **Fix:** `openPage()` and the article check retry a 404 once with the slash (`withTrailingSlash()`).
+- **Rule:** When a linked page 404s, compare the address the browser followed with the one we stored before calling it broken.
+- **Files Affected:** `station/capture.mjs`, `station/lib/urls.mjs`
+- **Date:** 2026-12-12

@@ -9,7 +9,8 @@
  * ---------------------------------------------------------
  * 1. LISTINGS          - listing paths and the page type of their children
  * 2. listingsToOpen()  - the first listing of each kind among the links
- * 3. pickDetailLink()  - the first article link under a listing
+ * 3. rankDetailLinks() - article links under a listing, best first
+ *    pickDetailLink()  - the best one, or null
  * 4. collectContentLinks() - links outside header, nav and footer (browser)
  * ---------------------------------------------------------
  *
@@ -72,34 +73,52 @@ export function listingsToOpen(urls, prefix = '') {
 // Article slugs are several words ("/blog/how-we-ship"), while category
 // links are often one ("/blog/corporate" on Stripe), so a hyphenated
 // slug wins and any other child link is the fallback.
-export function pickDetailLink(
+export function rankDetailLinks(
     listingUrl,
     links,
     prefix = '',
     isWanted = () => true,
 ) {
     const listingPath = pathWithoutLocale(listingUrl, prefix);
-    const articles = links.filter((url) => {
-        const path = pathWithoutLocale(url, prefix);
-        if (!path.startsWith(`${listingPath}/`)) {
-            return false;
-        }
-        const extra = path
-            .slice(listingPath.length + 1)
-            .split('/')
-            .filter(Boolean);
+    const articles = [
+        ...new Set(
+            links.filter((url) => {
+                const path = pathWithoutLocale(url, prefix);
+                if (!path.startsWith(`${listingPath}/`)) {
+                    return false;
+                }
+                const extra = path
+                    .slice(listingPath.length + 1)
+                    .split('/')
+                    .filter(Boolean);
 
-        return (
-            extra.length > 0 &&
-            extra.length <= MAX_EXTRA_DEPTH &&
-            !extra.some((part) => NOT_AN_ARTICLE.test(part)) &&
-            !PAGE_NUMBER.test(extra.at(-1)) &&
-            isWanted(url, path)
-        );
-    });
+                return (
+                    extra.length > 0 &&
+                    extra.length <= MAX_EXTRA_DEPTH &&
+                    !extra.some((part) => NOT_AN_ARTICLE.test(part)) &&
+                    !PAGE_NUMBER.test(extra.at(-1)) &&
+                    isWanted(url, path)
+                );
+            }),
+        ),
+    ];
     const hasWordsSlug = (url) => /-/.test(url.split('/').pop());
 
-    return articles.find(hasWordsSlug) ?? articles[0] ?? null;
+    return [
+        ...articles.filter(hasWordsSlug),
+        ...articles.filter((url) => !hasWordsSlug(url)),
+    ];
+}
+
+// The best candidate. The station checks that it opens before using it
+// (a listing can link to a removed post: Framer's /blog/harness-2 is 404).
+export function pickDetailLink(
+    listingUrl,
+    links,
+    prefix = '',
+    isWanted = () => true,
+) {
+    return rankDetailLinks(listingUrl, links, prefix, isWanted)[0] ?? null;
 }
 
 // ──────────────────────────────────────────────

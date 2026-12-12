@@ -59,7 +59,7 @@ import { isAllowed, parseRobots } from './lib/robots.mjs';
 import {
     collectContentLinks,
     listingsToOpen,
-    pickDetailLink,
+    rankDetailLinks,
 } from './lib/details.mjs';
 import {
     blockKey,
@@ -76,6 +76,8 @@ import { captureTiles, heightMoved } from './lib/tiles.mjs';
 import { shotHeight } from './lib/page-height.mjs';
 import {
     cleanPageUrl,
+    homeUrlFor,
+    withTrailingSlash,
     localePrefix,
     pageTypeFromPath,
     pickPagesToCapture,
@@ -190,6 +192,15 @@ async function openPage(page, url, consent = null) {
             waitUntil: 'domcontentloaded',
             timeout: NAVIGATION_TIMEOUT,
         });
+        // Our URLs have no final slash. Some sites serve 404 without it
+        // and never redirect (Framer's blog posts), so try once with it.
+        const slashed = withTrailingSlash(url);
+        if (response?.status() === 404 && slashed !== url) {
+            response = await page.goto(slashed, {
+                waitUntil: 'domcontentloaded',
+                timeout: NAVIGATION_TIMEOUT,
+            });
+        }
     } catch (error) {
         throw new CaptureFailure(
             'capture',
@@ -427,6 +438,8 @@ async function discoverPages(browser, homeUrl, domain) {
 // (blog, customer stories, changelog), one per kind, and returns the
 // first article on it. Pages already chosen or captured, and pages
 // robots.txt refuses, are passed over.
+const MAX_DETAIL_TRIES = 3;
+
 async function findDetailPages(
     browser,
     candidates,
@@ -458,14 +471,35 @@ async function findDetailPages(
                     .map((href) => cleanPageUrl(href, url, domain))
                     .filter(Boolean);
                 await page.close();
-                const detail = pickDetailLink(
+                // Up to 3 tries: a listing can link to a removed post.
+                const candidates = rankDetailLinks(
                     url,
                     links,
                     prefix,
                     (link) =>
                         !taken.has(new URL(link).pathname) &&
                         isAllowed(robotsRules, new URL(link).pathname),
-                );
+                ).slice(0, MAX_DETAIL_TRIES);
+                let detail = null;
+                for (const candidate of candidates) {
+                    const opens = async (address) =>
+                        (
+                            await context.request
+                                .get(address, { timeout: 15000 })
+                                .catch(() => null)
+                        )?.status() ?? 0;
+                    let status = await opens(candidate);
+                    if (status === 404) {
+                        status = await opens(withTrailingSlash(candidate));
+                    }
+                    if (status >= 200 && status < 300) {
+                        detail = candidate;
+                        break;
+                    }
+                    log(
+                        `${kind}: skipped ${candidate} (HTTP ${status || 'error'})`,
+                    );
+                }
                 if (detail) {
                     taken.add(new URL(detail).pathname);
                     found.push(detail);
@@ -736,7 +770,7 @@ async function main() {
     const knownUrls = input.pages
         .map((page) => cleanPageUrl(page.url, page.url, domain))
         .filter(Boolean);
-    const homeUrl = knownUrls[0] ?? `https://${domain}/`;
+    const homeUrl = homeUrlFor(knownUrls, domain);
 
     await rm(input.work_dir, { recursive: true, force: true });
     await mkdir(input.work_dir, { recursive: true });
