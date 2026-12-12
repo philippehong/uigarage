@@ -37,6 +37,9 @@ Specs:
 - 009-pro-paywall (in progress): Pro billing, saves and MCP.
 - 010-page-versions (implemented, internal): every published state of a
   page is kept, with capture dates, masters and cuts.
+- 011-free-inspiration-paid-mcp (draft): everything on the site is free,
+  Pro is MCP and the agent skill only ($8/mo, $39/yr), plus SEO, AI
+  search visibility and links to Cromojo and Raw Studio.
 
 Planned next (numbers given when specified):
 - AI tagger drivers for the station (claude-cli, anthropic-api...)
