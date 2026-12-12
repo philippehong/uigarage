@@ -12,6 +12,7 @@
  * 2. iconCandidates()      - icon links and the manifest URL in HTML
  * 3. manifestCandidates()  - icons listed in a web app manifest
  * 4. rankCandidates()      - biggest first, ICO last, no duplicates
+ * 5. readUpTo()            - the first bytes of a download, then stop
  * ---------------------------------------------------------
  *
  * Used by: resources/node/fetch-icon.mjs
@@ -141,4 +142,27 @@ export function rankCandidates(candidates) {
             const bIco = /\.ico(\?|$)/i.test(b.url) ? 1 : 0;
             return aIco - bIco || b.size - a.size;
         });
+}
+
+// ──────────────────────────────────────────────
+// 5. readUpTo()
+// ──────────────────────────────────────────────
+// Icon links sit in the <head>, at the top of the page. Some home pages
+// are bigger than our 2 MB cap (figma.com), so the page is read up to the
+// cap and the rest is dropped, instead of failing.
+export async function readUpTo(stream, maxBytes) {
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    while (total < maxBytes) {
+        const { done, value } = await reader.read();
+        if (done) {
+            break;
+        }
+        chunks.push(Buffer.from(value));
+        total += value.length;
+    }
+    await reader.cancel().catch(() => {});
+
+    return Buffer.concat(chunks).subarray(0, maxBytes);
 }

@@ -10,7 +10,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Settings     - size, timeouts, user agent
- * 2. get()        - one download with a timeout and a size cap
+ * 2. get()        - one download with a timeout and a size cap (pages are cut, not refused)
  * 3. candidates() - icon links from the page and the manifest
  * 4. save()       - one candidate to a square 256 PNG
  * 5. main()       - try candidates in order, print the result
@@ -27,6 +27,7 @@ import {
     iconCandidates,
     manifestCandidates,
     rankCandidates,
+    readUpTo,
 } from './lib/icons.mjs';
 
 // ──────────────────────────────────────────────
@@ -43,7 +44,9 @@ const USER_AGENT =
 // ──────────────────────────────────────────────
 // 2. get()
 // ──────────────────────────────────────────────
-async function get(url) {
+// A page over the cap is cut at the cap: its <head> is at the top. Any
+// other file over the cap is refused.
+async function get(url, { page = false } = {}) {
     const response = await fetch(url, {
         headers: { 'user-agent': USER_AGENT },
         redirect: 'follow',
@@ -51,6 +54,10 @@ async function get(url) {
     });
     if (!response.ok) {
         throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+    if (page && response.body) {
+        const buffer = await readUpTo(response.body, MAX_BYTES);
+        return { buffer, finalUrl: response.url || url };
     }
     const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.length > MAX_BYTES) {
@@ -65,7 +72,7 @@ async function get(url) {
 // The page URL after redirects is the base for relative links. A broken
 // manifest only loses its icons, never the whole run.
 async function candidates(pageUrl) {
-    const page = await get(pageUrl);
+    const page = await get(pageUrl, { page: true });
     const { icons, manifest } = iconCandidates(
         page.buffer.toString('utf8'),
         page.finalUrl,
