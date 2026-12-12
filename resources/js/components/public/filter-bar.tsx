@@ -2,7 +2,8 @@
  * FilterBar
  *
  * The browse filter bar for /pages and /sites: one pill per category,
- * each opening a menu of values with counts. Several values can be picked
+ * each opening a menu of values with counts. On phones the pills fold
+ * into one "Filters" pill that opens FilterSheet (a bottom sheet). Several values can be picked
  * per category (spec 004): each value is a checkbox-style link that
  * adds or removes it, and the menu stays open between picks. Every value
  * is still a plain link, so filters work before JavaScript loads.
@@ -10,20 +11,24 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Types          - props
- * 2. FilterBar      - the pill row and the active tags
+ * 2. FilterBar      - categories, the pill row (or phone sheet), active tags
  * 3. FilterPill     - one category menu
  * 4. pillLabel()    - "Color", "Color: Blue", "Color: Blue +2"
  * 5. groupOptions() - industries under their parent, fonts under their source
  * 6. ActiveTags     - removable tags, Clear all, live result count
  * ---------------------------------------------------------
  *
- * Dependencies: ui/dropdown-menu (Radix), lucide-react, lib/browse-url
+ * Dependencies: ui/dropdown-menu (Radix), filter-sheet, lucide-react, lib/browse-url
  * Data source: filters prop from PageBrowseController / SiteBrowseController
  */
 
 import { Link } from '@inertiajs/react';
 import { Check, ChevronDown, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import FilterSheet from '@/components/public/filter-sheet';
+import type {
+    SheetCategory,
+    SheetItem,
+} from '@/components/public/filter-sheet';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -62,13 +67,8 @@ type FilterBarProps = {
     device?: Device | null;
 };
 
-type MenuItem = {
-    key: string;
-    label: ReactNode;
-    href: string;
-    count: number;
-    picked: boolean;
-};
+// The same shape the phone sheet uses, so both read one list.
+type MenuItem = SheetItem;
 
 // ──────────────────────────────────────────────
 // 2. FilterBar
@@ -86,74 +86,112 @@ export default function FilterBar({
         (option: FilterOption): MenuItem & { group?: string | null } => ({
             key: option.slug,
             label: option.name,
+            text: option.name,
             href: toggleHref(target, active, name, option.slug, search, device),
             count: option.count,
             picked: (active[name] ?? []).some(
                 (item) => item.slug === option.slug,
             ),
             group: option.group,
+            swatch: option.swatch,
         });
+
+    // Every category once, for both the desktop pills and the phone sheet.
+    const categories: SheetCategory[] = [
+        {
+            name: 'type',
+            label: 'Page type',
+            picked: active.type,
+            groups: [{ name: null, items: types.map(asItem('type')) }],
+        },
+        {
+            name: 'industry',
+            label: 'Industry',
+            picked: active.industry,
+            groups: groupOptions(options.industries.map(asItem('industry'))),
+        },
+        {
+            name: 'style',
+            label: 'Style',
+            picked: active.style,
+            groups: [
+                { name: null, items: options.styles.map(asItem('style')) },
+            ],
+        },
+        {
+            name: 'color',
+            label: 'Color',
+            picked: active.color,
+            swatches: true,
+            groups: [
+                {
+                    name: null,
+                    items: options.colors.map((option) => ({
+                        ...asItem('color')(option),
+                        label: (
+                            <span className="flex items-center gap-2">
+                                <span
+                                    aria-hidden="true"
+                                    className="size-4 rounded-pill border border-line"
+                                    style={swatchStyle(option.swatch)}
+                                />
+                                {option.name}
+                            </span>
+                        ),
+                    })),
+                },
+            ],
+        },
+    ];
+
+    // Only once a capture found fonts (spec 006), so the bar never shows
+    // a pill with an empty menu.
+    if (options.fonts.length > 0 || (active.font ?? []).length > 0) {
+        categories.push({
+            name: 'font',
+            label: 'Font',
+            picked: active.font ?? [],
+            groups: groupOptions(options.fonts.map(asItem('font'))),
+        });
+    }
+
+    const hasPicks =
+        FILTER_ORDER.some((name) => (active[name] ?? []).length > 0) ||
+        (target === 'pages' && Boolean(search));
 
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+            {/* Phones: one "Filters" pill that opens a bottom sheet. */}
+            <div className="md:hidden">
+                <FilterSheet
+                    categories={categories}
+                    total={total}
+                    noun={target === 'sites' ? 'site' : 'page'}
+                    clearHref={
+                        hasPicks
+                            ? clearHref(
+                                  target,
+                                  target === 'sites' ? search : null,
+                                  device,
+                              )
+                            : null
+                    }
+                />
+            </div>
+            {/* Tablets and up: one pill per category. */}
             <div
                 role="toolbar"
                 aria-label="Filters"
-                className="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap"
+                className="hidden gap-2 overflow-x-auto pb-1 whitespace-nowrap md:flex"
             >
-                <FilterPill
-                    label="Page type"
-                    picked={active.type}
-                    groups={[{ name: null, items: types.map(asItem('type')) }]}
-                />
-                <FilterPill
-                    label="Industry"
-                    picked={active.industry}
-                    groups={groupOptions(
-                        options.industries.map(asItem('industry')),
-                    )}
-                />
-                <FilterPill
-                    label="Style"
-                    picked={active.style}
-                    groups={[
-                        {
-                            name: null,
-                            items: options.styles.map(asItem('style')),
-                        },
-                    ]}
-                />
-                <FilterPill
-                    label="Color"
-                    picked={active.color}
-                    groups={[
-                        {
-                            name: null,
-                            items: options.colors.map((option) => ({
-                                ...asItem('color')(option),
-                                label: (
-                                    <span className="flex items-center gap-2">
-                                        <span
-                                            aria-hidden="true"
-                                            className="size-4 rounded-pill border border-line"
-                                            style={swatchStyle(option.swatch)}
-                                        />
-                                        {option.name}
-                                    </span>
-                                ),
-                            })),
-                        },
-                    ]}
-                />
-                {/* Only once a capture found fonts (spec 006), so the bar
-                    never shows a pill with an empty menu. */}
-                {options.fonts.length > 0 || (active.font ?? []).length > 0 ? (
+                {categories.map((category) => (
                     <FilterPill
-                        label="Font"
-                        picked={active.font ?? []}
-                        groups={groupOptions(options.fonts.map(asItem('font')))}
+                        key={category.name}
+                        label={category.label}
+                        picked={category.picked}
+                        groups={category.groups}
                     />
-                ) : null}
+                ))}
             </div>
             <ActiveTags
                 filters={filters}
