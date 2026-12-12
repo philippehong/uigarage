@@ -11,7 +11,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import Pricing from '@/pages/pricing';
+import Pricing, { COMPARISON } from '@/pages/pricing';
 
 // ──────────────────────────────────────────────
 // 1. Fixtures
@@ -37,10 +37,10 @@ vi.mock('@inertiajs/react', async (original) => ({
 }));
 
 const prices = {
-    monthly: 10,
-    yearly: 50,
-    yearly_per_month: '4.17',
-    yearly_saving_percent: 58,
+    monthly: 8,
+    yearly: 39,
+    yearly_per_month: '3.25',
+    yearly_saving_percent: 59,
 };
 const seo = {
     title: 'Pricing',
@@ -59,11 +59,11 @@ beforeEach(() => post.mockReset());
 describe('plan switch', () => {
     it('starts on yearly and switches to monthly', () => {
         render(<Pricing prices={prices} viewer="guest" seo={seo} />);
-        expect(screen.getByText('$50')).toBeTruthy();
-        expect(screen.getByText(/\$4\.17 a month/)).toBeTruthy();
+        expect(screen.getByText('$39')).toBeTruthy();
+        expect(screen.getByText(/\$3\.25 a month/)).toBeTruthy();
 
         fireEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
-        expect(screen.getByText('$10')).toBeTruthy();
+        expect(screen.getByText('$8')).toBeTruthy();
         expect(
             screen.getByRole('link', { name: 'Start Pro monthly' }),
         ).toBeTruthy();
@@ -103,5 +103,14 @@ describe('pro button', () => {
                 .getByRole('link', { name: 'Manage billing' })
                 .getAttribute('href'),
         ).toBe('/settings/billing');
+    });
+
+    it('sells MCP only, with the price comparison (spec 011)', () => {
+        render(<Pricing prices={prices} viewer="guest" seo={seo} />);
+        expect(screen.getByText(COMPARISON)).toBeTruthy();
+        expect(
+            screen.getByText('Saves and collections (free account)'),
+        ).toBeTruthy();
+        expect(screen.queryByText(/Clean HD downloads, no footer/)).toBeNull();
     });
 });

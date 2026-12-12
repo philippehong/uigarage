@@ -5,8 +5,9 @@ use App\Support\Billing\ProPlans;
 /**
  * Billing settings (spec 009, US1)
  *
- * The two Pro prices. Stripe owns the real amounts; the display amounts
- * here only label the pricing page, so keep them in step with Stripe.
+ * The two Pro prices: $8 a month or $39 a year (spec 011, Philippe
+ * 2026-12-12). Stripe owns the real amounts; the display amounts here
+ * only label the pricing page, so keep them in step with Stripe.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -34,11 +35,11 @@ return [
     'plans' => [
         'monthly' => [
             'price_id' => env('STRIPE_PRICE_PRO_MONTHLY'),
-            'amount' => 10,
+            'amount' => 8,
         ],
         'yearly' => [
             'price_id' => env('STRIPE_PRICE_PRO_YEARLY'),
-            'amount' => 50,
+            'amount' => 39,
         ],
     ],
 

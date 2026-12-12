@@ -114,10 +114,10 @@ class BillingRoutesTest extends TestCase
         $this->get('/pricing')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('pricing')
             ->where('viewer', 'guest')
-            ->where('prices.monthly', 10)
-            ->where('prices.yearly', 50)
-            ->where('prices.yearly_per_month', '4.17')
-            ->where('prices.yearly_saving_percent', 58)
+            ->where('prices.monthly', 8)
+            ->where('prices.yearly', 39)
+            ->where('prices.yearly_per_month', '3.25')
+            ->where('prices.yearly_saving_percent', 59)
             ->where('seo.noindex', false));
 
         $this->actingAs(User::factory()->create())->get('/pricing')

@@ -68,9 +68,9 @@ function StateCard({ billing, prices }: Props) {
             return (
                 <Card title="Free plan">
                     <p>
-                        Pro adds MCP for your agent, style guide downloads,
-                        saves and clean HD images. From ${prices.monthly} a
-                        month or ${prices.yearly} a year.
+                        Everything on the site is free. Pro connects your AI
+                        agent over MCP, with the UI Garage skill. $
+                        {prices.monthly} a month or ${prices.yearly} a year.
                     </p>
                     <div>
                         <Link

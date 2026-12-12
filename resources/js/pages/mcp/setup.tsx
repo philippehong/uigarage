@@ -143,7 +143,7 @@ export default function McpSetup({ server_url, is_pro, connections }: Props) {
                             </p>
                             <p className="text-small text-ink-muted">
                                 Start Pro, then add the server address to your
-                                app and sign in once. $10 a month or $50 a year.
+                                app and sign in once. $8 a month or $39 a year.
                             </p>
                         </div>
                         {billingOn ? (

@@ -20,6 +20,7 @@ namespace App\Mcp\Support;
 
 use App\Features\Mcp;
 use App\Models\User;
+use App\Support\Billing\ProPlans;
 use App\Support\ReleaseFlags;
 use Laravel\Mcp\Response;
 
@@ -41,7 +42,9 @@ class ProGate
         }
 
         if (! $user->isPro()) {
-            return Response::text('MCP needs UI Garage Pro. Get it at '.url('/pricing'));
+            $prices = ProPlans::forDisplay();
+
+            return Response::text("MCP needs UI Garage Pro: \${$prices['monthly']} a month or \${$prices['yearly']} a year. Everything on the website stays free. Get Pro at ".url('/pricing'));
         }
 
         return null;
