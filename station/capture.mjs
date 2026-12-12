@@ -482,12 +482,24 @@ async function findDetailPages(
                 ).slice(0, MAX_DETAIL_TRIES);
                 let detail = null;
                 for (const candidate of candidates) {
-                    const opens = async (address) =>
-                        (
-                            await context.request
-                                .get(address, { timeout: 15000 })
-                                .catch(() => null)
-                        )?.status() ?? 0;
+                    // The browser, not context.request: Node's HTTP reader
+                    // refuses very large headers (webflow.com: "Header
+                    // overflow"). "commit" stops once the status is in.
+                    const opens = async (address) => {
+                        const probe = await context.newPage();
+                        try {
+                            const response = await probe
+                                .goto(address, {
+                                    waitUntil: 'commit',
+                                    timeout: 15000,
+                                })
+                                .catch(() => null);
+
+                            return response?.status() ?? 0;
+                        } finally {
+                            await probe.close().catch(() => {});
+                        }
+                    };
                     let status = await opens(candidate);
                     if (status === 404) {
                         status = await opens(withTrailingSlash(candidate));

@@ -10,6 +10,7 @@
  * 4. Locale prefixes      - stripe.com/au and friends
  * 5. homeUrlFor()         - discovery starts on the home page
  * 6. withTrailingSlash()  - adds the final slash once
+ * 7. Webflow page choice  - no language copies, key pages first, 8 feature pages
  * ---------------------------------------------------------
  */
 
@@ -17,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import {
     cleanPageUrl,
     homeUrlFor,
+    isLanguageCopy,
     withTrailingSlash,
     localePrefix,
     pageTypeFromPath,
@@ -192,8 +194,14 @@ describe('pickPagesToCapture with a main navigation', () => {
             nav,
         );
 
-        // Assert - home, then 10 menu pages; login, home again, deep path and duplicate dropped
-        expect(urls).toEqual(['https://stripe.com/', ...nav.slice(0, 10)]);
+        // Assert - home, key pages (pricing, enterprise), then the rest of
+        // the menu in order; login, home again, deep path and duplicate dropped
+        expect(urls).toEqual([
+            'https://stripe.com/',
+            'https://stripe.com/pricing',
+            'https://stripe.com/enterprise',
+            ...nav.slice(0, 8),
+        ]);
     });
 
     it('stops at the safety cap', () => {
@@ -263,5 +271,49 @@ describe('withTrailingSlash', () => {
 
     it('leaves a slashed address alone', () => {
         expect(withTrailingSlash('https://a.com/')).toBe('https://a.com/');
+    });
+});
+
+// ──────────────────────────────────────────────
+// 7. Webflow page choice
+// ──────────────────────────────────────────────
+describe('Webflow page choice', () => {
+    const w = (path) => `https://webflow.com${path}`;
+    const nav = [
+        ...Array.from({ length: 12 }, (_, i) => w(`/feature/f${i}`)),
+        w('/fr'),
+        w('/de'),
+        w('/apps'),
+    ];
+    const footer = [w('/pricing'), w('/customers'), w('/blog')];
+
+    it('takes key pages first, skips language copies, caps feature pages', () => {
+        const picked = pickPagesToCapture([w('/')], footer, 25, '', nav);
+
+        expect(picked.slice(0, 4)).toEqual([
+            w('/'),
+            w('/pricing'),
+            w('/customers'),
+            w('/blog'),
+        ]);
+        expect(picked).not.toContain(w('/fr'));
+        expect(picked).not.toContain(w('/de'));
+        expect(picked.filter((url) => url.includes('/feature/'))).toHaveLength(
+            8,
+        );
+        expect(picked).toContain(w('/apps'));
+    });
+
+    it('knows language codes from real pages', () => {
+        expect(isLanguageCopy('/fr')).toBe(true);
+        expect(isLanguageCopy('/pt-br/pricing')).toBe(true);
+        expect(isLanguageCopy('/ai')).toBe(false);
+        expect(isLanguageCopy('/go')).toBe(false);
+    });
+
+    it('types /feature pages as product and features', () => {
+        expect(pageTypeFromPath(w('/feature/cms'))).toBe(
+            'product-and-features',
+        );
     });
 });
