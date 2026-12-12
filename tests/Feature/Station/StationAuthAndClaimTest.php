@@ -9,6 +9,8 @@
  * ---------------------------------------------------------
  * 1. Auth  - missing, wrong and revoked tokens get 401
  * 2. Claim - happy path, no work, stale reclaim, one station per website
+ * 3. Two stations at once - each gets its own website, and neither can
+ *    finish the other's
  * ---------------------------------------------------------
  *
  * @see App\Services\Station\StationClaimer
@@ -183,5 +185,47 @@ class StationAuthAndClaimTest extends TestCase
 
         // Act + Assert
         $this->postJson('/api/station/next', [], $headers)->assertNoContent();
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. Two stations at once
+    // ──────────────────────────────────────────────
+    // A second station (for example a PC running Codex) works beside the
+    // Mac. They must split the queue, never share a website.
+    public function test_two_stations_get_two_different_websites(): void
+    {
+        // Arrange - two queued websites, two stations
+        $older = Website::factory()->create(['created_at' => now()->subMinute()]);
+        $newer = Website::factory()->create();
+        $mac = $this->stationHeaders();
+        $macStation = $this->station;
+        $codex = $this->stationHeaders();
+        $codexStation = $this->station;
+
+        // Act
+        $first = $this->postJson('/api/station/next', [], $mac)->assertOk();
+        $second = $this->postJson('/api/station/next', [], $codex)->assertOk();
+
+        // Assert - oldest first, and each website names the station that took it
+        $first->assertJsonPath('website.id', $older->id);
+        $second->assertJsonPath('website.id', $newer->id);
+        $this->assertSame($macStation->id, $older->fresh()?->claimed_by_station_id);
+        $this->assertSame($codexStation->id, $newer->fresh()?->claimed_by_station_id);
+    }
+
+    public function test_a_station_cannot_finish_a_website_another_station_claimed(): void
+    {
+        // Arrange - the Mac claims the only website
+        $website = Website::factory()->create();
+        $mac = $this->stationHeaders();
+        $codex = $this->stationHeaders();
+        $this->postJson('/api/station/next', [], $mac)->assertOk();
+
+        // Act - the second station tries to finish it
+        $response = $this->postJson("/api/station/websites/{$website->id}/finish", [], $codex);
+
+        // Assert - refused, and the claim stays with the Mac
+        $response->assertStatus(409);
+        $this->assertSame(WebsiteStatus::Capturing, $website->fresh()?->status);
     }
 }

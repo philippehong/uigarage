@@ -43,3 +43,7 @@ echo '{"website":{"id":1,"domain":"stripe.com","name":"Stripe"},"pages":[{"id":1
 ```
 
 Progress goes to the terminal (stderr), the result to `/tmp/cap.json`.
+
+## 5. More than one station
+
+To add a second machine (for example one run by Codex), see `docs/second-station.md`.
