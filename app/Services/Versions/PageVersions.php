@@ -96,7 +96,7 @@ class PageVersions
     // ──────────────────────────────────────────────
     // 3. Snapshots
     // ──────────────────────────────────────────────
-    /** @return list<array<string, mixed>> */
+    /** @return array<int, array<string, mixed>> */
     private function captures(Page $page): array
     {
         return $page->captures
@@ -110,13 +110,13 @@ class PageVersions
                 'density' => $capture->density,
                 'file_size' => $capture->file_size,
                 'browser_version' => $capture->browser_version,
-                'captured_at' => $capture->captured_at?->toIso8601String(),
+                'captured_at' => $capture->captured_at->toIso8601String(),
             ])
             ->values()
             ->all();
     }
 
-    /** @return list<array<string, mixed>> */
+    /** @return array<int, array<string, mixed>> */
     private function sections(Page $page): array
     {
         return $page->sections
@@ -137,8 +137,8 @@ class PageVersions
 
     // The same pictures means the same devices with the same capture dates.
     /**
-     * @param  list<array<string, mixed>>  $old
-     * @param  list<array<string, mixed>>  $new
+     * @param  array<int, array<string, mixed>>  $old
+     * @param  array<int, array<string, mixed>>  $new
      */
     private function sameCaptures(array $old, array $new): bool
     {
