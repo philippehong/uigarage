@@ -582,6 +582,14 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** `station/capture.mjs`, `station/lib/urls.mjs`
 - **Date:** 2026-12-12
 
+### An endless list makes a huge, mostly empty screenshot (Framer gallery)
+- **Problem:** framer.com/community/gallery came out 22,800 px tall: 8 rows of cards, then dark empty space, no navbar and no footer.
+- **Root Cause:** The gallery loads more cards while you scroll and removes the ones you passed. Taking the tiles scrolled it, so the page grew by screens; the station measured again and chased it, shooting rows the browser had already removed.
+- **Fix:** If the page grew by more than two screens during the first tiles pass (`isEndless()`), `shootMaster()` keeps that first pass, shot at the height the page had when it opened (5,291 px, all cards and the navbar).
+- **Rule:** A page that keeps growing is an endless list: capture its first screenful of content, never chase it. Check a capture's height against the live page's first height when a master is much taller than expected.
+- **Files Affected:** `station/lib/page-height.mjs`, `station/capture.mjs`, `station/lib/page-height.test.mjs`
+- **Date:** 2026-12-12
+
 ---
 
 <!-- Source: .ai/rules/lessons-filament.md -->

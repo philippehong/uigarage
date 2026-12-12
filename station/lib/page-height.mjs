@@ -9,6 +9,7 @@
  * ---------------------------------------------------------
  * 1. MAX_PAGE_HEIGHT - the cut, in CSS px
  * 2. shotHeight()    - the height to shoot, and whether the page was cut
+ * 3. isEndless()     - the page keeps growing as you scroll (endless list)
  * ---------------------------------------------------------
  *
  * Used by: station/capture.mjs
@@ -34,4 +35,16 @@ export function shotHeight(fullHeight) {
         height: Math.min(fullHeight, MAX_PAGE_HEIGHT),
         truncated: fullHeight > MAX_PAGE_HEIGHT,
     };
+}
+
+// ──────────────────────────────────────────────
+// 3. isEndless()
+// ──────────────────────────────────────────────
+// framer.com/community/gallery is 5,227 px when it opens and grows to
+// 22,856 px as you scroll, loading more cards and removing the ones you
+// passed. Lazy images add a little height; an endless list adds screens.
+// Example: isEndless(5227, 14009, 900) is true, isEndless(5227, 5600, 900)
+// is false.
+export function isEndless(startHeight, currentHeight, viewportHeight) {
+    return currentHeight > startHeight + 2 * viewportHeight;
 }

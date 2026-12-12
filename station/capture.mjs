@@ -73,7 +73,7 @@ import { describeFonts } from './lib/fonts-source.mjs';
 import { extractSection } from './lib/structure.mjs';
 import { parseMeta } from '../resources/node/lib/meta.mjs';
 import { captureTiles, heightMoved } from './lib/tiles.mjs';
-import { shotHeight } from './lib/page-height.mjs';
+import { isEndless, shotHeight } from './lib/page-height.mjs';
 import {
     cleanPageUrl,
     homeUrlFor,
@@ -345,11 +345,19 @@ const pageHeight = (page) =>
 // put the section boxes in the wrong place: then it is measured and tiled
 // again. A page still changing after that (rows re-rendered as you
 // scroll) gets one pass without scrolling, matching a fresh measure.
+// An endless list (framer.com/community/gallery) loads more cards while
+// the tiles are taken, and grows by screens each time. Measuring again
+// would only chase it, so the first pass, shot at the height the page
+// had when it opened, is kept.
 async function shootMaster(page, measure, cssWidth, file) {
     let measured = await measure();
     await captureTiles(page, cssWidth, measured.height, DENSITY, file);
-    if (!heightMoved(measured.fullHeight, await pageHeight(page))) {
+    const after = await pageHeight(page);
+    if (!heightMoved(measured.fullHeight, after)) {
         return { ...measured, how: 'tiles' };
+    }
+    if (isEndless(measured.fullHeight, after, page.viewportSize().height)) {
+        return { ...measured, how: 'tiles, endless list kept at first height' };
     }
 
     measured = await measure();
