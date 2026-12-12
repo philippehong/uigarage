@@ -13,6 +13,7 @@
  * 3. test_it_creates_demo_websites()
  * 4. test_running_twice_adds_nothing()
  * 5. test_published_demo_pages_get_tiles_and_a_card()
+ * 6. test_demo_pages_get_fonts_and_a_style_guide()
  * ---------------------------------------------------------
  */
 
@@ -20,10 +21,13 @@ namespace Tests\Feature\Console;
 
 use App\Enums\PageStatus;
 use App\Enums\UserRole;
+use App\Jobs\BuildStyleGuideJob;
 use App\Jobs\PublishPageJob;
+use App\Models\Font;
 use App\Models\Page;
 use App\Models\User;
 use App\Models\Website;
+use App\Models\WebsiteStyleGuide;
 use Database\Seeders\TaxonomySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -124,5 +128,50 @@ class DemoSeedCommandTest extends TestCase
             Storage::disk((string) config('uigarage.publishing.public_disk'))
                 ->assertExists($page->images[$device]['tiles'][0]['path']);
         }
+    }
+
+    // ──────────────────────────────────────────────
+    // 6. Demo pages get fonts and a style guide
+    // ──────────────────────────────────────────────
+    // Spec 006 T025: the Font filter, /fonts and the style guide need
+    // fonts and layout trees. We run the publish jobs, then the guide
+    // jobs they queue, the same way Horizon would.
+    public function test_demo_pages_get_fonts_and_a_style_guide(): void
+    {
+        $this->app['env'] = 'local';
+        Storage::fake((string) config('uigarage.publishing.public_disk'));
+
+        $this->artisan('demo:seed')->assertSuccessful();
+
+        // Every demo page, published or not, has its heading and body fonts.
+        foreach (Page::query()->get() as $page) {
+            $roles = $page->fonts()->pluck('font_page.role')->all();
+            $this->assertContains('heading', $roles, "No heading font on {$page->url}");
+            $this->assertContains('body', $roles, "No body font on {$page->url}");
+        }
+        $this->assertSame('fontshare', Font::query()->where('slug', 'general-sans')->value('source'));
+
+        Queue::assertPushed(PublishPageJob::class, function (PublishPageJob $job): bool {
+            $this->app->call([$job, 'handle']);
+
+            return true;
+        });
+        Queue::assertPushed(BuildStyleGuideJob::class, function (BuildStyleGuideJob $job): bool {
+            $this->app->call([$job, 'handle']);
+
+            return true;
+        });
+
+        // One guide per published website, built from styled sections,
+        // with fonts and a type scale that has a specimen image.
+        $this->assertSame(3, WebsiteStyleGuide::query()->count());
+        $guide = WebsiteStyleGuide::query()->whereRelation('website', 'domain', 'globex.test')->firstOrFail();
+        $this->assertSame(7, $guide->data['built_from']['styled_sections']);
+        $this->assertSame(['General Sans', 'Satoshi'], array_column($guide->data['fonts'], 'name'));
+        $this->assertNotEmpty($guide->data['type_scale']);
+        $h1 = collect($guide->data['type_scale'])->firstWhere('role', 'h1');
+        $this->assertSame('General Sans', $h1['font']);
+        $this->assertNotNull($h1['specimen']);
+        $this->assertNotEmpty($guide->data['buttons']);
     }
 }

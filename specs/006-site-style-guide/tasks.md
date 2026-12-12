@@ -41,7 +41,7 @@
 - [x] T022 [P] [US1] `resources/js/components/public/pro-lock.tsx` (blurred placeholder + one "Get Pro" button, "Pro is coming soon" until `/pricing` exists) + Vitest
 - [x] T023 [US1] `resources/js/pages/sites/style-guide.tsx` and `components/public/style-guide/*` (summary, fonts, type scale with specimens, colour roles, spacing, radius, shadows, buttons, download menu); all four data states; Vitest `style-guide.test.tsx`
 - [x] T024 [US1] Link "Style guide" from `sites/show.tsx` and the page view when the flag is on; update tests
-- [ ] T025 [US1] `demo:seed` gives demo sites fonts and a built guide
+- [x] T025 [US1] `demo:seed` gives demo sites fonts and a built guide
 
 ## Phase 3b: User Story 6 - Page meta and social preview (P2, PR 2, branch `feature/page-meta`)
 
