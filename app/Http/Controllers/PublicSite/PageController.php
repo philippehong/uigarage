@@ -40,6 +40,7 @@ use App\Services\PublicSite\MatchingSections;
 use App\Services\Saves\SavedState;
 use App\Support\PageTitle;
 use App\Support\StyleGuideLink;
+use App\Support\StyleGuidePreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -63,6 +64,8 @@ class PageController extends Controller
             'seo' => $this->seo($page),
             // Shown only with a built guide and the flag on (spec 006).
             'style_guide_href' => StyleGuideLink::for($website, $request->user()),
+            // Swatches, fonts and the Pro DESIGN.md link for the action box.
+            'style_guide' => StyleGuidePreview::for($website, $request->user() instanceof User ? $request->user() : null),
             // Save buttons (spec 009, US3). Null when saves are off.
             'saves' => SavedState::forPage($page, $request->user() instanceof User ? $request->user() : null),
             'matches' => $this->matches($request, $page),

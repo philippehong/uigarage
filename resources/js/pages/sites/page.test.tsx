@@ -12,6 +12,7 @@
  * 7. Header        - website icon, live link with its icon
  * 8. SocialPreview - OG card shown only when the page has social data
  * 9. Matches       - strip, marked sections, steps and the way back
+ * 10. PageActions   - the action box with the style guide teaser
  * ---------------------------------------------------------
  */
 
@@ -458,13 +459,17 @@ describe('SocialPreview', () => {
             />,
         );
 
-        expect(
-            screen.getByRole('heading', { name: 'Social preview' }),
-        ).toBeTruthy();
-        const image = screen.getByAltText('Share image: Acme pricing');
+        // Drawn twice: beside the title on desktop, under the screenshot
+        // on phones (CSS shows one). Each copy has its own heading id.
+        const headings = screen.getAllByRole('heading', {
+            name: 'Social preview',
+        });
+        expect(headings).toHaveLength(2);
+        expect(headings[0].id).not.toBe(headings[1].id);
+        const image = screen.getAllByAltText('Share image: Acme pricing')[0];
         expect(image.getAttribute('src')).toBe('/og.avif');
         expect(image.getAttribute('width')).toBe('1200');
-        expect(screen.getByText('Plans for every team.')).toBeTruthy();
+        expect(screen.getAllByText('Plans for every team.')).toHaveLength(2);
     });
 
     it('shows no card when the page has no social data', () => {
@@ -559,6 +564,49 @@ describe('Matches', () => {
 
         expect(
             screen.queryByRole('region', { name: 'Matches on this page' }),
+        ).toBeNull();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 10. PageActions
+// ──────────────────────────────────────────────
+describe('PageActions in the page view', () => {
+    afterEach(() => {
+        flags.styleGuides = false;
+    });
+
+    const guide = {
+        href: '/sites/acme/style-guide',
+        colors: ['#111111'],
+        color_count: 1,
+        fonts: ['Inter'],
+        font_count: 1,
+        design_md: null,
+    };
+
+    it('shows the style guide teaser when the flag is on', () => {
+        flags.styleGuides = true;
+        render(<PageView page={page()} seo={seo} style_guide={guide} />);
+
+        expect(
+            screen.getByRole('group', { name: 'Use this page' }),
+        ).toBeTruthy();
+        expect(
+            screen
+                .getByRole('link', { name: /View style guide/ })
+                .getAttribute('href'),
+        ).toBe('/sites/acme/style-guide');
+    });
+
+    it('keeps the box but drops the teaser when the flag is off', () => {
+        render(<PageView page={page()} seo={seo} style_guide={guide} />);
+
+        expect(
+            screen.getByRole('group', { name: 'Use this page' }),
+        ).toBeTruthy();
+        expect(
+            screen.queryByRole('link', { name: /View style guide/ }),
         ).toBeNull();
     });
 });

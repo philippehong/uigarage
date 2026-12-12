@@ -17,6 +17,8 @@
  */
 
 import { Download } from 'lucide-react';
+import { useId } from 'react';
+import { cn } from '@/lib/utils';
 import type { PageSocial } from '@/types/public';
 
 // ──────────────────────────────────────────────
@@ -26,16 +28,25 @@ import type { PageSocial } from '@/types/public';
 // jump when the image arrives.
 export default function SocialPreview({
     social,
+    className,
 }: {
     social: PageSocial | null;
+    className?: string;
 }) {
+    // The page view draws it twice (header on desktop, under the
+    // screenshot on phones), so each copy needs its own heading id.
+    const headingId = useId();
+
     if (!social) {
         return null;
     }
 
     return (
-        <section aria-labelledby="social-preview" className="grid gap-2">
-            <h2 id="social-preview" className="text-caption text-ink-muted">
+        <section
+            aria-labelledby={headingId}
+            className={cn('grid gap-2', className)}
+        >
+            <h2 id={headingId} className="text-caption text-ink-muted">
                 Social preview
             </h2>
             <div className="overflow-hidden rounded-lg border border-line bg-surface">
