@@ -128,7 +128,7 @@ return new class extends Migration
                     ->update(['group' => $group, 'position' => $position++]);
             }
         }
-        DB::table('styles')->whereNull('group')->update(['position' => DB::raw('position + '.$position)]);
+        DB::table('styles')->whereNull('group')->increment('position', $position);
     }
 
     // ──────────────────────────────────────────────
