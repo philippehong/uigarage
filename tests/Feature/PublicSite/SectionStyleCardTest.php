@@ -109,7 +109,8 @@ class SectionStyleCardTest extends TestCase
             ->where('page.sections.0.style.radii', [8, 9999])
             ->where('page.sections.0.style.gaps', [24])
             ->where('page.sections.0.style.shadows', ['0 1px 2px #00000014'])
-            ->where('page.sections.0.style.exports', null));
+            ->has('page.sections.0.style.exports.css')
+            ->has('page.sections.0.style.exports.tailwind'));
     }
 
     public function test_a_shadow_that_could_break_out_of_css_is_dropped(): void

@@ -81,13 +81,22 @@ class SavesTest extends TestCase
         $this->post('/saved', ['name' => 'Heroes'])->assertRedirect('/login');
     }
 
-    public function test_free_members_cannot_save(): void
+    // Saves are free for every verified member since spec 011.
+    public function test_free_members_can_save(): void
     {
         $page = $this->publishedPage();
         $member = User::factory()->create();
 
         $this->actingAs($member)->post('/saved', ['name' => 'Heroes', 'item' => ['type' => 'page', 'id' => $page->id]])
-            ->assertForbidden();
+            ->assertRedirect();
+        $this->assertSame(1, Collection::count());
+    }
+
+    public function test_unverified_members_cannot_save(): void
+    {
+        $member = User::factory()->unverified()->create();
+
+        $this->actingAs($member)->post('/saved', ['name' => 'Heroes'])->assertRedirect('/email/verify');
         $this->assertSame(0, Collection::count());
     }
 
@@ -222,14 +231,14 @@ class SavesTest extends TestCase
                 ->where('page.sections.0.id', $section->id));
     }
 
-    public function test_visitors_and_free_members_get_a_locked_save(): void
+    public function test_visitors_get_a_sign_in_save_and_members_can_save(): void
     {
         $page = $this->publishedPage();
 
         $this->get($this->pageUrl($page))
             ->assertInertia(fn (Assert $view) => $view->where('saves.can_save', false)->has('saves.collections', 0));
         $this->actingAs(User::factory()->create())->get($this->pageUrl($page))
-            ->assertInertia(fn (Assert $view) => $view->where('saves.can_save', false));
+            ->assertInertia(fn (Assert $view) => $view->where('saves.can_save', true));
     }
 
     public function test_save_state_is_null_when_the_flag_is_off(): void
@@ -268,7 +277,7 @@ class SavesTest extends TestCase
                 ->where('items.0.key', "page:{$visible->id}"));
     }
 
-    public function test_collections_are_kept_but_locked_after_pro_ends(): void
+    public function test_free_members_see_and_edit_their_collections(): void
     {
         $member = User::factory()->create();
         $page = $this->publishedPage();
@@ -276,14 +285,14 @@ class SavesTest extends TestCase
         $collection->items()->create(['page_id' => $page->id, 'item_key' => "page:{$page->id}"]);
 
         $this->actingAs($member)->get('/saved')
-            ->assertInertia(fn (Assert $view) => $view->where('locked', true)->has('collections', 1));
+            ->assertInertia(fn (Assert $view) => $view->where('locked', false)->has('collections', 1));
 
         $this->actingAs($member)->get("/saved/{$collection->id}")
-            ->assertInertia(fn (Assert $view) => $view->where('locked', true)
+            ->assertInertia(fn (Assert $view) => $view->where('locked', false)
                 ->where('collection.items_count', 1)
-                ->has('items', 0));
+                ->has('items', 1));
 
-        $this->actingAs($member)->patch("/saved/{$collection->id}", ['name' => 'Renamed'])->assertForbidden();
+        $this->actingAs($member)->patch("/saved/{$collection->id}", ['name' => 'Renamed'])->assertRedirect();
     }
 
     // ──────────────────────────────────────────────
@@ -304,7 +313,8 @@ class SavesTest extends TestCase
             $this->assertContains('flag:saves', $middleware, "Unflagged: {$route->uri()}");
 
             if (! in_array('GET', $route->methods(), true)) {
-                $this->assertContains('pro', $middleware, "Not Pro-only: {$route->uri()}");
+                $this->assertContains('verified', $middleware, "Not verified-only: {$route->uri()}");
+                $this->assertNotContains('pro', $middleware, "Still Pro-only: {$route->uri()}");
             }
         }
 

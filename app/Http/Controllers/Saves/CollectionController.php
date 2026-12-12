@@ -5,13 +5,12 @@
  *
  * Saved > collections (spec 009, US3): list, open, create, rename and
  * delete. Every collection is private: someone else's id answers 404.
- * Reading needs only an account (collections stay, locked, when Pro
- * ends); every change needs Pro (route middleware).
+ * Free for every verified member since spec 011 (Philippe, 2026-12-12).
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. index()   - the person's collections with a cover and count
- * 2. show()    - one collection's visible items (locked when not Pro)
+ * 2. show()    - one collection's visible items
  * 3. store()   - create, optionally with a first item
  * 4. update()  - rename
  * 5. destroy() - delete with its items
@@ -54,7 +53,7 @@ class CollectionController extends Controller
             ->get();
 
         return Inertia::render('saved/index', [
-            'locked' => ! $user->isPro(),
+            'locked' => false,
             'collections' => $collections->map(function (Collection $collection) {
                 $latest = self::visibleItems($collection->items())->latest('id')->first();
 
@@ -72,21 +71,21 @@ class CollectionController extends Controller
     // ──────────────────────────────────────────────
     // 2. show()
     // ──────────────────────────────────────────────
-    // Not Pro: the name and count only. The items stay on the server until
-    // Pro starts again.
+    // Every member sees their items (saves are free since spec 011).
     public function show(Request $request, Collection $collection): Response
     {
-        $user = $this->owned($request, $collection);
-        $locked = ! $user->isPro();
+        $this->owned($request, $collection);
+        // Saves are free for every member since spec 011, so nothing is locked.
+        $locked = false;
 
-        $items = $locked ? collect() : self::visibleItems($collection->items())->latest('id')->get();
+        $items = self::visibleItems($collection->items())->latest('id')->get();
 
         return Inertia::render('saved/show', [
             'locked' => $locked,
             'collection' => [
                 'id' => $collection->id,
                 'name' => $collection->name,
-                'items_count' => $locked ? self::visibleItems($collection->items())->count() : $items->count(),
+                'items_count' => $items->count(),
             ],
             'items' => $items->map(fn (CollectionItem $item) => SavedItemPresenter::present($item))->values()->all(),
         ]);

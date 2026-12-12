@@ -3,26 +3,25 @@
  *
  * A website's style guide at /sites/{website}/style-guide (spec 006, US1),
  * laid out like a design-system doc: a header card with the summary and
- * downloads, "On this page" links, then one block per part. Fonts and
- * colours are for everyone; type scale, spacing, radius, shadows,
- * buttons and downloads are for Pro. Locked parts arrive as null and
- * show ProLock instead. Text styles are live text in the site's font.
+ * downloads, "On this page" links, then one block per part. Every part
+ * and every download is free (spec 011). A part the station never
+ * measured arrives as null and shows a short note. Text styles are live
+ * text in the site's font.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Types        - page props
  * 2. StyleGuide   - header card, page nav, then one block per part
- * 3. Locked       - ProLock with the wording for one part
+ * 3. Locked       - note for a part with no measured values
  * 4. NoStyleData  - notice when no page has style data yet
  * ---------------------------------------------------------
  *
- * Dependencies: components/public/style-guide/parts, components/public/pro-lock
+ * Dependencies: components/public/style-guide/parts
  * Data source: App\Http\Controllers\PublicSite\StyleGuideController
  */
 
 import { Link } from '@inertiajs/react';
 import Crumbs from '@/components/public/crumbs';
-import ProLock from '@/components/public/pro-lock';
 import Seo from '@/components/public/seo';
 import SiteIcon from '@/components/public/site-icon';
 import {
@@ -52,8 +51,6 @@ type Props = {
         href: string;
     };
     guide: StyleGuide;
-    locked: string[];
-    is_pro: boolean;
     built_at: string;
     downloads: GuideDownload[];
     seo: SeoData;
@@ -74,7 +71,6 @@ export default function StyleGuidePage({
     website,
     guide,
     downloads,
-    is_pro,
     built_at,
     seo,
 }: Props) {
@@ -133,9 +129,6 @@ export default function StyleGuidePage({
                         </div>
                         {hasData && downloads.length > 0 ? (
                             <DownloadPanel downloads={downloads} />
-                        ) : null}
-                        {hasData && !is_pro ? (
-                            <DownloadPanel downloads={[]} locked />
                         ) : null}
                     </div>
                 </header>
@@ -246,10 +239,9 @@ function formatDate(value: string): string {
 // ──────────────────────────────────────────────
 function Locked({ part }: { part: string }) {
     return (
-        <ProLock
-            title={`See ${part} with Pro`}
-            description="Pro shows every value and adds DESIGN.md, Tailwind, CSS and tokens.json downloads."
-        />
+        <p className="rounded-md bg-surface-muted px-4 py-3 text-small text-ink-muted">
+            No {part} measured on this site yet.
+        </p>
     );
 }
 

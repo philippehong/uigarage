@@ -84,9 +84,11 @@ export function SectionRows({
             {sections.map((section) => {
                 const image = section.images[device];
                 const payload = section.copy[device];
-                // Pro downloads and copies the clean HD file (spec 009,
-                // US5). Free viewers get none: Copy prompt shows the paywall.
+                // Full-resolution files, free since spec 011: Download gets the
+                // credited one, Copy prompt the clean one.
                 const downloadUrl = section.downloads?.[device];
+                const copyImageUrl =
+                    section.copy_images?.[device] ?? image?.src ?? null;
                 const name = section.title ?? section.type.name;
 
                 return (
@@ -143,7 +145,7 @@ export function SectionRows({
                                     />
                                 ) : null}
                                 <CopyPromptButton
-                                    imageUrl={downloadUrl ?? null}
+                                    imageUrl={copyImageUrl}
                                     screenshotUrl={image.src}
                                     payload={payload}
                                     label={name}

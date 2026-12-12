@@ -7,7 +7,7 @@
  * 2. Style guide card - swatches, fonts, link, hidden without a guide
  * 3. Copy DESIGN.md   - locked for free, fetched and copied for Pro
  * 4. Download PNG     - stitched for free, server file for Pro
- * 5. Save and Pro line
+ * 5. Save and no Pro line
  * ---------------------------------------------------------
  */
 
@@ -133,11 +133,12 @@ describe('style guide card', () => {
 // 3. Copy DESIGN.md
 // ──────────────────────────────────────────────
 describe('Copy DESIGN.md', () => {
-    it('is locked behind Pro for free visitors', () => {
+    it('is hidden when the site has no DESIGN.md link', () => {
         box();
 
-        const button = screen.getByRole('button', { name: /Copy DESIGN.md/ });
-        expect(button.textContent).toContain('(Pro)');
+        expect(
+            screen.queryByRole('button', { name: /Copy DESIGN.md/ }),
+        ).toBeNull();
     });
 
     it('fetches DESIGN.md and copies it for Pro', async () => {
@@ -228,29 +229,17 @@ describe('Download PNG', () => {
 // ──────────────────────────────────────────────
 // 5. Save and Pro line
 // ──────────────────────────────────────────────
-describe('Save and the Pro line', () => {
-    it('shows Save when saves are on, and the Pro line for free visitors', () => {
+describe('Save and no Pro line', () => {
+    it('asks guests to sign in to save, with no Pro line (spec 011)', () => {
         box({
             saves: { can_save: false, collections: [], saved: {} },
         });
 
-        expect(screen.getByRole('button', { name: /Save/ })).toBeTruthy();
         expect(
-            screen.getByText(/Pro adds DESIGN.md, saves and clean HD images/),
-        ).toBeTruthy();
-        expect(
-            screen.getByRole('link', { name: 'See Pro' }).getAttribute('href'),
-        ).toBe('/pricing');
-    });
-
-    it('hides the Pro line for Pro', () => {
-        box({ device: { ...device, download: '/downloads/pages/7/desktop' } });
-        expect(screen.queryByText(/Pro adds/)).toBeNull();
-    });
-
-    it('hides the Pro line when billing is off', () => {
-        flags.billing = false;
-        box();
+            screen
+                .getByRole('link', { name: /Sign in to save/ })
+                .getAttribute('href'),
+        ).toBe('/login');
         expect(screen.queryByText(/Pro adds/)).toBeNull();
     });
 });

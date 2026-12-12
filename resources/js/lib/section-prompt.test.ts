@@ -11,6 +11,7 @@
  * 3. Content/style  - words by role, chips, buttons, tokens
  * 4. Layout         - indented outline, capped length
  * 5. Old captures   - no structured_data still gives a useful prompt
+ * 6. Credit line    - the prompt ends with a link back to UI Garage
  * ---------------------------------------------------------
  */
 
@@ -222,5 +223,18 @@ describe('a section with no layout data', () => {
         expect(prompt).toContain('- What it shows: Three plans side by side.');
         expect(prompt).toContain('- Colours: #0B1F3A, #FFFFFF');
         expect(prompt).not.toContain('## Layout');
+    });
+});
+
+// ──────────────────────────────────────────────
+// 6. Credit line (spec 011, FR-003)
+// ──────────────────────────────────────────────
+describe('the source line', () => {
+    it('ends every prompt with a full link back to UI Garage', () => {
+        const prompt = buildSectionPrompt(old).trimEnd();
+        const last = prompt.split('\n').at(-1) ?? '';
+
+        expect(last.startsWith('Source: UI Garage, http')).toBe(true);
+        expect(last).toContain(old.source);
     });
 });

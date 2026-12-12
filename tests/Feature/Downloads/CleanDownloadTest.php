@@ -96,16 +96,32 @@ class CleanDownloadTest extends TestCase
     // ──────────────────────────────────────────────
     // 2. Who may download
     // ──────────────────────────────────────────────
-    public function test_visitors_and_free_members_cannot_download_clean_files(): void
+    // Free for everyone since spec 011 (Philippe, 2026-12-12).
+    public function test_visitors_and_free_members_can_download(): void
     {
-        $this->get($this->sectionUrl())->assertRedirect('/login');
-        $this->get($this->pageUrl())->assertRedirect('/login');
+        $this->get($this->sectionUrl())->assertOk();
+        $this->get($this->pageUrl())->assertOk();
 
         $member = User::factory()->create();
-        $this->actingAs($member)->get($this->sectionUrl())->assertForbidden();
-        $this->actingAs($member)->get($this->pageUrl())->assertForbidden();
+        $this->actingAs($member)->get($this->sectionUrl())->assertOk();
+        $this->actingAs($member)->get($this->pageUrl())->assertOk();
+    }
 
-        Process::assertNothingRan();
+    public function test_downloads_are_throttled_per_ip(): void
+    {
+        for ($i = 0; $i < 60; $i++) {
+            $this->get($this->pageUrl())->assertOk();
+        }
+
+        $this->get($this->pageUrl())->assertTooManyRequests();
+    }
+
+    public function test_the_copy_prompt_image_has_no_footer(): void
+    {
+        $url = route('downloads.section-clean', ['section' => $this->hero->id, 'device' => 'desktop']);
+
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/avif');
+        $this->assertSame('none', $this->inputs[0]['crops'][0]['outputs'][0]['mark']);
     }
 
     public function test_a_paying_member_can_download(): void
@@ -119,7 +135,7 @@ class CleanDownloadTest extends TestCase
     // ──────────────────────────────────────────────
     // 3. Section
     // ──────────────────────────────────────────────
-    public function test_the_section_is_cut_at_full_width_without_a_footer_and_made_once(): void
+    public function test_the_section_download_is_cut_at_full_width_with_the_credit_and_made_once(): void
     {
         $pro = $this->pro();
 
@@ -128,7 +144,7 @@ class CleanDownloadTest extends TestCase
         $this->assertSame('clean-avif', $response->streamedContent());
 
         $output = $this->inputs[0]['crops'][0]['outputs'][0];
-        $this->assertSame('none', $output['mark']);
+        $this->assertSame('footer', $output['mark']);
         $this->assertSame(2880, $output['width']);
         $this->assertSame($this->hero->box(Device::Desktop), $this->inputs[0]['crops'][0]['box']);
 
@@ -199,17 +215,16 @@ class CleanDownloadTest extends TestCase
                 ->where('page.devices.0.download', "/downloads/pages/{$this->page->id}/desktop"));
     }
 
-    public function test_free_pages_never_carry_a_clean_link(): void
+    public function test_free_pages_carry_download_and_copy_image_links(): void
     {
         foreach ([null, User::factory()->create()] as $viewer) {
             $request = $viewer ? $this->actingAs($viewer) : $this;
-            $response = $request->get("/sites/{$this->page->website->slug}/pricing");
-
-            $response->assertOk()
+            $request->get("/sites/{$this->page->website->slug}/pricing")
+                ->assertOk()
                 ->assertInertia(fn (AssertableInertia $page) => $page
-                    ->where('page.sections.0.downloads', null)
-                    ->where('page.devices.0.download', null));
-            $this->assertStringNotContainsString('/downloads/', (string) $response->getContent());
+                    ->where('page.sections.0.downloads.desktop', "/downloads/sections/{$this->hero->id}/desktop")
+                    ->where('page.sections.0.copy_images.desktop', "/downloads/sections/{$this->hero->id}/desktop/clean")
+                    ->where('page.devices.0.download', "/downloads/pages/{$this->page->id}/desktop"));
         }
     }
 

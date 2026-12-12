@@ -123,6 +123,10 @@ async function downloadImage(
         env.download(await png, `${base}.png`);
     } catch {
         const response = await fetch(imageUrl);
+        // A 429 (download limit) must not save an error page as an image.
+        if (!response.ok) {
+            throw new Error(`Image request failed: ${response.status}`);
+        }
         env.download(await response.blob(), `${base}.avif`);
     }
 }
@@ -143,6 +147,10 @@ export async function downloadSectionImage(
         env.download(await env.toPng(imageUrl), `${base}.png`);
     } catch {
         const response = await fetch(imageUrl);
+        // A 429 (download limit) must not save an error page as an image.
+        if (!response.ok) {
+            throw new Error(`Image request failed: ${response.status}`);
+        }
         if (!response.ok) {
             throw new Error(`Image request failed: ${response.status}`);
         }

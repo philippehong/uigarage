@@ -192,8 +192,8 @@ One primary per view. If a second action feels just as important, one of them is
 
 ### Pro locks
 
-- A Pro-only part of a page shows `ProLock`: a blurred placeholder with fixed shapes and one "Get Pro" action. The server never sends the real values to free users, so the blur hides nothing that could be read from the page source.
-- "Get Pro" links to /pricing once the `pro-billing` flag is on, and says Pro is coming soon before that.
+- Since spec 011 everything on the site is free. Pro is MCP and the agent skill only, so locks (`PaywallPopover`, `ProLock`) appear only on MCP setup and pricing. Never add a lock to browsing, Copy prompt, style guides, downloads or saves.
+- Saving needs a free account: guests get a "Sign in to save" link, never a paywall.
 
 ### Cards
 
@@ -250,7 +250,6 @@ Every data view handles all four states:
 
 - Form submits use `onError` and show field errors inline, other errors as a toast (see `.ai/rules/error-handling.md`).
 - Optimistic UI is fine for save-to-collection, with a rollback toast on failure.
-- Watermarked images say so in a small caption for visitors and free accounts, with a link to Pro.
 
 ## 8. Motion
 
@@ -277,7 +276,7 @@ Rules:
 - Every screenshot sits in a fixed-ratio well, so nothing shifts while it loads. Set `width` and `height` on every `img`.
 - Lazy load below the fold. The first row of cards loads eagerly with `fetchpriority="high"` on the first image.
 - Full pages show as stacked WebP tiles of about 4,000px.
-- Visitors and free accounts see a watermark. Pro sees clean HD. Never ship the clean file URL to a non-Pro page.
+- Images on the site carry no mark. Downloads are full resolution with a small "Found on UI Garage" footer for everyone. Copy prompt gets the clean image (it is pasted into an AI chat). MCP gets clean images through signed links.
 - Alt text names the section and the site: "Pricing section, Linear".
 
 ## 10. Copy

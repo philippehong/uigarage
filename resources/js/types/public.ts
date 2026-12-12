@@ -186,16 +186,18 @@ export type PageSection = {
     boxes: Partial<Record<DeviceKey, Box>>;
     images: Partial<Record<DeviceKey, PublicImage | null>>;
     copy: Partial<Record<DeviceKey, CopyPayload>>;
-    // Clean HD downloads per device, only sent to Pro (spec 009, US5).
-    // Null or missing: the download uses the public image with its footer.
+    // Full-resolution downloads per device, with the credit footer. Free
+    // for everyone since spec 011. Missing: the download uses the public image.
     downloads?: Partial<Record<DeviceKey, string>> | null;
+    // Clean full-resolution image per device for Copy prompt (spec 011).
+    copy_images?: Partial<Record<DeviceKey, string>> | null;
     // The Style card (spec 006, US4). Null: no measured style, or the
     // style-guides flag is off for this person.
     style?: SectionStyle | null;
 };
 
-// Values measured on the live section, most used first. `exports` only
-// reaches Pro members; for others it is null and the card shows Get Pro.
+// Values measured on the live section, most used first. `exports` is
+// free for everyone since spec 011.
 export type SectionStyle = {
     fonts: string[];
     sizes: number[];

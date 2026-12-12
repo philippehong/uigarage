@@ -3,15 +3,15 @@
 One PR per phase, merged before the next starts. Every task ships with its test.
 
 ## Phase 1: US1 open the free features (PR 1, `feature/open-free-features`)
-- [ ] T001 `PageDetailPresenter::copyPayload()` and `sections[].downloads`: structured data and clean Copy prompt image for everyone. Test: guest, member, Pro props.
-- [ ] T002 Public throttled route for the clean section image used by Copy prompt (60/min, 1,000/day per IP). Test: 200 for guest, 429 past limit, no master paths.
-- [ ] T003 `section-prompt.ts`: source line at the end. Vitest.
-- [ ] T004 `copy-prompt-button.tsx`: drop `PaywallPopover`; "Slow down" toast on 429. Vitest.
-- [ ] T005 Style guide: no blur, 4 downloads and style card copy buttons for everyone (`StyleGuidePreview`, `StyleGuideController`, `SectionStyle`, download route without `pro`). Test: guest download 200.
-- [ ] T006 Saves: `verified` instead of `pro` on writes; `SavedState` for all members; remove locked collection state; guest "Sign in to save". Test: member writes, guest redirect.
-- [ ] T007 Downloads: full-resolution master with footer for everyone (new "hd" size with footer); clean files stay MCP only. Test: file size and footer.
-- [ ] T008 Remove `PaywallPopover`/`ProLock` from page actions, style card, save popover. Test: no paywall on page view, style guide, saved, fonts.
-- [ ] T009 DESIGN.md section 9 and lessons updated. Lint, types, tests, PR, merge, Mac update.
+- [x] T001 `PageDetailPresenter::copyPayload()` and `sections[].downloads`: structured data and clean Copy prompt image for everyone. Test: guest, member, Pro props.
+- [x] T002 Public throttled route for the clean section image used by Copy prompt (60/min, 1,000/day per IP). Test: 200 for guest, 429 past limit, no master paths.
+- [x] T003 `section-prompt.ts`: source line at the end. Vitest.
+- [x] T004 `copy-prompt-button.tsx`: drop `PaywallPopover`; "Slow down" toast on 429. Vitest.
+- [x] T005 Style guide: no blur, 4 downloads and style card copy buttons for everyone (`StyleGuidePreview`, `StyleGuideController`, `SectionStyle`, download route without `pro`). Test: guest download 200.
+- [x] T006 Saves: `verified` instead of `pro` on writes; `SavedState` for all members; remove locked collection state; guest "Sign in to save". Test: member writes, guest redirect.
+- [x] T007 Downloads: full-resolution master with footer for everyone (new "hd" size with footer); clean files stay MCP only. Test: file size and footer.
+- [x] T008 Remove `PaywallPopover`/`ProLock` from page actions, style card, save popover. Test: no paywall on page view, style guide, saved, fonts.
+- [x] T009 DESIGN.md section 9 and lessons updated. Lint, types, tests, PR, merge, Mac update.
 
 ## Phase 2: US2 new Pro (PR 2, `feature/mcp-only-pro`)
 - [ ] T010 `config/billing.php` amounts 8 and 39; `.env.example` note on new price ids.

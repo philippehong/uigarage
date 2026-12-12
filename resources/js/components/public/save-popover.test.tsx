@@ -54,8 +54,8 @@ beforeEach(() => {
 // ──────────────────────────────────────────────
 // 2. Locked
 // ──────────────────────────────────────────────
-describe('SavePopover locked', () => {
-    it('shows the Pro paywall for people who cannot save', () => {
+describe('SavePopover for guests', () => {
+    it('links to sign in instead of a paywall (spec 011)', () => {
         render(
             <SavePopover
                 saves={{ can_save: false, collections: [], saved: {} }}
@@ -64,12 +64,12 @@ describe('SavePopover locked', () => {
             />,
         );
 
-        fireEvent.click(screen.getByRole('button', { name: /Save.*\(Pro\)/ }));
-
-        expect(screen.getByText('Saving is a Pro feature')).toBeTruthy();
         expect(
-            screen.getByRole('link', { name: 'Get Pro' }).getAttribute('href'),
-        ).toBe('/pricing');
+            screen
+                .getByRole('link', { name: 'Sign in to save Pricing page' })
+                .getAttribute('href'),
+        ).toBe('/login');
+        expect(screen.queryByText(/Pro feature/)).toBeNull();
     });
 });
 

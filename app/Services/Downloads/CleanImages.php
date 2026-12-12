@@ -3,19 +3,20 @@
 /**
  * CleanImages
  *
- * Clean HD images for Pro (spec 009, US5, FR-020 and FR-025): a section at
- * the master's full resolution with no "Found on UI Garage" footer, and
- * the full page as the master itself.
+ * Full-resolution images (spec 009, US5; free since spec 011): a section
+ * at the master's full resolution, either clean (Copy prompt, MCP) or
+ * with the "Found on UI Garage" footer (the Download button), and the
+ * full page as the master itself.
  *
  * They live on the private masters disk, never the public one, so the
- * only way to them is a route that checks Pro (or a signed MCP link).
+ * only way to them is a throttled download route or a signed MCP link.
  * A section's clean file is made the first time someone asks for it,
  * then kept. Its name carries a fingerprint of the cut and the capture,
  * so a recut or recapture makes a new file instead of serving a stale one.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. sectionPath() - path of the clean section image, built if missing
+ * 1. sectionPath() - path of the clean or credited section image, built if missing
  * 2. pageCapture() - the capture (master PNG) of a page on one device
  * 3. build()       - run the image script once for one crop
  * 4. fingerprint() - short hash of the box and the capture
@@ -48,7 +49,7 @@ class CleanImages
     // ──────────────────────────────────────────────
     // Null when the section was not captured on that device (no box or no
     // master). The caller answers 404 then.
-    public function sectionPath(Section $section, Device $device): ?string
+    public function sectionPath(Section $section, Device $device, bool $withFooter = false): ?string
     {
         $section->loadMissing('page.captures');
         $box = $section->box($device);
@@ -58,10 +59,12 @@ class CleanImages
             return null;
         }
 
-        $path = "clean/sections/{$section->id}/{$device->value}-{$this->fingerprint($box, $capture)}.avif";
+        // Clean and credited files live side by side, so each is made once.
+        $folder = $withFooter ? 'hd' : 'clean';
+        $path = "{$folder}/sections/{$section->id}/{$device->value}-{$this->fingerprint($box, $capture)}.avif";
 
         if (! $this->disk()->exists($path)) {
-            $this->build($capture, $box, $path);
+            $this->build($capture, $box, $path, $withFooter ? 'footer' : 'none');
         }
 
         return $path;
@@ -90,9 +93,9 @@ class CleanImages
     // ──────────────────────────────────────────────
     // Asking for the master's own width means "never resize": the script
     // never upscales, so the crop keeps every pixel. Mark "none" leaves the
-    // footer off.
+    // footer off; "footer" adds the credit bar under the picture.
     /** @param array{x: int|float, y: int|float, width: int|float, height: int|float} $box */
-    private function build(Capture $capture, array $box, string $target): void
+    private function build(Capture $capture, array $box, string $target, string $mark): void
     {
         $tempDir = storage_path('app/tmp/clean-'.Str::random(8));
         File::ensureDirectoryExists($tempDir);
@@ -106,7 +109,7 @@ class CleanImages
                 'crops' => [[
                     'key' => 'clean',
                     'box' => $box,
-                    'outputs' => [['name' => 'clean', 'width' => $capture->width, 'mark' => 'none', 'path' => $output]],
+                    'outputs' => [['name' => 'clean', 'width' => $capture->width, 'mark' => $mark, 'path' => $output]],
                 ]],
             ]);
 

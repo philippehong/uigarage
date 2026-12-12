@@ -66,24 +66,27 @@ class ProDownloadsTest extends TestCase
     // ──────────────────────────────────────────────
     // 2. Download tests
     // ──────────────────────────────────────────────
-    public function test_a_paying_member_downloads_and_a_free_member_cannot(): void
+    // Free for everyone since spec 011 (Philippe, 2026-12-12).
+    public function test_everyone_downloads_the_style_guide(): void
     {
         $url = "/sites/{$this->website->slug}/style-guide/design-md";
 
         $this->actingAs($this->proMember())->get($url)->assertOk();
-        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->create())->get($url)->assertOk();
+        auth()->logout();
+        $this->get($url)->assertOk();
     }
 
     // ──────────────────────────────────────────────
     // 3. Page props
     // ──────────────────────────────────────────────
-    public function test_download_links_are_sent_to_pro_members_only(): void
+    public function test_download_links_are_sent_to_everyone(): void
     {
         $url = "/sites/{$this->website->slug}/style-guide";
 
         $this->actingAs($this->proMember())->get($url)
-            ->assertInertia(fn (Assert $page) => $page->where('is_pro', true)->has('downloads', 4));
+            ->assertInertia(fn (Assert $page) => $page->has('downloads', 4)->missing('is_pro'));
         $this->actingAs(User::factory()->create())->get($url)
-            ->assertInertia(fn (Assert $page) => $page->where('is_pro', false)->has('downloads', 0));
+            ->assertInertia(fn (Assert $page) => $page->has('downloads', 4));
     }
 }

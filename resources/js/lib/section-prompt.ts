@@ -150,12 +150,15 @@ export function buildSectionPrompt(
     const source = [
         '## Source',
         `- Live page: ${page.url}`,
-        `- On UI Garage: ${payload.source}`,
+        `- On UI Garage: ${absoluteUrl(payload.source)}`,
     ];
     if (screenshotUrl) {
         source.push(`- Screenshot: ${absoluteUrl(screenshotUrl)}`);
     }
     blocks.push(source);
+    // A full link back, so AI answers and shared prompts credit UI Garage
+    // (spec 011, FR-003).
+    blocks.push([`Source: UI Garage, ${absoluteUrl(payload.source)}`]);
 
     return blocks.map((lines) => lines.join('\n')).join('\n\n') + '\n';
 }

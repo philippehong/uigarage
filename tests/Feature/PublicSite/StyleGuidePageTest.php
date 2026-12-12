@@ -112,7 +112,7 @@ class StyleGuidePageTest extends TestCase
             ->where('style_guide_href', route('sites.style-guide', ['website' => $this->website->slug])));
     }
 
-    public function test_the_page_view_gets_a_style_guide_teaser_with_design_md_for_pro_only(): void
+    public function test_the_page_view_gets_a_style_guide_teaser_with_design_md_for_everyone(): void
     {
         $page = $this->website->pages()->first();
         $pageUrl = "/sites/{$this->website->slug}/{$page->slug}";
@@ -120,12 +120,12 @@ class StyleGuidePageTest extends TestCase
         // Flag off: no teaser, like the link.
         $this->get($pageUrl)->assertInertia(fn (Assert $view) => $view->where('style_guide', null));
 
-        // A free member sees swatches and fonts, but no DESIGN.md link.
+        // A free member sees swatches, fonts and the DESIGN.md link (spec 011).
         $member = User::factory()->create();
         $this->openToEveryone($member);
         $this->actingAs($member)->get($pageUrl)->assertInertia(fn (Assert $view) => $view
             ->where('style_guide.href', route('sites.style-guide', ['website' => $this->website->slug]))
-            ->where('style_guide.design_md', null)
+            ->where('style_guide.design_md', route('sites.style-guide.download', ['website' => $this->website->slug, 'format' => 'design-md']))
             ->has('style_guide.colors')
             ->where('style_guide.colors', fn ($colors) => count($colors) >= 1 && count($colors) <= 5)
             ->where('style_guide.fonts', fn ($fonts) => count($fonts) <= 2)
@@ -137,34 +137,27 @@ class StyleGuidePageTest extends TestCase
     }
 
     // ──────────────────────────────────────────────
-    // 3. Free vs Pro tests
+    // 3. Everything free (spec 011)
     // ──────────────────────────────────────────────
-    public function test_a_visitor_gets_free_parts_and_no_locked_values(): void
+    public function test_a_visitor_gets_every_part_and_the_downloads(): void
     {
         $this->openToEveryone();
 
-        $response = $this->get($this->url())->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get($this->url())->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('sites/style-guide')
-            ->where('is_pro', false)
-            ->where('locked', ['type_scale', 'spacing', 'radius', 'shadows', 'buttons'])
-            ->where('guide.type_scale', null)
-            ->where('guide.buttons', null)
+            ->missing('locked')
+            ->where('guide.type_scale.0.role', 'h1')
             ->where('guide.colors.brand.0.hex', '#635BFF')
             ->where('guide.colors.brand.0.href', route('pages.index', ['color' => 'blue']))
-            ->where('downloads', []));
-
-        // The Pro values are not anywhere in the page, not even hidden.
-        $this->assertStringNotContainsString('Financial infrastructure', (string) $response->getContent());
+            ->has('downloads', 4));
     }
 
-    public function test_pro_gets_every_part_and_the_downloads(): void
+    public function test_staff_get_every_part_and_the_downloads(): void
     {
         $this->actingAs(User::factory()->editor()->create())
             ->get($this->url())
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('is_pro', true)
-                ->where('locked', [])
                 ->where('guide.type_scale.0.role', 'h1')
                 ->where('guide.spacing.base', 8)
                 ->has('downloads', 4));
@@ -173,13 +166,13 @@ class StyleGuidePageTest extends TestCase
     // ──────────────────────────────────────────────
     // 4. Download tests
     // ──────────────────────────────────────────────
-    public function test_downloads_are_pro_only(): void
+    public function test_downloads_are_free_for_visitors_and_members(): void
     {
         $member = User::factory()->create();
         $this->openToEveryone($member);
 
-        $this->get($this->url('/css'))->assertForbidden();
-        $this->actingAs($member)->get($this->url('/css'))->assertForbidden();
+        $this->get($this->url('/css'))->assertOk();
+        $this->actingAs($member)->get($this->url('/css'))->assertOk();
     }
 
     public function test_pro_downloads_each_format(): void

@@ -40,7 +40,7 @@ class SectionStyle
     // Only values go out, never image paths or the layout tree. The copy
     // texts are built for Pro only: others see the values and "Get Pro".
     /** @return array<string, mixed>|null */
-    public static function present(Section $section, bool $isPro): ?array
+    public static function present(Section $section): ?array
     {
         $tokens = $section->structured_data['tokens'] ?? null;
 
@@ -67,10 +67,10 @@ class SectionStyle
         rsort($style['sizes']);
 
         $exporter = new StyleGuideExporter;
-        $style['exports'] = $isPro ? [
+        $style['exports'] = [
             'css' => $exporter->sectionCss($style),
             'tailwind' => $exporter->sectionTailwind($style),
-        ] : null;
+        ];
 
         return $style;
     }

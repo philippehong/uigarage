@@ -1,21 +1,21 @@
 /**
  * SavePopover
  *
- * The Save button for a page or a section (spec 009, US3). Pro members
- * get a popover that lists their collections with a check on the ones
- * that already hold the item, plus a field to make a new collection and
- * save into it in one step. Everyone else gets the locked Save button,
- * which explains Pro (PaywallPopover).
+ * The Save button for a page or a section (spec 009, US3). Saves are
+ * free since spec 011: every verified member gets a popover that lists
+ * their collections with a check on the ones that already hold the item,
+ * plus a field to make a new collection and save into it in one step.
+ * Guests (and unverified members) get a Save link to sign in first.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Types & helpers - props, itemKey()
- * 2. SavePopover     - locked button, or trigger + popover
+ * 2. SavePopover     - sign-in link, or trigger + popover
  * 3. CollectionList  - one toggle row per collection
  * 4. NewCollection   - name field that creates and saves
  * ---------------------------------------------------------
  *
- * Dependencies: ui/popover, components/public/paywall-popover
+ * Dependencies: ui/popover
  * Data source: SavesState from App\Services\Saves\SavedState
  * Routes: POST /saved, POST|DELETE /saved/{collection}/items
  */
@@ -24,7 +24,6 @@ import { Link, router } from '@inertiajs/react';
 import { Bookmark, Check, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import PaywallPopover from '@/components/public/paywall-popover';
 import {
     Popover,
     PopoverContent,
@@ -68,18 +67,25 @@ export default function SavePopover({
     const savedIn = saves.saved[itemKey(target)] ?? [];
     const isSaved = savedIn.length > 0;
 
+    // An account is needed only to save (Philippe, 2026-12-12). Login
+    // sends people back here afterwards (Fortify's intended URL).
     if (!saves.can_save) {
         return (
-            <PaywallPopover
-                title="Saving is a Pro feature"
-                description="Save pages and sections to your own collections, and find them again in one place."
-                triggerClassName={cn(
-                    'h-10 rounded-pill border border-line bg-surface px-4 text-label text-ink hover:bg-surface-muted',
+            <Link
+                href="/login"
+                aria-label={`Sign in to save ${label}`}
+                title="Sign in to save"
+                className={cn(
+                    'inline-flex shrink-0 items-center justify-center gap-2 rounded-pill text-label text-ink transition-colors duration-150 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none',
+                    compact
+                        ? 'size-9'
+                        : 'h-10 border border-line bg-surface px-4',
                     className,
                 )}
             >
-                Save
-            </PaywallPopover>
+                <Bookmark aria-hidden="true" className="size-4" />
+                {compact ? null : 'Save'}
+            </Link>
         );
     }
 
