@@ -6,6 +6,7 @@ use App\Http\Controllers\Billing\PricingController;
 use App\Http\Controllers\Billing\WelcomeController;
 use App\Http\Controllers\Downloads\CleanDownloadController;
 use App\Http\Controllers\Mcp\McpSetupController;
+use App\Http\Controllers\Mcp\SkillDownloadController;
 use App\Http\Controllers\PublicSite\FontController;
 use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\LandingPageController;
@@ -111,6 +112,10 @@ Route::middleware(['auth', 'flag:saves'])->prefix('saved')->name('saved.')->grou
 // cut off a connected app; the tools themselves answer only for Pro.
 Route::middleware(['auth', 'flag:mcp'])->prefix('mcp-setup')->name('mcp-setup.')->group(function () {
     Route::get('/', [McpSetupController::class, 'show'])->name('show');
+    // The agent skill zip (spec 011, US3). Pro only, like the tools.
+    Route::get('skill', SkillDownloadController::class)
+        ->middleware(['pro', 'throttle:30,1'])
+        ->name('skill');
     Route::delete('connections/{client}', [McpSetupController::class, 'disconnect'])
         ->middleware('throttle:30,1')
         ->where('client', '[A-Za-z0-9-]{1,80}')

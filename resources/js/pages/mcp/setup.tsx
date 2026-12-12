@@ -13,13 +13,14 @@
  * 3. CopyField        - read-only value with a Copy button
  * 4. ClientSteps      - tabs per app, numbered steps
  * 5. Connections      - connected apps with Disconnect
+ * 6. SkillCard        - the agent skill download (spec 011, US3)
  * ---------------------------------------------------------
  *
  * Data source: App\Http\Controllers\Mcp\McpSetupController::show
  */
 
 import { Head, Link, router } from '@inertiajs/react';
-import { Check, Copy, Lock, Plug } from 'lucide-react';
+import { Check, Copy, Download, Lock, Plug } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useClipboard } from '@/hooks/use-clipboard';
@@ -193,6 +194,8 @@ export default function McpSetup({ server_url, is_pro, connections }: Props) {
                         ))}
                     </ul>
                 </section>
+
+                <SkillCard isPro={is_pro} />
 
                 <Connections connections={connections} />
             </div>
@@ -371,4 +374,50 @@ function formatDate(iso: string): string {
         month: 'short',
         year: 'numeric',
     });
+}
+
+// ──────────────────────────────────────────────
+// 6. SkillCard
+// ──────────────────────────────────────────────
+// The skill tells an agent to search UI Garage before it builds UI. A
+// plain download link (the zip comes from the server), Pro only like
+// the tools; free members see why it is locked.
+function SkillCard({ isPro }: { isPro: boolean }) {
+    return (
+        <section
+            id="skill"
+            aria-labelledby="skill-title"
+            className="grid scroll-mt-24 gap-3"
+        >
+            <h2 id="skill-title" className="text-h3 text-ink">
+                Agent skill
+            </h2>
+            <div className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-surface p-5">
+                <div className="grid min-w-0 flex-1 gap-1">
+                    <p className="text-label text-ink">
+                        UI Garage design research
+                    </p>
+                    <p className="text-small text-ink-muted">
+                        Makes Claude Code, Cursor or Codex look up real pages on
+                        UI Garage before it builds a page or section. Unzip it
+                        into your skills folder. Install steps are inside.
+                    </p>
+                </div>
+                {isPro ? (
+                    <a
+                        href="/mcp-setup/skill"
+                        className="inline-flex h-10 items-center gap-2 rounded-pill border border-line bg-surface px-4 text-label text-ink hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+                    >
+                        <Download aria-hidden="true" className="size-4" />
+                        Download skill
+                    </a>
+                ) : (
+                    <span className="inline-flex items-center gap-2 text-small text-ink-muted">
+                        <Lock aria-hidden="true" className="size-4" />
+                        Comes with Pro
+                    </span>
+                )}
+            </div>
+        </section>
+    );
 }
