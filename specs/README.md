@@ -24,10 +24,17 @@ Specs:
   website, footer bar instead of watermarks, hover-only outlines, titled
   categories, device icons, previous and next page.
 
-- 005-global-search (in progress, other branch): Cmd K search dialog.
-- 006-site-style-guide (spec only): style guide per website (DESIGN.md,
+- 005-global-search (implemented): Cmd K search dialog with filters and
+  a device switch.
+- 006-site-style-guide (implemented): style guide per website (DESIGN.md,
   Tailwind, CSS variables; Pro), font capture and Font filter, text
-  search, style card per section, font pages. Waits for 005.
+  search, style card per section, font pages, sitemap.xml, phone filter
+  sheet.
+- 007-section-cut-editor (implemented): drag, split and merge section
+  cuts on the review screen.
+- 008-learn-from-review-fixes (implemented): review fixes replayed on
+  recapture and fed to the AI type check.
+- 009-pro-paywall (in progress): Pro billing, saves and MCP.
 - 010-page-versions (implemented, internal): every published state of a
   page is kept, with capture dates, masters and cuts.
 
