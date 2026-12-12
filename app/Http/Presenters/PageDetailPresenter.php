@@ -53,7 +53,6 @@ class PageDetailPresenter
     public static function present(Page $page, ?User $viewer = null): array
     {
         $styleCards = ReleaseFlags::active(StyleGuides::NAME, $viewer);
-        $isPro = (bool) $viewer?->isPro();
 
         $page->loadMissing([
             'website.industry', 'website.styles', 'pageType',
@@ -80,8 +79,8 @@ class PageDetailPresenter
             'facets' => self::facets($page, $sections),
             'siblings' => self::siblings($page),
             'social' => self::social($page),
-            'devices' => self::devices($page, $isPro),
-            'sections' => $sections->map(fn (Section $section) => self::section($section, $styleCards, $isPro))->values()->all(),
+            'devices' => self::devices($page),
+            'sections' => $sections->map(fn (Section $section) => self::section($section, $styleCards))->values()->all(),
         ];
     }
 
@@ -100,10 +99,10 @@ class PageDetailPresenter
     // ──────────────────────────────────────────────
     // A device only shows up when its tiles exist, so a page captured on
     // desktop only never shows device tabs.
-    // `download` is the clean HD full page (spec 009, US5). It is only
-    // filled for Pro, so the address never reaches a free page.
+    // `download` is the full-resolution full page. Free for everyone
+    // since spec 011 (Philippe, 2026-12-12).
     /** @return list<array{device: string, label: string, width: int, height: int, tiles: list<array{src: string, top: int, height: int}>, download: string|null}> */
-    private static function devices(Page $page, bool $isPro = false): array
+    private static function devices(Page $page): array
     {
         $devices = [];
 
@@ -123,7 +122,7 @@ class PageDetailPresenter
                     'top' => $tile['top'],
                     'height' => $tile['height'],
                 ], $images['tiles']),
-                'download' => $isPro ? route('downloads.page', ['page' => $page->id, 'device' => $device->value], false) : null,
+                'download' => route('downloads.page', ['page' => $page->id, 'device' => $device->value], false),
             ];
         }
 
@@ -136,19 +135,25 @@ class PageDetailPresenter
     // Boxes, images and copy payloads are keyed by device, so switching
     // the device tab needs no new request.
     /** @return array<string, mixed> */
-    private static function section(Section $section, bool $styleCards = false, bool $isPro = false): array
+    private static function section(Section $section, bool $styleCards = false): array
     {
         $boxes = [];
         $images = [];
         $copy = [];
         $downloads = [];
+        $copyImages = [];
 
         foreach ($section->devices() as $device) {
+            $params = ['section' => $section->id, 'device' => $device->value];
             $boxes[$device->value] = $section->box($device);
-            // Clean HD file (no footer) for Pro only (spec 009, US5).
-            $downloads[$device->value] = route('downloads.section', ['section' => $section->id, 'device' => $device->value], false);
+            // Full-resolution file with the small "Found on UI Garage"
+            // credit, free for everyone (spec 011, FR-006).
+            $downloads[$device->value] = route('downloads.section', $params, false);
+            // Clean file for Copy prompt: it is pasted into an AI chat,
+            // where a footer is only noise (spec 011, FR-001).
+            $copyImages[$device->value] = route('downloads.section-clean', $params, false);
             $images[$device->value] = PublicImage::section($section, $device, 'large');
-            $copy[$device->value] = self::copyPayload($section, $device, $isPro);
+            $copy[$device->value] = SectionCopyPayload::build($section, $device);
         }
 
         return [
@@ -164,9 +169,10 @@ class PageDetailPresenter
             'boxes' => $boxes,
             'images' => $images,
             'copy' => $copy,
-            'downloads' => $isPro ? $downloads : null,
+            'downloads' => $downloads,
+            'copy_images' => $copyImages,
             // Null hides the Style button (no measured tokens, or flag off).
-            'style' => $styleCards ? SectionStyle::present($section, $isPro) : null,
+            'style' => $styleCards ? SectionStyle::present($section) : null,
         ];
     }
 
@@ -238,25 +244,6 @@ class PageDetailPresenter
             'previous' => $link($visible()->where('pages.id', '<', $page->id)->orderByDesc('pages.id')->first()),
             'next' => $link($visible()->where('pages.id', '>', $page->id)->orderBy('pages.id')->first()),
         ];
-    }
-
-    // ──────────────────────────────────────────────
-    // 5b. copyPayload()
-    // ──────────────────────────────────────────────
-    // Copy prompt is Pro only (Philippe, 2026-12-12). Free viewers still get
-    // the payload, because Download names its file from `source`, but
-    // without the measured layout, tokens and copy (structured_data),
-    // which is what Pro pays for. Their button shows the paywall.
-    /** @return array<string, mixed> */
-    private static function copyPayload(Section $section, Device $device, bool $isPro): array
-    {
-        $payload = SectionCopyPayload::build($section, $device);
-
-        if (! $isPro) {
-            $payload['section']['structured_data'] = null;
-        }
-
-        return $payload;
     }
 
     // ──────────────────────────────────────────────

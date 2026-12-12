@@ -164,11 +164,11 @@ class PageViewTest extends TestCase
         $this->assertStringNotContainsString('.avif', (string) $payload);
     }
 
-    public function test_free_viewers_get_no_structured_data_and_no_clean_image(): void
+    public function test_free_viewers_get_structured_data_and_the_clean_image(): void
     {
-        // Arrange - Copy prompt is Pro only (2026-12-12)
+        // Arrange - Copy prompt is free for everyone (spec 011)
         $page = $this->publishedPage();
-        $this->publishedSection($page, ['structured_data' => ['layout' => 'zebra-grid-only-for-pro']]);
+        $this->publishedSection($page, ['structured_data' => ['layout' => 'zebra-grid-for-everyone']]);
 
         // Act + Assert - a visitor, then a free member
         foreach ([null, User::factory()->create()] as $viewer) {
@@ -178,9 +178,8 @@ class PageViewTest extends TestCase
 
             $response = $this->get($this->urlOf($page))->assertOk();
             $response->assertInertia(fn (Assert $inertia) => $inertia
-                ->where('page.sections.0.copy.desktop.section.structured_data', null)
-                ->where('page.sections.0.downloads', null));
-            $this->assertStringNotContainsString('zebra-grid-only-for-pro', (string) $response->getContent());
+                ->where('page.sections.0.copy.desktop.section.structured_data.layout', 'zebra-grid-for-everyone')
+                ->has('page.sections.0.copy_images.desktop'));
         }
     }
 

@@ -1,7 +1,7 @@
 /**
  * Style guide page tests
  *
- * Renders the page for a visitor (locked parts) and for Pro (all parts,
+ * Renders the page with parts missing and with all parts (all parts,
  * downloads), plus a guide with no fonts recorded yet.
  *
  * Table of Contents:
@@ -135,22 +135,8 @@ const base = {
 // 2. Tests
 // ──────────────────────────────────────────────
 describe('StyleGuidePage', () => {
-    it('shows free parts and locks the rest for a visitor', () => {
-        render(
-            <StyleGuidePage
-                {...base}
-                guide={free}
-                locked={[
-                    'type_scale',
-                    'spacing',
-                    'radius',
-                    'shadows',
-                    'buttons',
-                ]}
-                is_pro={false}
-                downloads={[]}
-            />,
-        );
+    it('shows a note, not a paywall, for parts never measured (spec 011)', () => {
+        render(<StyleGuidePage {...base} guide={free} downloads={[]} />);
 
         expect(
             screen.getByRole('heading', { name: 'Stripe style guide' }),
@@ -162,25 +148,20 @@ describe('StyleGuidePage', () => {
         expect(
             screen.getByRole('link', { name: /#635BFF/ }).getAttribute('href'),
         ).toBe('/pages?color=blue');
-        // Locked parts link to pricing once pro-billing is on (spec 009).
-        expect(screen.getAllByRole('link', { name: 'Get Pro' })).toHaveLength(
-            3,
+        expect(screen.queryAllByRole('link', { name: 'Get Pro' })).toHaveLength(
+            0,
         );
-        expect(screen.queryByRole('list', { name: 'Downloads' })).toBeNull();
-        // Downloads show locked, opening the paywall instead of a file.
+        expect(screen.getAllByText(/measured on this site yet/).length).toBe(3);
         expect(
-            screen.getByRole('list', { name: 'Downloads (Pro)' }),
-        ).toBeTruthy();
-        expect(screen.queryByRole('link', { name: /DESIGN\.md/ })).toBeNull();
+            screen.queryByRole('list', { name: 'Downloads (Pro)' }),
+        ).toBeNull();
     });
 
-    it('shows every part and the downloads for Pro', () => {
+    it('shows every part and the downloads', () => {
         render(
             <StyleGuidePage
                 {...base}
                 guide={pro}
-                locked={[]}
-                is_pro
                 downloads={[
                     {
                         format: 'tailwind',
@@ -224,8 +205,6 @@ describe('StyleGuidePage', () => {
                         styled_sections: 0,
                     },
                 }}
-                locked={[]}
-                is_pro
                 downloads={[{ format: 'css', href: '/x' }]}
             />,
         );
@@ -249,8 +228,6 @@ describe('StyleGuidePage', () => {
                         styled_sections: 10,
                     },
                 }}
-                locked={[]}
-                is_pro={false}
                 downloads={[]}
             />,
         );
@@ -265,8 +242,6 @@ describe('StyleGuidePage', () => {
             <StyleGuidePage
                 {...base}
                 guide={{ ...free, fonts: [] }}
-                locked={[]}
-                is_pro={false}
                 downloads={[]}
             />,
         );
@@ -291,8 +266,6 @@ describe('StyleGuidePage', () => {
                         },
                     ],
                 }}
-                locked={[]}
-                is_pro
                 downloads={[]}
             />,
         );
@@ -317,8 +290,6 @@ describe('StyleGuidePage', () => {
                         brand: [{ ...pro.colors.brand[0], label: 'Blurple' }],
                     },
                 }}
-                locked={[]}
-                is_pro
                 downloads={[]}
             />,
         );

@@ -50,12 +50,20 @@ class AppServiceProvider extends ServiceProvider
     /**
      * MCP traffic gets its own buckets (spec 009, US4): 120 tool calls a
      * minute per person, and 600 image fetches a minute per person or IP,
-     * since one get-page answer can hold a dozen image links.
+     * since one get-page answer can hold a dozen image links. Free
+     * downloads get a per-IP bucket (spec 011).
      */
     protected function configureRateLimits(): void
     {
         RateLimiter::for('mcp', fn (Request $request) => Limit::perMinute(120)->by('mcp:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('mcp-images', fn (Request $request) => Limit::perMinute(600)->by('mcp-images:'.$request->ip()));
+
+        // Free downloads and Copy prompt images (spec 011, FR-002): enough
+        // for a person browsing, too few to copy the whole library.
+        RateLimiter::for('downloads', fn (Request $request) => [
+            Limit::perMinute(60)->by('downloads-minute:'.$request->ip()),
+            Limit::perDay(1000)->by('downloads-day:'.$request->ip()),
+        ]);
     }
 
     /**

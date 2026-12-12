@@ -3,14 +3,15 @@
 /**
  * CleanDownloadController
  *
- * Pro downloads without the footer, at full resolution (spec 009, US5,
- * FR-025). The routes sit behind `auth` and `pro`, so a free account or
- * a visitor gets 403 even with the address in hand.
+ * Full-resolution downloads (spec 009, US5). Free for everyone since
+ * spec 011 (Philippe, 2026-12-12), throttled per IP by the `downloads`
+ * rate limiter.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. section() - one section on one device, clean AVIF (the browser
- *                turns it into a PNG, like the free download)
+ * 1. section()      - one section on one device with the credit footer
+ *                     (the browser turns it into a PNG)
+ * 1b. cleanSection() - the same without the footer, for Copy prompt
  * 2. page()    - the full page on one device: the master PNG as a file
  * 3. visibleSection() / visiblePage() - public items only
  * ---------------------------------------------------------
@@ -43,11 +44,26 @@ class CleanDownloadController extends Controller
     // later ones stream the stored copy.
     public function section(int $section, string $device): StreamedResponse
     {
+        return $this->sectionImage($section, $device, withFooter: true);
+    }
+
+    // ──────────────────────────────────────────────
+    // 1b. cleanSection()
+    // ──────────────────────────────────────────────
+    // No credit bar: this one feeds Copy prompt's "Copy image", which is
+    // pasted into an AI chat (spec 011, FR-001).
+    public function cleanSection(int $section, string $device): StreamedResponse
+    {
+        return $this->sectionImage($section, $device, withFooter: false);
+    }
+
+    private function sectionImage(int $section, string $device, bool $withFooter): StreamedResponse
+    {
         $found = $this->visibleSection($section);
         $deviceEnum = Device::tryFrom($device) ?? abort(404);
 
         try {
-            $path = $this->images->sectionPath($found, $deviceEnum);
+            $path = $this->images->sectionPath($found, $deviceEnum, $withFooter);
         } catch (PublishImagesException $exception) {
             Log::warning('Clean section image failed', ['section_id' => $found->id, 'device' => $device, 'error' => $exception->getMessage()]);
             abort(503, 'The image could not be made. Try again.');
@@ -57,7 +73,7 @@ class CleanDownloadController extends Controller
 
         return $this->images->disk()->response($path, null, [
             'Content-Type' => 'image/avif',
-            'Cache-Control' => 'private, max-age=3600',
+            'Cache-Control' => 'public, max-age=3600',
             'X-Robots-Tag' => 'noindex',
         ]);
     }
@@ -87,7 +103,7 @@ class CleanDownloadController extends Controller
     // 3. visibleSection() / visiblePage()
     // ──────────────────────────────────────────────
     // Same rule as the public site: a page in review or a hidden section
-    // is 404 for everyone, Pro included.
+    // is 404 for everyone.
     private function visibleSection(int $id): Section
     {
         return Section::query()

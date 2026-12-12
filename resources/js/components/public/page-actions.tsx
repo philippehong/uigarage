@@ -10,16 +10,18 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Types                - props
- * 2. PageActions          - the box: guide card, actions, Pro line
+ * 2. PageActions          - the box: guide card and actions
  * 3. StyleGuideCard       - swatches, fonts, View style guide
- * 4. CopyDesignMdButton   - fetch DESIGN.md and copy it (Pro)
- * 5. DownloadPngButton    - full page PNG, clean HD for Pro
+ * 4. CopyDesignMdButton   - fetch DESIGN.md and copy it
+ * 5. DownloadPngButton    - full page PNG at full resolution
  * 6. copyText()           - clipboard first, download as the fallback
  * ---------------------------------------------------------
  *
- * Dependencies: save-popover, paywall-popover, lib/full-page-image
+ * Everything here is free since spec 011 (Philippe, 2026-12-12).
+ *
+ * Dependencies: save-popover, lib/full-page-image
  * Data source: App\Support\StyleGuidePreview (style_guide prop),
- *              PageDetailPresenter (devices[].download for Pro)
+ *              PageDetailPresenter (devices[].download)
  */
 
 import { Link } from '@inertiajs/react';
@@ -32,9 +34,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import PaywallPopover from '@/components/public/paywall-popover';
 import SavePopover from '@/components/public/save-popover';
-import { useFlag } from '@/lib/feature-flags';
 import { downloadFullPage } from '@/lib/full-page-image';
 import { cn } from '@/lib/utils';
 import type { PageDevice, SavesState, StyleGuidePreview } from '@/types/public';
@@ -72,10 +72,6 @@ export default function PageActions({
     saves,
     className,
 }: Props) {
-    const billingOn = useFlag('pro-billing');
-    // Only Pro gets the clean download link, so it doubles as the Pro check.
-    const isPro = Boolean(device?.download);
-
     return (
         <div
             role="group"
@@ -92,10 +88,7 @@ export default function PageActions({
             <ul className="grid gap-1" aria-label="Actions">
                 {styleGuide ? (
                     <li>
-                        <CopyDesignMdButton
-                            href={styleGuide.design_md}
-                            websiteName={websiteName}
-                        />
+                        <CopyDesignMdButton href={styleGuide.design_md} />
                     </li>
                 ) : null}
                 {device ? (
@@ -114,19 +107,6 @@ export default function PageActions({
                     </li>
                 ) : null}
             </ul>
-
-            {/* One line on what Pro adds, only where buying it is possible. */}
-            {!isPro && billingOn ? (
-                <p className="rounded-md bg-brand-soft px-3.5 py-3 text-small text-on-brand-soft">
-                    Pro adds DESIGN.md, saves and clean HD images.{' '}
-                    <Link
-                        href="/pricing"
-                        className="font-semibold underline underline-offset-4"
-                    >
-                        See Pro
-                    </Link>
-                </p>
-            ) : null}
         </div>
     );
 }
@@ -221,27 +201,13 @@ function StyleGuideCard({
 // ──────────────────────────────────────────────
 // 4. CopyDesignMdButton
 // ──────────────────────────────────────────────
-// Pro: fetches the same DESIGN.md the style guide page downloads and
-// puts it on the clipboard. Free: the locked row opens the paywall.
-function CopyDesignMdButton({
-    href,
-    websiteName,
-}: {
-    href: string | null;
-    websiteName: string;
-}) {
+// Fetches the same DESIGN.md the style guide page downloads and puts it
+// on the clipboard. The row is hidden when the site has no guide yet.
+function CopyDesignMdButton({ href }: { href: string | null }) {
     const [busy, setBusy] = useState(false);
 
     if (!href) {
-        return (
-            <PaywallPopover
-                title="DESIGN.md is a Pro feature"
-                description={`Pro copies ${websiteName}'s DESIGN.md, ready to paste into your AI agent or project.`}
-                triggerClassName={cn(ROW, 'gap-3')}
-            >
-                Copy DESIGN.md
-            </PaywallPopover>
-        );
+        return null;
     }
 
     const handleClick = async () => {
@@ -285,8 +251,8 @@ function CopyDesignMdButton({
 // ──────────────────────────────────────────────
 // 5. DownloadPngButton
 // ──────────────────────────────────────────────
-// Free: the stitched full page with the UI Garage footer. Pro: the
-// clean HD original, sent by the server as a file.
+// The full-resolution original, sent by the server as a file. Pages
+// without a stored master fall back to the stitched tiles.
 function DownloadPngButton({
     device,
     label,

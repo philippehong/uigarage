@@ -14,6 +14,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import CopyPromptButton, {
     imageMessage,
+    isRateLimited,
     PASTE_HINT,
     promptMessage,
 } from '@/components/public/copy-prompt-button';
@@ -84,13 +85,13 @@ describe('CopyPromptButton', () => {
 // 3. Paywall
 // ──────────────────────────────────────────────
 describe('CopyPromptButton without a clean image', () => {
-    it('shows the Pro lock instead of copying', () => {
+    it('still copies for everyone, with no paywall (spec 011)', () => {
         render(
             <CopyPromptButton imageUrl={null} payload={payload} label="Hero" />,
         );
 
         const button = screen.getByRole('button', { name: /Copy prompt/ });
-        expect(button.textContent).toContain('(Pro)');
+        expect(button.textContent).not.toContain('(Pro)');
     });
 
     it('keeps a readable name when compact', () => {
@@ -125,5 +126,20 @@ describe('toast messages', () => {
         expect(
             imageMessage({ status: 'downloaded', reason: 'unsupported' }),
         ).toContain('downloaded the image');
+    });
+});
+
+// ──────────────────────────────────────────────
+// 5. Rate limit (spec 011, FR-002)
+// ──────────────────────────────────────────────
+describe('isRateLimited', () => {
+    it('spots a 429 from the download limit', () => {
+        expect(isRateLimited(new Error('Image request failed: 429'))).toBe(
+            true,
+        );
+        expect(isRateLimited(new Error('Image request failed: 500'))).toBe(
+            false,
+        );
+        expect(isRateLimited('nope')).toBe(false);
     });
 });

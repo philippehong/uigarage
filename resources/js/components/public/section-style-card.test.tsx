@@ -97,18 +97,14 @@ describe('StyleCard for Pro', () => {
 // ──────────────────────────────────────────────
 // 4. Others
 // ──────────────────────────────────────────────
-describe('StyleCard for others', () => {
-    it('shows locked copy buttons that open the paywall', async () => {
+describe('StyleCard without exports', () => {
+    it('shows no copy buttons and no paywall', () => {
         render(<StyleCard style={style} />);
 
-        const locked = screen.getByRole('button', {
-            name: /Copy as CSS variables/,
-        });
-        fireEvent.click(locked);
-
         expect(
-            await screen.findByText('Copying styles is a Pro feature'),
-        ).toBeTruthy();
+            screen.queryByRole('button', { name: /Copy as CSS variables/ }),
+        ).toBeNull();
+        expect(screen.queryByText(/Pro feature/)).toBeNull();
     });
 });
 

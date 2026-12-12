@@ -41,7 +41,7 @@ Route::get('sites/{website:slug}', WebsiteController::class)->name('sites.show')
 Route::middleware('flag:style-guides')->group(function () {
     Route::get('sites/{website:slug}/style-guide', StyleGuideController::class)->name('sites.style-guide');
     Route::get('sites/{website:slug}/style-guide/{format}', StyleGuideDownloadController::class)
-        ->middleware('pro')
+        ->middleware('throttle:downloads')
         ->whereIn('format', ['design-md', 'tailwind', 'css', 'json'])
         ->name('sites.style-guide.download');
 });
@@ -59,23 +59,28 @@ Route::middleware('flag:pro-billing')->group(function () {
     });
 });
 
-// Clean HD downloads for Pro (spec 009, US5): no footer, full
-// resolution. `pro` answers 403 for free accounts, so the address alone
-// unlocks nothing. Throttled because the first section request makes a file.
-Route::middleware(['auth', 'pro', 'throttle:60,1'])->prefix('downloads')->name('downloads.')->group(function () {
+// Image downloads, free for everyone since spec 011 (Philippe, 2026-12-12).
+// `section` is the full-resolution crop with the "Found on UI Garage"
+// credit; `section-clean` has no credit and feeds Copy prompt; `page` is
+// the full-page master. Throttled per IP (60 a minute, 1,000 a day, see
+// AppServiceProvider) because the first request for a section makes a
+// file, and to slow down bulk scraping.
+Route::middleware('throttle:downloads')->prefix('downloads')->name('downloads.')->group(function () {
     Route::get('sections/{section}/{device}', [CleanDownloadController::class, 'section'])->whereNumber('section')->name('section');
+    Route::get('sections/{section}/{device}/clean', [CleanDownloadController::class, 'cleanSection'])->whereNumber('section')->name('section-clean');
     Route::get('pages/{page}/{device}', [CleanDownloadController::class, 'page'])->whereNumber('page')->name('page');
 });
 
 // "Account" in the top bar. A stable address, whatever the first tab is.
 Route::middleware('auth')->get('account', fn () => redirect('/settings/profile'))->name('account');
 
-// Saves (spec 009, US3). Reading needs an account; changes need Pro.
+// Saves (spec 009, US3). Free for every member since spec 011: reading
+// needs an account, changes need a verified email.
 // Collections are private: the controllers answer 404 for anyone else's.
 Route::middleware(['auth', 'flag:saves'])->prefix('saved')->name('saved.')->group(function () {
     Route::get('/', [CollectionController::class, 'index'])->name('index');
     Route::get('{collection}', [CollectionController::class, 'show'])->whereNumber('collection')->name('show');
-    Route::middleware(['verified', 'pro', 'throttle:60,1'])->group(function () {
+    Route::middleware(['verified', 'throttle:60,1'])->group(function () {
         Route::post('/', [CollectionController::class, 'store'])->name('store');
         Route::patch('{collection}', [CollectionController::class, 'update'])->whereNumber('collection')->name('update');
         Route::delete('{collection}', [CollectionController::class, 'destroy'])->whereNumber('collection')->name('destroy');

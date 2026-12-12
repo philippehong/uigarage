@@ -64,11 +64,9 @@ class StyleGuidePreview
             'color_count' => $colors['count'],
             'fonts' => array_slice($fonts, 0, self::MAX_FONTS),
             'font_count' => count($fonts),
-            // Pro only: the same download the style guide page offers.
-            // The box fetches it as text and copies it.
-            'design_md' => $user?->isPro()
-                ? route('sites.style-guide.download', ['website' => $website->slug, 'format' => 'design-md'])
-                : null,
+            // The same download the style guide page offers, free for
+            // everyone (spec 011). The box fetches it as text and copies it.
+            'design_md' => route('sites.style-guide.download', ['website' => $website->slug, 'format' => 'design-md']),
         ];
     }
 

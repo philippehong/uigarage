@@ -6,26 +6,23 @@
  * request, the words, style values and layout). The toast then says where
  * to paste it and offers "Copy image" for the clean HD screenshot, as a
  * second clipboard write: chat apps drop one half of a mixed paste.
- * Pro only: without a clean image URL (free viewers get none) it shows
- * the Pro paywall instead.
+ * Free for everyone, guests included (spec 011, Philippe 2026-12-12).
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Messages          - toast text per result
- * 2. CopyPromptButton  - the button with its busy state, or the paywall
+ * 2. CopyPromptButton  - the button with its busy state
  * 3. copyImageStep()   - the toast's "Copy image" action
  * ---------------------------------------------------------
  *
- * Dependencies: lib/section-prompt, lib/section-copy,
- *               components/public/paywall-popover, sonner, lucide-react
- * Data source: PageSection.downloads (clean image, Pro only),
+ * Dependencies: lib/section-prompt, lib/section-copy, sonner, lucide-react
+ * Data source: PageSection.copy_images (clean image),
  *              PageSection.images (public screenshot link) and PageSection.copy
  */
 
 import { Check, LoaderCircle, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import PaywallPopover from '@/components/public/paywall-popover';
 import { copyPromptText, copySectionImage } from '@/lib/section-copy';
 import type { CopyResult } from '@/lib/section-copy';
 import { buildSectionPrompt } from '@/lib/section-prompt';
@@ -71,7 +68,7 @@ export default function CopyPromptButton({
     className,
     compact = false,
 }: {
-    // The clean HD image (PageSection.downloads). Null for free viewers.
+    // The clean image (PageSection.copy_images). Null: no image step.
     imageUrl: string | null;
     // The public image, linked in the prompt for AI tools that open links.
     screenshotUrl?: string | null;
@@ -83,26 +80,6 @@ export default function CopyPromptButton({
 }) {
     const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
 
-    if (!imageUrl) {
-        return (
-            <PaywallPopover
-                title="Copy prompt is a Pro feature"
-                description="Copy a ready-to-paste prompt with this section's words, layout, colours and fonts, plus the clean HD image. Paste it into Claude, ChatGPT, Cursor or v0 to rebuild it."
-                triggerClassName={cn(
-                    'h-9 shrink-0 justify-center rounded-pill border border-line bg-surface text-label text-ink hover:bg-surface-muted',
-                    compact ? 'w-9' : 'px-3',
-                    className,
-                )}
-            >
-                {compact ? (
-                    <span className="sr-only">Copy prompt for {label}</span>
-                ) : (
-                    'Copy prompt'
-                )}
-            </PaywallPopover>
-        );
-    }
-
     const handleClick = async () => {
         setState('busy');
 
@@ -110,12 +87,16 @@ export default function CopyPromptButton({
             const prompt = buildSectionPrompt(payload, screenshotUrl);
             const result = await copyPromptText(prompt, payload);
             toast.success(promptMessage(result), {
-                description: `${PASTE_HINT} Then add the image.`,
+                description: imageUrl
+                    ? `${PASTE_HINT} Then add the image.`
+                    : PASTE_HINT,
                 duration: 10_000,
-                action: {
-                    label: 'Copy image',
-                    onClick: () => copyImageStep(imageUrl, payload),
-                },
+                action: imageUrl
+                    ? {
+                          label: 'Copy image',
+                          onClick: () => copyImageStep(imageUrl, payload),
+                      }
+                    : undefined,
             });
             setState('done');
             setTimeout(() => setState('idle'), 2000);
@@ -163,7 +144,16 @@ export async function copyImageStep(
     try {
         const result = await copySectionImage(imageUrl, payload);
         toast.success(imageMessage(result));
-    } catch {
-        toast.error('The image could not be copied. Try Download instead.');
+    } catch (error) {
+        // 429 from the per-IP download limit (spec 011, FR-002).
+        toast.error(
+            isRateLimited(error)
+                ? 'Slow down a little. Try again in a minute.'
+                : 'The image could not be copied. Try Download instead.',
+        );
     }
+}
+
+export function isRateLimited(error: unknown): boolean {
+    return error instanceof Error && error.message.includes('429');
 }

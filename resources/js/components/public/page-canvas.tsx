@@ -180,9 +180,11 @@ function Outline({
 }) {
     const image = section.images[device.device];
     const payload = section.copy[device.device];
-    // Pro downloads and copies the clean HD file (spec 009, US5).
-    // Free viewers get none, so Copy prompt shows the paywall.
+    // Full-resolution files, free since spec 011: Download gets the
+    // credited one, Copy prompt the clean one.
     const downloadUrl = section.downloads?.[device.device];
+    const copyImageUrl =
+        section.copy_images?.[device.device] ?? image?.src ?? null;
     const name = section.title ?? section.type.name;
     const corners = outlineCorners(box, device);
     const reveal = cn(
@@ -246,7 +248,7 @@ function Outline({
                         />
                     ) : null}
                     <CopyPromptButton
-                        imageUrl={downloadUrl ?? null}
+                        imageUrl={copyImageUrl}
                         screenshotUrl={image.src}
                         payload={payload}
                         label={name}

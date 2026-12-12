@@ -41,7 +41,7 @@ class SavedState
             return null;
         }
 
-        if ($user === null || ! $user->isPro()) {
+        if ($user === null || ! $user->hasVerifiedEmail()) {
             return ['can_save' => false, 'collections' => [], 'saved' => []];
         }
 

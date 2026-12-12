@@ -3,9 +3,8 @@
  *
  * The "Style" button of one section and the card it opens (spec 006,
  * US4): the section's fonts, sizes, weights, colours, gaps, radius and
- * shadows, as measured on the live site. Pro members copy them as CSS
- * variables or a Tailwind 4 theme; everyone else sees the values and
- * one "Get Pro" lock. The card slides in from the right on desktop and
+ * shadows, as measured on the live site. Anyone can copy them as CSS
+ * variables or a Tailwind 4 theme (free since spec 011). The card slides in from the right on desktop and
  * up from the bottom on phones.
  *
  * Table of Contents:
@@ -16,7 +15,7 @@
  * 4. Group, Chips       - small layout helpers
  * ---------------------------------------------------------
  *
- * Dependencies: components/ui/sheet, hooks/use-mobile, sonner, PaywallPopover
+ * Dependencies: components/ui/sheet, hooks/use-mobile, sonner
  * Data source: PageSection.style (App\Services\StyleGuides\SectionStyle)
  */
 
@@ -24,7 +23,6 @@ import { Check, Copy, Palette } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
-import PaywallPopover from '@/components/public/paywall-popover';
 import {
     Sheet,
     SheetContent,
@@ -171,22 +169,7 @@ export function StyleCard({ style }: { style: SectionStyle }) {
                         done="Copied Tailwind theme"
                     />
                 </div>
-            ) : (
-                <div className="flex flex-wrap gap-2">
-                    {['Copy as CSS variables', 'Copy as Tailwind'].map(
-                        (label) => (
-                            <PaywallPopover
-                                key={label}
-                                title="Copying styles is a Pro feature"
-                                description="Pro members copy these values as CSS variables or a Tailwind theme in one click."
-                                triggerClassName="h-9 rounded-pill border border-line-strong bg-surface px-3.5 text-label text-ink hover:bg-surface-sunken"
-                            >
-                                {label}
-                            </PaywallPopover>
-                        ),
-                    )}
-                </div>
-            )}
+            ) : null}
         </div>
     );
 }
