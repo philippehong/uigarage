@@ -36,19 +36,24 @@ class PageCardPresenter
     // Expects page.website.industry and page.pageType loaded. `$device`
     // is the device picked in the search dialog: its card is shown when
     // the page has one.
-    // `$match` comes from a word search (SectionTextSearch::firstMatches):
-    // the card then opens on that section and quotes its words.
+    // `$match` comes from the section filters (MatchingSections::forPages):
+    // the card then opens on the first section that matched and quotes
+    // it. `$linkQuery` carries those filters to the page view, so it can
+    // mark every match and say what it is showing.
     /**
-     * @param  array{section: string, snippet: string}|null  $match
+     * @param  array{section: string|null, snippet: string|null, count: int, reason: string}|null  $match
      * @return array<string, mixed>
      */
-    public static function present(Page $page, ?Device $device = null, ?array $match = null): array
+    public static function present(Page $page, ?Device $device = null, ?array $match = null, string $linkQuery = ''): array
     {
         $website = $page->website;
+        $url = self::url($page)
+            .($linkQuery !== '' ? "?{$linkQuery}" : '')
+            .(isset($match['section']) ? "#{$match['section']}" : '');
 
         return [
             'id' => $page->id,
-            'url' => self::url($page).($match ? "#{$match['section']}" : ''),
+            'url' => $url,
             'match' => $match,
             // The path on the live site ("/pricing"), shown on the website
             // page where every card has the same site name.

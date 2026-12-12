@@ -169,8 +169,7 @@ class BrowseFilters
     // A parent industry ("Finance") matches its children too, because
     // websites are tagged with the precise child. A page has a style when
     // its website or one of its visible sections is tagged with it. Colors
-    // only exist on sections. The search looks at the website's name,
-    // domain, description and industry. `$except` leaves one category out,
+    // only exist on sections. The search is applySearch(). `$except` leaves one category out,
     // for that category's own counts.
     /**
      * @param  Builder<Page>  $query
@@ -233,36 +232,40 @@ class BrowseFilters
         return $query;
     }
 
-    // The search on /sites looks at the website only. On /pages it also
-    // reads the words in the screenshots (spec 006, US3): every word in
-    // one visible section, or in the page's own title and meta. The
-    // website match stays a plain phrase, as names are short.
+    // The search on /sites looks at the website only. On /pages it reads
+    // what a visitor can see: the words in the screenshots (every word in
+    // one visible section, spec 006 US3) or the page's own title. The
+    // website's name, description and industry are left out there, so a
+    // site whose description says "pricing" does not bring along every
+    // one of its pages with nothing on them to show why (2026-12-12 audit).
     /**
      * @param  Builder<Page>  $query
      * @return Builder<Page>
      */
     public function applySearch(Builder $query, string $search): Builder
     {
-        // % and _ are wildcards in LIKE, so a search for "50%" must
-        // escape them to mean the characters themselves.
-        $like = '%'.addcslashes($search, '%_\\').'%';
-        $onWebsite = fn (Builder $website) => $website->where(fn (Builder $any) => $any
-            ->where('websites.name', 'like', $like)
-            ->orWhere('websites.domain', 'like', $like)
-            ->orWhere('websites.description', 'like', $like)
-            ->orWhereHas('industry', fn (Builder $industry) => $industry->where('name', 'like', $like)));
-
         if ($this->countBy === self::COUNT_SITES) {
-            return $query->whereHas('website', $onWebsite);
+            // % and _ are wildcards in LIKE, so a search for "50%" must
+            // escape them to mean the characters themselves.
+            $like = '%'.addcslashes($search, '%_\\').'%';
+
+            return $query->whereHas('website', fn (Builder $website) => $website->where(fn (Builder $any) => $any
+                ->where('websites.name', 'like', $like)
+                ->orWhere('websites.domain', 'like', $like)
+                ->orWhere('websites.description', 'like', $like)
+                ->orWhereHas('industry', fn (Builder $industry) => $industry->where('name', 'like', $like))));
         }
 
         $words = SectionTextSearch::words($search);
 
+        // Nothing searchable left ("!!!"): no page can say it.
+        if ($words === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
         return $query->where(fn (Builder $either) => $either
-            ->whereHas('website', $onWebsite)
-            ->when($words !== [], fn (Builder $text) => $text
-                ->orWhere(fn (Builder $page) => SectionTextSearch::wherePageText($page, $words))
-                ->orWhereHas('sections', fn (Builder $section) => SectionTextSearch::whereSections($section->publiclyVisible(), $words))));
+            ->where(fn (Builder $page) => SectionTextSearch::wherePageText($page, $words))
+            ->orWhereHas('sections', fn (Builder $section) => SectionTextSearch::whereSections($section->publiclyVisible(), $words)));
     }
 
     // ──────────────────────────────────────────────
@@ -278,7 +281,20 @@ class BrowseFilters
             'styles' => $this->styleOptions(),
             'colors' => $this->colorOptions(),
             'fonts' => $this->fontOptions(),
+            // Grouped by parent ("Selling", "Content") for the bar's menu,
+            // which starts a new heading whenever the group changes.
+            'sections' => $this->groupedSectionOptions(),
         ];
+    }
+
+    // Section types sorted by group, then name.
+    /** @return list<array<string, mixed>> */
+    private function groupedSectionOptions(): array
+    {
+        $options = $this->sectionOptions();
+        usort($options, fn (array $a, array $b) => strcmp((string) $a['group'], (string) $b['group']) ?: strcmp($a['name'], $b['name']));
+
+        return $options;
     }
 
     // Every category the search dialog offers, each counted like the

@@ -4,9 +4,10 @@
  * SectionTextSearch
  *
  * Finds pages by the words in their screenshots (spec 006, US3): the
- * section text (sections.search_text), plus the page's own title, saved
- * name and meta description. Used by the /pages list, the search dialog
- * preview and its "Words in screenshots" count.
+ * section text (sections.search_text), plus the page's own title and
+ * saved name. Used by the /pages list, the search dialog preview and its
+ * "Words in screenshots" count. The meta description is left out: no one
+ * can see it on the page, so a match there could not be shown.
  *
  * MySQL reads the FULLTEXT index first and then checks every word with
  * LIKE, so short words and stopwords still have to be there. SQLite has
@@ -17,13 +18,12 @@
  * ---------------------------------------------------------
  * 1. words()          - the search split into words
  * 2. whereSections()  - sections that hold every word
- * 3. wherePageText()  - pages whose title or meta hold every word
- * 4. firstMatches()   - per page: the first matching section + snippet
- * 5. snippet()        - a short excerpt around the first word
+ * 3. wherePageText()  - pages whose title holds every word
+ * 4. snippet()        - a short excerpt around the first word
  * ---------------------------------------------------------
  *
  * @see App\Services\PublicSite\BrowseFilters::applySearch()
- * @see App\Http\Presenters\PageCardPresenter - adds the match to cards
+ * @see App\Services\PublicSite\MatchingSections - which sections matched
  * @see App\Support\SectionText                - what search_text holds
  */
 
@@ -95,9 +95,9 @@ class SectionTextSearch
     // ──────────────────────────────────────────────
     // 3. wherePageText()
     // ──────────────────────────────────────────────
-    // The page's own words: its title, the name it was saved under and
-    // the meta description the site wrote. Each word may be in any of
-    // them. The pages table is small, so LIKE is enough.
+    // The page's own words: its title and the name it was saved under.
+    // Each word may be in either. The pages table is small, so LIKE is
+    // enough.
     /**
      * @param  Builder<Page>  $pages
      * @param  list<string>  $words
@@ -109,50 +109,14 @@ class SectionTextSearch
             $like = self::like($word);
             $pages->where(fn (Builder $any) => $any
                 ->where('pages.title', 'like', $like)
-                ->orWhere('pages.original_title', 'like', $like)
-                ->orWhere('pages.meta_description', 'like', $like));
+                ->orWhere('pages.original_title', 'like', $like));
         }
 
         return $pages;
     }
 
     // ──────────────────────────────────────────────
-    // 4. firstMatches()
-    // ──────────────────────────────────────────────
-    // For a page of results (a dozen cards at most): the first public
-    // section, top to bottom, that holds every word. The card then links
-    // straight to it (#slug) and quotes it. One query for all the pages.
-    /**
-     * @param  array<int, int|string>  $pageIds  page keys from modelKeys()
-     * @return array<int, array{section: string, snippet: string}>
-     */
-    public static function firstMatches(array $pageIds, string $search): array
-    {
-        $words = self::words($search);
-
-        if ($pageIds === [] || $words === []) {
-            return [];
-        }
-
-        $sections = self::whereSections(Section::query()->publiclyVisible(), $words)
-            ->whereIn('sections.page_id', $pageIds)
-            ->orderBy('sections.page_id')
-            ->orderBy('sections.position')
-            ->get(['sections.id', 'sections.page_id', 'sections.position', 'sections.slug', 'sections.search_text']);
-
-        $matches = [];
-        foreach ($sections as $section) {
-            $matches[$section->page_id] ??= [
-                'section' => $section->slug,
-                'snippet' => self::snippet((string) $section->search_text, $words),
-            ];
-        }
-
-        return $matches;
-    }
-
-    // ──────────────────────────────────────────────
-    // 5. snippet()
+    // 4. snippet()
     // ──────────────────────────────────────────────
     // About 140 characters around the first word found, cut at spaces.
     // Plain text: React escapes it, and the card bolds nothing, so no

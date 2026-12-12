@@ -8,7 +8,8 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Context              - open() for triggers
+ * 1. Context              - open() for triggers; useOptionalGlobalSearch()
+ *                           for parts that may render outside it
  * 2. GlobalSearchProvider - state, hotkeys, the dialog
  * 3. useStoredDevice()    - device from the URL, else localStorage
  * 4. SearchTrigger        - the search pill in the top bar and the hero
@@ -51,6 +52,13 @@ export function useGlobalSearch(): GlobalSearchContext {
     }
 
     return value;
+}
+
+// For parts that may render outside the provider (unit tests, a page
+// without the public layout): null instead of an error, so the caller
+// can leave its search button out.
+export function useOptionalGlobalSearch(): GlobalSearchContext | null {
+    return useContext(Context);
 }
 
 const DEVICE_KEY = 'uigarage.search.device';

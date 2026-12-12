@@ -26,8 +26,8 @@ use App\Http\Presenters\PageCardPresenter;
 use App\Http\Requests\PublicSite\SearchRequest;
 use App\Models\Page;
 use App\Services\PublicSite\BrowseFilters;
+use App\Services\PublicSite\MatchingSections;
 use App\Services\PublicSite\SearchSuggestions;
-use App\Services\PublicSite\SectionTextSearch;
 use Illuminate\Http\JsonResponse;
 
 class SearchController extends Controller
@@ -70,12 +70,13 @@ class SearchController extends Controller
             ->limit(3)
             ->get();
 
-        // A word search quotes the section that matched on each card.
-        $matches = $filters->search !== null ? SectionTextSearch::firstMatches($pages->modelKeys(), $filters->search) : [];
+        // A section filter opens each card on the section that matched.
+        $matches = MatchingSections::forPages($pages->modelKeys(), $filters);
+        $linkQuery = MatchingSections::linkQuery($filters, $device);
 
         return response()->json([
             'total' => $total,
-            'items' => $pages->map(fn (Page $page) => PageCardPresenter::present($page, $device, $matches[$page->id] ?? null))->values()->all(),
+            'items' => $pages->map(fn (Page $page) => PageCardPresenter::present($page, $device, $matches[$page->id] ?? null, $linkQuery))->values()->all(),
         ]);
     }
 }

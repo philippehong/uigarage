@@ -11,6 +11,7 @@
  * 6. SiblingNav    - previous and next page of the website
  * 7. Header        - website icon, live link with its icon
  * 8. SocialPreview - OG card shown only when the page has social data
+ * 9. Matches       - strip, marked sections, steps and the way back
  * ---------------------------------------------------------
  */
 
@@ -471,6 +472,93 @@ describe('SocialPreview', () => {
 
         expect(
             screen.queryByRole('heading', { name: 'Social preview' }),
+        ).toBeNull();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 9. Matches
+// ──────────────────────────────────────────────
+// Arriving from a word search: the strip names the words and the count,
+// the matching sections keep their quote, and Back goes to the list.
+describe('Matches', () => {
+    const matches = {
+        label: 'Says: billing',
+        sections: [
+            { slug: 'hero', snippet: 'Simple billing for teams' },
+            { slug: 'pricing-table', snippet: 'Billing every month' },
+        ],
+        back: '/pages?q=billing',
+    };
+
+    it('shows the strip with the words, the count and the way back', () => {
+        render(<PageView page={page()} seo={seo} matches={matches} />);
+
+        const strip = screen.getByRole('region', {
+            name: 'Matches on this page',
+        });
+        expect(strip.textContent).toContain('Says: billing');
+        expect(strip.textContent).toContain('Section 1 of 2');
+        expect(
+            screen
+                .getByRole('link', { name: 'Back to results' })
+                .getAttribute('href'),
+        ).toBe('/pages?q=billing');
+        expect(
+            screen
+                .getByRole('link', { name: 'Stop showing matches' })
+                .getAttribute('href'),
+        ).toBe('/sites/acme/home');
+    });
+
+    it('marks the searched word in the quotes', () => {
+        const { container } = render(
+            <PageView page={page()} seo={seo} matches={matches} />,
+        );
+
+        const marks = [...container.querySelectorAll('mark')].map(
+            (mark) => mark.textContent,
+        );
+        expect(marks.length).toBeGreaterThan(0);
+        expect(marks.every((text) => text?.toLowerCase() === 'billing')).toBe(
+            true,
+        );
+    });
+
+    it('steps to the next match and sets the address', async () => {
+        render(<PageView page={page()} seo={seo} matches={matches} />);
+
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Next match' }),
+        );
+
+        expect(window.location.hash).toBe('#pricing-table');
+        expect(
+            screen.getByRole('region', { name: 'Matches on this page' })
+                .textContent,
+        ).toContain('Section 2 of 2');
+    });
+
+    it('says when the words are only in the page title', () => {
+        render(
+            <PageView
+                page={page()}
+                seo={seo}
+                matches={{ ...matches, sections: [] }}
+            />,
+        );
+
+        expect(
+            screen.getByText('Only in the page title, not in a section'),
+        ).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Next match' })).toBeNull();
+    });
+
+    it('shows no strip on a plain visit', () => {
+        render(<PageView page={page()} seo={seo} />);
+
+        expect(
+            screen.queryByRole('region', { name: 'Matches on this page' }),
         ).toBeNull();
     });
 });

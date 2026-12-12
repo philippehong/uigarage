@@ -90,6 +90,19 @@ describe('buildHref', () => {
 // ──────────────────────────────────────────────
 // 2. toggleHref()
 // ──────────────────────────────────────────────
+describe('buildHref sort', () => {
+    it('writes A to Z on /pages and leaves Newest out', () => {
+        expect(buildHref('pages', { ...empty, sort: 'az' })).toBe(
+            '/pages?sort=az',
+        );
+        expect(buildHref('pages', { ...empty, sort: 'newest' })).toBe('/pages');
+    });
+
+    it('never adds a sort to /sites', () => {
+        expect(buildHref('sites', { ...empty, sort: 'az' })).toBe('/sites');
+    });
+});
+
 describe('toggleHref', () => {
     const active: ActiveFilters = {
         ...none,

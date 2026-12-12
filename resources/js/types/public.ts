@@ -54,12 +54,30 @@ export type PageCard = {
     industry: string | null;
     image: PublicImage | null;
     alt: string;
-    // Set when the list was searched by words (?q=): the first section
-    // that says them, which `url` opens on, and a quote of its words.
+    // Set when the list has a section filter (words, section type, color,
+    // keyword): the first section that matched, which `url` opens on, a
+    // quote for a word search, and how many sections matched.
     match?: PageMatch | null;
 };
 
-export type PageMatch = { section: string; snippet: string };
+export type PageMatch = {
+    // Null when a word search found the page by its title alone.
+    section: string | null;
+    snippet: string | null;
+    count: number;
+    reason: 'sections' | 'title';
+};
+
+// Sent to the page view when it is opened from a filtered list: every
+// section that matched, what the filter was, and the way back.
+export type PageMatches = {
+    label: string;
+    sections: { slug: string; snippet: string | null }[];
+    back: string;
+};
+
+// The order of the /pages list.
+export type BrowseSort = 'newest' | 'az';
 
 // One website card on the home page (SiteCardPresenter).
 export type SiteCard = WebsiteRef & {
@@ -109,6 +127,9 @@ export type BrowseFilters = {
         colors: FilterOption[];
         // Fonts found by the capture, grouped by source (spec 006).
         fonts: FilterOption[];
+        // Section types, grouped by parent. Optional so older fixtures
+        // still type-check; missing reads as none.
+        sections?: FilterOption[];
     };
     types: FilterOption[];
 };

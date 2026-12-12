@@ -141,6 +141,65 @@ describe('PagesIndex', () => {
     });
 });
 
+describe('Word search and sort', () => {
+    it('names the words in the heading and in a removable Says pill', () => {
+        render(<PagesIndex {...props([card])} search="pricing" />);
+
+        expect(
+            screen.getByRole('heading', {
+                level: 1,
+                name: 'Pages that say "pricing"',
+            }),
+        ).toBeTruthy();
+        expect(screen.getAllByText('Says: pricing').length).toBeGreaterThan(0);
+        for (const link of screen.getAllByRole('link', {
+            name: 'Remove the words pricing',
+        })) {
+            expect(link.getAttribute('href')).toBe('/pages');
+        }
+    });
+
+    it('offers Section type first when sections are filterable', () => {
+        const base = props([card]);
+        render(
+            <PagesIndex
+                {...base}
+                filters={{
+                    ...base.filters,
+                    options: {
+                        ...base.filters.options,
+                        sections: [
+                            {
+                                slug: 'hero',
+                                name: 'Hero',
+                                count: 4,
+                                group: 'Top',
+                            },
+                        ],
+                    },
+                }}
+            />,
+        );
+
+        const pills = screen
+            .getByRole('toolbar', { name: 'Filters' })
+            .querySelectorAll('button[aria-haspopup="dialog"]');
+        expect(pills[0]?.textContent).toContain('Section type');
+    });
+
+    it('links Newest and A to Z, keeping the words', () => {
+        render(<PagesIndex {...props([card])} search="pricing" sort="az" />);
+
+        const sort = screen.getByRole('navigation', { name: 'Sort' });
+        const links = [...sort.querySelectorAll('a')];
+        expect(links.map((link) => link.getAttribute('href'))).toEqual([
+            '/pages?q=pricing',
+            '/pages?q=pricing&sort=az',
+        ]);
+        expect(links[1].getAttribute('aria-current')).toBe('true');
+    });
+});
+
 describe('FilterBar multi-select', () => {
     it('gives each picked value a tag that removes only itself', () => {
         render(
