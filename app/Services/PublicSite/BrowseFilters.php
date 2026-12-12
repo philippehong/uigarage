@@ -491,11 +491,15 @@ class BrowseFilters
             ->selectRaw('style_id, count(distinct subject) as total')
             ->pluck('total', 'style_id');
 
-        return array_values(Style::query()
-            ->whereIn('id', $counts->keys())
-            ->orderBy('name')
-            ->get()
-            ->map(fn (Style $style) => ['slug' => $style->slug, 'name' => $style->name, 'count' => (int) $counts[$style->id]])
+        // Grouped (Mood, Era and movement, Technique, Layout) so the menu
+        // shows four short lists instead of one long one.
+        return array_values(Style::inFilterOrder(Style::query()->whereIn('id', $counts->keys())->get())
+            ->map(fn (Style $style) => [
+                'slug' => $style->slug,
+                'name' => $style->name,
+                'count' => (int) $counts[$style->id],
+                'group' => $style->groupLabel(),
+            ])
             ->all());
     }
 

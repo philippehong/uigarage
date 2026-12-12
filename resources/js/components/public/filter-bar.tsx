@@ -172,9 +172,8 @@ export default function FilterBar({
             name: 'style',
             label: 'Style',
             picked: active.style,
-            groups: [
-                { name: null, items: options.styles.map(asItem('style')) },
-            ],
+            // Mood, Era and movement, Technique, Layout (server order).
+            groups: groupOptions(options.styles.map(asItem('style'))),
             clearHref: clearOne('style'),
         },
         {

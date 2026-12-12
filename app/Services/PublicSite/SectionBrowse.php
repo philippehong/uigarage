@@ -217,7 +217,10 @@ class SectionBrowse
             ->pluck('total', 'style_id')
             ->map(fn ($total) => (int) $total);
 
-        return $this->present(Style::query()->whereIn('id', $counts->keys())->orderBy('name')->get(), $counts);
+        // Grouped like the /pages filter: Mood, Era and movement, Technique, Layout.
+        $styles = Style::inFilterOrder(Style::query()->whereIn('id', $counts->keys())->get());
+
+        return $this->present($styles, $counts, fn ($style) => ['group' => $style instanceof Style ? $style->groupLabel() : null]);
     }
 
     /** @return list<array<string, mixed>> */

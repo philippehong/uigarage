@@ -3,15 +3,17 @@
 /**
  * StyleResource
  *
- * Admin list of styles: Minimal, Bento grid, Brutalist. Public filter: ?style={slug}.
+ * Admin list of styles: Minimal, Brutalist, Glassmorphism. Public filter: ?style={slug}.
+ * Each style has a group (Mood, Era and movement, Technique, Layout) that
+ * the public Style filter uses as headings.
  * Editors add, rename and drag to reorder; admins delete (with a
  * replacement for the pages or sections that use the value).
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Settings  - model, icon, "Categories" navigation group
- * 2. form()    - name and slug (slug locked after saving)
- * 3. table()   - shared category list
+ * 2. form()    - name, slug (locked after saving) and group
+ * 3. table()   - shared category list plus the group
  * 4. getPages() - one page, create and edit open in a dialog
  * ---------------------------------------------------------
  *
@@ -26,9 +28,11 @@ use App\Filament\Support\TaxonomyFields;
 use App\Filament\Support\TaxonomyTable;
 use App\Models\Style;
 use BackedEnum;
+use Filament\Forms\Components\Select;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -52,7 +56,13 @@ class StyleResource extends Resource
     // ──────────────────────────────────────────────
     public static function form(Schema $schema): Schema
     {
-        return $schema->components(TaxonomyFields::nameAndSlug('styles'))->columns(1);
+        return $schema->components([
+            ...TaxonomyFields::nameAndSlug('styles'),
+            // Without a group the style shows under "Other" in the filter.
+            Select::make('group')
+                ->options(Style::GROUPS)
+                ->required(),
+        ])->columns(1);
     }
 
     // ──────────────────────────────────────────────
@@ -60,7 +70,12 @@ class StyleResource extends Resource
     // ──────────────────────────────────────────────
     public static function table(Table $table): Table
     {
-        return TaxonomyTable::configure($table);
+        return TaxonomyTable::configure($table, [
+            TextColumn::make('group')
+                ->formatStateUsing(fn (?string $state): string => Style::GROUPS[$state ?? ''] ?? 'Other')
+                ->badge()
+                ->color('gray'),
+        ]);
     }
 
     // ──────────────────────────────────────────────

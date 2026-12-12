@@ -74,7 +74,7 @@ class WebsiteAutofillTest extends TestCase
         return [
             'industry' => 'project-management',
             'second_industry' => 'developer-tools',
-            'styles' => ['minimal', 'dark-mode', 'made-up-style'],
+            'styles' => ['minimal', 'neo-brutalism', 'made-up-style'],
             'page_types' => [['page_id' => $method->id, 'page_type' => 'about']],
         ];
     }
@@ -109,7 +109,7 @@ class WebsiteAutofillTest extends TestCase
         $this->assertSame(Industry::where('slug', 'project-management')->value('id'), $website->industry_id);
         $this->assertSame(Industry::where('slug', 'developer-tools')->value('id'), $website->secondary_industry_id);
         // The made-up style is dropped, never created
-        $this->assertEqualsCanonicalizing(['minimal', 'dark-mode'], $website->styles->pluck('slug')->all());
+        $this->assertEqualsCanonicalizing(['minimal', 'neo-brutalism'], $website->styles->pluck('slug')->all());
         $this->assertFalse(Style::where('slug', 'made-up-style')->exists());
         $this->assertSame(PageType::where('slug', 'about')->value('id'), $method->fresh()?->page_type_id);
         $this->assertSame('claude-cli', $website->autofill['driver']);
