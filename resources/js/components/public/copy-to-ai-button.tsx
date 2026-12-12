@@ -1,23 +1,26 @@
 /**
  * CopyToAiButton
  *
- * The "Copy to AI" pill of one section. One click copies the footer-marked
+ * The "Copy to AI" pill of one section. One click copies the clean HD
  * section image and its JSON, or downloads both when the browser cannot
  * copy images, and a toast says which happened (spec 002, US3).
+ * Copy to AI is Pro only (Philippe, 2026-12-12): without a clean image
+ * URL (free viewers get none) it shows the Pro paywall instead.
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Messages        - toast text per result
- * 2. CopyToAiButton  - the button with its busy state
+ * 2. CopyToAiButton  - the button with its busy state, or the paywall
  * ---------------------------------------------------------
  *
- * Dependencies: lib/copy-to-ai, sonner, lucide-react
- * Data source: PageSection.images and PageSection.copy
+ * Dependencies: lib/copy-to-ai, components/public/paywall-popover, sonner, lucide-react
+ * Data source: PageSection.downloads (clean image, Pro only) and PageSection.copy
  */
 
 import { Check, Copy, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import PaywallPopover from '@/components/public/paywall-popover';
 import { copySectionToAi } from '@/lib/copy-to-ai';
 import type { CopyResult } from '@/lib/copy-to-ai';
 import { cn } from '@/lib/utils';
@@ -48,7 +51,8 @@ export default function CopyToAiButton({
     className,
     compact = false,
 }: {
-    imageUrl: string;
+    // The clean HD image (PageSection.downloads). Null for free viewers.
+    imageUrl: string | null;
     payload: CopyPayload;
     label: string;
     className?: string;
@@ -56,6 +60,26 @@ export default function CopyToAiButton({
     compact?: boolean;
 }) {
     const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+
+    if (!imageUrl) {
+        return (
+            <PaywallPopover
+                title="Copy to AI is a Pro feature"
+                description="Copy the clean HD image with its layout, colours and text, ready to paste into Claude, ChatGPT or Cursor."
+                triggerClassName={cn(
+                    'h-9 shrink-0 justify-center rounded-pill border border-line bg-surface text-label text-ink hover:bg-surface-muted',
+                    compact ? 'w-9' : 'px-3',
+                    className,
+                )}
+            >
+                {compact ? (
+                    <span className="sr-only">Copy {label} to AI</span>
+                ) : (
+                    'Copy to AI'
+                )}
+            </PaywallPopover>
+        );
+    }
 
     const handleClick = async () => {
         setState('busy');

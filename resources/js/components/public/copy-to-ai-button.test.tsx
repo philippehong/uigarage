@@ -5,6 +5,7 @@
  * ---------------------------------------------------------
  * 1. Fixtures - a minimal Copy to AI payload
  * 2. Labels   - full pill with text, compact icon-only circle
+ * 3. Paywall  - no clean image (free viewer) shows the Pro lock
  * ---------------------------------------------------------
  */
 
@@ -68,5 +69,34 @@ describe('CopyToAiButton', () => {
         expect(button.textContent).toBe('');
         expect(button.getAttribute('title')).toBe('Copy to AI');
         expect(button.className).toContain('w-9');
+    });
+});
+
+// ──────────────────────────────────────────────
+// 3. Paywall
+// ──────────────────────────────────────────────
+describe('CopyToAiButton without a clean image', () => {
+    it('shows the Pro lock instead of copying', () => {
+        render(
+            <CopyToAiButton imageUrl={null} payload={payload} label="Hero" />,
+        );
+
+        const button = screen.getByRole('button', { name: /Copy to AI/ });
+        expect(button.textContent).toContain('(Pro)');
+    });
+
+    it('keeps a readable name when compact', () => {
+        render(
+            <CopyToAiButton
+                imageUrl={null}
+                payload={payload}
+                label="Hero"
+                compact
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: /Copy Hero to AI/ }),
+        ).toBeTruthy();
     });
 });
