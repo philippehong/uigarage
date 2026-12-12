@@ -8,7 +8,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. __invoke()    - store the file, measure it, upsert the capture row
+ * 1. __invoke()    - keep the old file for a version, store the new one, upsert the capture row
  * 2. masterPath()  - id-based path, so renamed slugs never move files
  * ---------------------------------------------------------
  *
@@ -22,6 +22,7 @@ use App\Http\Middleware\AuthenticateStation;
 use App\Http\Requests\Station\UploadMasterRequest;
 use App\Models\Capture;
 use App\Models\Page;
+use App\Services\Versions\PageVersions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 
@@ -30,7 +31,7 @@ class MasterUploadController extends StationController
     // ──────────────────────────────────────────────
     // 1. __invoke()
     // ──────────────────────────────────────────────
-    public function __invoke(UploadMasterRequest $request, Page $page, string $device): JsonResponse
+    public function __invoke(UploadMasterRequest $request, Page $page, string $device, PageVersions $versions): JsonResponse
     {
         $this->ensurePageOpen($page, AuthenticateStation::station($request));
 
@@ -43,6 +44,14 @@ class MasterUploadController extends StationController
         abort_if($size === false, 422, 'The master is not a readable PNG.');
 
         $path = $this->masterPath($page, $deviceEnum);
+
+        // A published version may still need the old picture: copy it
+        // before the new one overwrites it (spec 010).
+        $previous = $page->captures()->where('device', $deviceEnum->value)->first();
+        if ($previous !== null) {
+            $versions->keepMaster($previous);
+        }
+
         Storage::disk(config('uigarage.publishing.masters_disk'))->putFileAs(
             dirname($path),
             $file,

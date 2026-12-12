@@ -9,7 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Attributes - fillable, casts
- * 2. Relations  - website, page type, captures, sections, reviewer, cutEdits, fonts
+ * 2. Relations  - website, page type, captures, sections, reviewer, cutEdits, fonts, versions
  * 3. Helpers    - capture(), isFirstPageOfWebsite(), visibleSections(), imagesFor(),
  *                statusLabel(), statusColor(), isPublishing()
  * 4. Scopes     - published(), inReview(), publiclyVisible()
@@ -124,6 +124,13 @@ class Page extends Model
     public function captures(): HasMany
     {
         return $this->hasMany(Capture::class);
+    }
+
+    // Every published state, oldest first (spec 010). Internal only.
+    /** @return HasMany<PageVersion, $this> */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(PageVersion::class)->orderBy('number');
     }
 
     /** @return HasMany<Section, $this> */
