@@ -18,6 +18,8 @@
  * 3. findCut()      - the best line near a DOM boundary, or null
  * 4. snapBoxes()    - moves the boxes of one device in place, returns moves
  *                      (onlyOverlaps: fix overlapping pairs and nothing else)
+ * 5. trimTopNested() - a box that starts at the top of a bigger one (a
+ *                      navbar over the hero): the bigger one starts below it
  * ---------------------------------------------------------
  *
  * Used by: station/capture.mjs (after buildSections, once per device) and
@@ -201,4 +203,39 @@ export function snapBoxes(
     }
 
     return moved;
+}
+
+// ──────────────────────────────────────────────
+// 5. trimTopNested()
+// ──────────────────────────────────────────────
+// A navbar that floats over the hero image is inside the hero's element,
+// so both boxes start at y 0 and the hero repeats the navbar. snapBoxes()
+// leaves boxes inside each other alone, so this runs first: when one box
+// starts within maxOverlapPx of a bigger one and ends at least keepPx
+// before it, the bigger box starts where the smaller one ends.
+// Example: navbar {y 0, h 92} and hero {y 0, h 957} give hero {y 92, h 865}.
+// Needs no pixels. Returns how many boxes were trimmed.
+export function trimTopNested(sections, device) {
+    const placed = sections
+        .map((section) => section.boxes[device])
+        .filter(Boolean)
+        .sort((a, b) => a.y - b.y || a.height - b.height);
+    let trimmed = 0;
+
+    for (let i = 0; i < placed.length; i++) {
+        for (let j = i + 1; j < placed.length; j++) {
+            const small = placed[i];
+            const big = placed[j];
+            if (Math.abs(big.y - small.y) > SNAP.maxOverlapPx) continue;
+            const smallBottom = small.y + small.height;
+            const bigBottom = big.y + big.height;
+            if (smallBottom > bigBottom - SNAP.keepPx) continue;
+
+            big.y = smallBottom;
+            big.height = bigBottom - smallBottom;
+            trimmed++;
+        }
+    }
+
+    return trimmed;
 }

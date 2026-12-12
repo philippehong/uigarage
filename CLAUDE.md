@@ -598,6 +598,14 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** `station/lib/measure.mjs`, `station/lib/urls.mjs`, and their tests
 - **Date:** 2026-12-12
 
+### The hero repeats the navbar (a box at the top of a bigger box)
+- **Problem:** On 13 of 25 pages in review (39 screenshots), the hero section started at y 0 and showed the navbar again. Raycast's home page is one example.
+- **Root Cause:** A navbar that floats over the hero image sits inside the hero's element, so both boxes start at the top. The overlap rule only cut *partial* overlaps (the lower box starting inside the upper one), and boxes inside each other were left alone on purpose.
+- **Fix:** `trimTopNested()` in `station/lib/snap.mjs` runs before snapping: when a box starts within 8 px of a bigger one and ends at least 40 px before it, the bigger box starts where the smaller one ends. `sections:fix-overlaps` counts and fixes this case too, skipping devices cut by hand.
+- **Rule:** Two sections must never show the same pixels, including a box nested at the top of another. When checking a capture, compare the first two boxes' y values on every device.
+- **Files Affected:** `station/lib/snap.mjs`, `station/capture.mjs`, `resources/node/fix-overlaps.mjs`, `app/Services/Review/OverlapFixer.php`
+- **Date:** 2026-12-12
+
 ---
 
 <!-- Source: .ai/rules/lessons-filament.md -->

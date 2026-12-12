@@ -11,7 +11,8 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Fixture - a 1,200 px master with a blank band at 520-579
- * 2. Fixes   - overlap cut in the blank band, dry run changes nothing
+ * 2. Fixes   - overlap cut in the blank band, dry run changes nothing,
+ *              hero starts below a navbar that floats over it
  * 3. Skips   - hand-cut device, published page, clean page
  * ---------------------------------------------------------
  */
@@ -103,6 +104,26 @@ class SectionsFixOverlapsTest extends TestCase
         [$upper, $lower] = $this->boxes($page);
         $this->assertSame(700, $upper['height']);
         $this->assertSame(400, $lower['y']);
+    }
+
+    public function test_a_hero_starts_below_a_navbar_that_floats_over_it(): void
+    {
+        // Arrange - navbar and hero both start at y 0 (Raycast's home page)
+        $page = $this->pageWithOverlap();
+        $sections = $page->sections()->orderBy('position')->get();
+        $sections[0]->update(['slug' => 'navbar', 'boxes' => ['desktop' => ['x' => 0, 'y' => 0, 'width' => 360, 'height' => 90]]]);
+        $sections[1]->update(['slug' => 'hero', 'boxes' => ['desktop' => ['x' => 0, 'y' => 0, 'width' => 360, 'height' => 520]]]);
+
+        // Act
+        $this->artisan('sections:fix-overlaps', ['--dry-run' => true])
+            ->expectsOutputToContain('Would fix 1 overlap(s) on 1 page(s).')
+            ->assertSuccessful();
+        $this->artisan('sections:fix-overlaps')->assertSuccessful();
+
+        // Assert - the navbar keeps its box, the hero starts below it
+        [$navbar, $hero] = $this->boxes($page);
+        $this->assertSame(['y' => 0, 'height' => 90], ['y' => $navbar['y'], 'height' => $navbar['height']]);
+        $this->assertSame(['y' => 90, 'height' => 430], ['y' => $hero['y'], 'height' => $hero['height']]);
     }
 
     // ──────────────────────────────────────────────

@@ -16,7 +16,8 @@
  * ---------------------------------------------------------
  * 1. fix()            - every device of one page, returns boxes moved
  * 2. fixDevice()      - skip hand-cut or clean devices, run the script, save
- * 3. hasOverlap()     - the station's "partial overlap" rule, in PHP
+ * 3. hasOverlap()     - the station's "partial overlap" and "box at the top of
+ *                       a bigger box" rules, in PHP
  * 4. editedByHand()   - any cut edit logged for this page and device
  * 5. runScript()      - resources/node/fix-overlaps.mjs through Process
  * ---------------------------------------------------------
@@ -118,11 +119,26 @@ class OverlapFixer
     // ──────────────────────────────────────────────
     // Neighbours in reading order overlap "partially" when the lower box
     // starts inside the upper one but both still have their own part.
+    // A box can also sit at the top of a bigger one (a navbar over the
+    // hero, both at y 0): trimTopNested() in station/lib/snap.mjs fixes it.
     /** @param Collection<int, Section> $sections */
     private function hasOverlap(Collection $sections, Device $device): int
     {
         $boxes = $sections->map(fn (Section $section) => $section->box($device))->filter()->sortBy('y')->values();
         $count = 0;
+
+        foreach ($boxes as $i => $small) {
+            foreach ($boxes as $j => $big) {
+                if ($i === $j || abs($big['y'] - $small['y']) > self::MAX_OVERLAP_PX) {
+                    continue;
+                }
+                $smallBottom = $small['y'] + $small['height'];
+                $bigBottom = $big['y'] + $big['height'];
+                if ($smallBottom <= $bigBottom - self::KEEP_PX) {
+                    $count++;
+                }
+            }
+        }
 
         for ($index = 1; $index < $boxes->count(); $index++) {
             $upper = $boxes[$index - 1];
