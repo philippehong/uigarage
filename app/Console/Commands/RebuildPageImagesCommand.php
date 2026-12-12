@@ -5,7 +5,7 @@
  *
  * `php artisan pages:rebuild-images {--page=}` rebuilds the public images
  * of published pages: the page tiles and card (spec 002) and the section
- * images (Copy to AI). Run it after an image change, such as the switch
+ * images (Copy prompt). Run it after an image change, such as the switch
  * from watermarks to a footer bar (spec 004). Paths are id-based, so the
  * files are overwritten in place. It never changes a page's status.
  *

@@ -10,7 +10,7 @@
  * 2. PageCard     - one page card, the website ref and the site card
  * 3. Browse       - filters, options and the paginated list
  * 4. PageDetail   - the page view, its tiles and sections
- * 5. CopyPayload  - the Copy to AI JSON (version 1)
+ * 5. CopyPayload  - the Copy prompt JSON (version 1)
  * 6. Saves        - Save popover state, collections and saved items
  * ---------------------------------------------------------
  *

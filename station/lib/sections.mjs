@@ -3,7 +3,7 @@
  *
  * Turns the blocks measured in the browser into the "sections" list the
  * station API expects: a section type guess, boxes per device that always
- * fit inside the master image, colours and structured data for Copy to AI.
+ * fit inside the master image, colours and structured data for Copy prompt.
  *
  * This is the "heuristic" tagger: rules on the DOM, no AI. Every guess
  * that is not certain is listed in uncertain_fields, so the review queue
@@ -597,7 +597,7 @@ export function buildSections(blocks, sizes, lessons = {}, structures = {}) {
         // No title from the page's own heading: "GitHub Platform" only
         // fits one site. A section is named by its generic type (Hero,
         // Logo cloud), which is also the filter. The headings stay in
-        // structured_data.copy for search and Copy to AI.
+        // structured_data.copy for search and Copy prompt.
         const title = null;
 
         sections.push({

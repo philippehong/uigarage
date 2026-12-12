@@ -622,6 +622,14 @@ After fixing, add a new entry using the format below.
 - **Files Affected:** `station/lib/time-limit.mjs`, `station/capture.mjs`
 - **Date:** 2026-12-12
 
+### The layout data for "Copy prompt" read wrong words and colours (Cal.com hero)
+- **Problem:** The Cal.com hero headline came out as "Where people Intro call 30m 10:00 PM 10:00 PM Booked ... find SYD the time to meet". The "NEW" pill and a white button were listed as filled CTAs, four icon links were typed as text, shadows were cut mid-colour, and colours stayed as `oklch(...)`.
+- **Root Cause:** `innerText` counts text faded to `opacity: 0` (animation steps) and screen-reader-only text. A photo and widgets set inside the `<h1>` (aria-hidden inline boxes) were read as words. Colours were only converted from `rgb()`, and shadows were cut at 120 characters.
+- **Fix:** `extractSection()` reads visible text only (`visibleText()`), lists headline chips apart in `inline` with the word they follow, reads small links with no visible text as `icon-link`, paints any CSS colour on a 1px canvas to get hex, and drops empty shadow layers instead of cutting the string. `pickCopy()` keeps a button above the headline as `badge`, judges "filled" against the section background, and keeps the subhead out of `body`.
+- **Rule:** Never take section words from `innerText` or `textContent`. Test DOM readers in real Chromium with the shapes that broke (`structure.test.mjs`). After a change, read one real section's prompt end to end.
+- **Files Affected:** `station/lib/structure.mjs`, `station/lib/layout.mjs`, `station/lib/structure.test.mjs`, `station/lib/layout.test.mjs`
+- **Date:** 2026-12-12
+
 ---
 
 <!-- Source: .ai/rules/lessons-filament.md -->
@@ -991,6 +999,14 @@ After fixing, add a new entry using the format below.
 - **Fix:** Call `navigator.clipboard.write` at once with a `ClipboardItem` whose PNG value is a Promise (`{'image/png': toPng(src), 'text/plain': jsonBlob}`). Fall back to downloading the image and the JSON when `ClipboardItem` is missing or the write fails. Converting the image to PNG reads it into a canvas, so images on a CDN need CORS headers.
 - **Files Affected:** `resources/js/lib/copy-to-ai.ts`, `resources/js/components/public/copy-to-ai-button.tsx`
 - **Date:** 2026-12-10
+
+### Copy prompt: one clipboard item with an image and text loses half
+- **Problem:** "Copy to AI" put a PNG and the section JSON in one `ClipboardItem`. People did not know what to do with the JSON, and chat apps keep only one type from a paste (the image or the text).
+- **Root Cause:** A paste target picks one MIME type from the clipboard item. Raw JSON with no request also leaves the user to write the prompt.
+- **Fix:** Renamed to "Copy prompt". The click copies plain text built by `buildSectionPrompt()` (request first, then words, style values, a layout outline). The toast's "Copy image" action copies the PNG in a second write, still inside a click so Safari allows it.
+- **Rule:** Copy one kind of thing per clipboard write. Anything copied "for an AI" must open with the request in words.
+- **Files Affected:** `resources/js/lib/section-prompt.ts`, `resources/js/lib/section-copy.ts`, `resources/js/components/public/copy-prompt-button.tsx`
+- **Date:** 2026-12-12
 
 ---
 

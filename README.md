@@ -44,7 +44,7 @@ Log in at http://localhost:8090/login with `demo-admin@example.test` / `password
 
 - http://localhost:8090/admin: approve Initech in the review queue (Horizon must be running, Sail starts it)
 - http://localhost:8090/pages: every published page, with filters
-- Click a card for the page view: full screenshot, outlined sections and a "Copy to AI" button per section
+- Click a card for the page view: full screenshot, outlined sections and a "Copy prompt" button per section
 - http://localhost:8090/sites/{website}: all pages of one website
 
 Pages published before page tiles existed have no full-page image yet. Build them once:

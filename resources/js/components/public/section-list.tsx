@@ -3,7 +3,7 @@
  *
  * The list of a page's visible sections, top to bottom. Each row is an
  * anchor link to its outline (#slug), so jumping works before JavaScript
- * loads, plus an icon-only Copy to AI button that always fits the panel
+ * loads, plus an icon-only Copy prompt button that always fits the panel
  * (spec 004: the wide button used to push the panel sideways). Pro
  * members also get a Save icon per row (spec 009 US3). Rows
  * highlight on hover. The panel header has a "Full page" download.
@@ -20,13 +20,13 @@
  * 3. SectionSheet    - phone pill that opens a bottom sheet
  * ---------------------------------------------------------
  *
- * Dependencies: ui/sheet, components/public/copy-to-ai-button
+ * Dependencies: ui/sheet, components/public/copy-prompt-button
  * Data source: PageDetail.sections
  */
 
 import { ListTree } from 'lucide-react';
 import { useState } from 'react';
-import CopyToAiButton from '@/components/public/copy-to-ai-button';
+import CopyPromptButton from '@/components/public/copy-prompt-button';
 import DownloadImageButton from '@/components/public/download-image-button';
 import FullPageDownloadButton from '@/components/public/full-page-download-button';
 import { markWords } from '@/components/public/page-card';
@@ -85,7 +85,7 @@ export function SectionRows({
                 const image = section.images[device];
                 const payload = section.copy[device];
                 // Pro downloads and copies the clean HD file (spec 009,
-                // US5). Free viewers get none: Copy to AI shows the paywall.
+                // US5). Free viewers get none: Copy prompt shows the paywall.
                 const downloadUrl = section.downloads?.[device];
                 const name = section.title ?? section.type.name;
 
@@ -142,8 +142,9 @@ export function SectionRows({
                                         className="h-7 w-7"
                                     />
                                 ) : null}
-                                <CopyToAiButton
+                                <CopyPromptButton
                                     imageUrl={downloadUrl ?? null}
+                                    screenshotUrl={image.src}
                                     payload={payload}
                                     label={name}
                                     compact

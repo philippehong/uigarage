@@ -4,7 +4,7 @@
  * PageController
  *
  * One public page at /sites/{website}/{page}: the full captured page with
- * its sections outlined and Copy to AI (spec 002, US2 and US3). Only a
+ * its sections outlined and Copy prompt (spec 002, US2 and US3). Only a
  * publicly visible page answers. Everything else is a 404, so unreviewed
  * work never leaks.
  *
