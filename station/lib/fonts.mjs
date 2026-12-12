@@ -46,15 +46,30 @@ export function readFonts(opts = {}) {
             .split(',')
             .map((part) => part.replace(/["']/g, '').trim())
             .filter(Boolean);
+        // The last generic family ("sans-serif", "serif", "cursive") is
+        // what the site expects to look closest to its font: the server
+        // uses it to guess the font's category (spec 012).
+        const fallback =
+            [...families]
+                .reverse()
+                .find((family) => GENERIC.test(family))
+                ?.toLowerCase() ?? null;
         const loaded = families.find((family) =>
             webFaces.has(family.toLowerCase()),
         );
-        if (loaded) return { family: loaded, webFont: true, uncertain: false };
+        if (loaded)
+            return {
+                family: loaded,
+                webFont: true,
+                uncertain: false,
+                fallback,
+            };
         const first = families[0] ?? '';
         return {
             family: first,
             webFont: false,
             uncertain: !GENERIC.test(first) && families.length > 1,
+            fallback,
         };
     };
 
@@ -114,7 +129,9 @@ export function readFonts(opts = {}) {
             uses: 0,
             webFont: choice.webFont,
             uncertain: choice.uncertain,
+            fallback: choice.fallback,
         };
+        entry.fallback ??= choice.fallback;
         const weight = Number(cs.fontWeight);
         if (weight && !entry.weights.includes(weight))
             entry.weights.push(weight);

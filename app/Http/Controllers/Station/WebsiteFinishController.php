@@ -21,6 +21,7 @@ use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Http\Middleware\AuthenticateStation;
 use App\Jobs\AutofillWebsiteJob;
+use App\Jobs\CategorizeFontsJob;
 use App\Jobs\FetchWebsiteIconJob;
 use App\Jobs\WriteDescriptionsJob;
 use App\Models\Website;
@@ -67,6 +68,9 @@ class WebsiteFinishController extends StationController
         // TLDR job, so the site's own description wins over a written one.
         if ($anyReviewable) {
             AutofillWebsiteJob::dispatch($website->id);
+            // Fonts the rules could not place (spec 012). Does nothing
+            // unless the server has its own AI driver.
+            CategorizeFontsJob::dispatch($website->id);
         }
 
         // Claude drafts the TLDRs for review. Off when no key is set.

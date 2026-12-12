@@ -43,3 +43,7 @@ The page `<title>` keeps travelling as the existing `title` field (stored as `or
 Every field is optional. Text is cut to 500 characters on the server rather than refused, so a long description never costs the whole page. `og_image` is kept only when it is an http(s) address of at most 2,048 characters. `h1` is not stored: it only feeds the page type rules when the station sent no `page_type`.
 
 Changed in build (2026-12-11): the station sends only the OG image address. The server downloads it in `FetchOgImageJob` (max 5 MB, `image/*` only, 10 s), stores a copy of at most 1,200 px wide as AVIF at `sites/{website}/pages/{page}/og.avif`, and downloads again only when the address changes. This keeps the result upload unchanged and lets `pages:fetch-meta` backfill old pages the same way.
+
+## Font fallback (spec 012)
+
+Each `fonts` entry may carry `"fallback": "sans-serif"`: the last CSS generic family of the stack (`serif`, `sans-serif`, `monospace`, `cursive`, `fantasy`, `system-ui`...), or null. The server uses it to guess the font's category when Google's tags and the font's name say nothing. Optional; max 40 characters.

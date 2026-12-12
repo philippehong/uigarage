@@ -8,6 +8,7 @@ use App\Http\Controllers\Downloads\CleanDownloadController;
 use App\Http\Controllers\Mcp\McpSetupController;
 use App\Http\Controllers\Mcp\SkillDownloadController;
 use App\Http\Controllers\PublicSite\FontController;
+use App\Http\Controllers\PublicSite\FontIndexController;
 use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\LandingPageController;
 use App\Http\Controllers\PublicSite\PageBrowseController;
@@ -55,6 +56,12 @@ Route::get('sections', [SectionTypeController::class, 'index'])->name('sections.
 Route::get('sections/{sectionType:slug}', [SectionTypeController::class, 'show'])->name('sections.show');
 // Sites using one font (spec 006, US5). System fonts and fonts only on
 // sites in review answer 404 in the controller.
+// Browse fonts by category (spec 012). Before {font} so "category" is
+// never read as a font slug.
+Route::get('fonts', [FontIndexController::class, 'index'])->name('fonts.index');
+Route::get('fonts/category/{category}', [FontIndexController::class, 'category'])
+    ->where('category', '[a-z-]+')
+    ->name('fonts.category');
 Route::get('fonts/{font:slug}', FontController::class)->name('fonts.show');
 Route::get('sites/{website:slug}', WebsiteController::class)->name('sites.show');
 

@@ -59,6 +59,7 @@ class LlmsTxt
             $this->link('All pages', route('pages.index'), 'every captured page, newest first'),
             $this->link('All websites', route('sites.index'), 'every captured website'),
             $this->link('Sections by type', route('sections.index'), 'real examples of each section type'),
+            $this->link('Fonts by category', route('fonts.index'), 'fonts used on real websites: sans serif, serif, slab, monospace, script, display'),
             $this->link('Sitemap', route('sitemap'), 'every indexable URL'),
         ];
 

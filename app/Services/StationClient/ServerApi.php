@@ -103,10 +103,22 @@ class ServerApi
     // ──────────────────────────────────────────────
     // An AI answer can take a while to apply (a style guide rebuild, slug
     // renumbering), so these get 60 s instead of 15.
+    // Where each kind of answer goes.
+    private const ANSWER_PATHS = [
+        'autofill' => 'websites/{id}/autofill-answer',
+        'type_check' => 'pages/{id}/type-check-answer',
+        'font_categories' => 'websites/{id}/font-categories-answer',
+    ];
+
     /** @return list<array{kind: string, id: int, system: string, user: string, schema: array<string, mixed>}> */
     public function aiTasks(int $websiteId): array
     {
-        $response = $this->send('ai tasks', fn (PendingRequest $http) => $http->timeout(60)->post("websites/{$websiteId}/ai-tasks"));
+        // `kinds` tells the server which answers this station can post, so
+        // a newer server never sends an older station a task it would
+        // post to the wrong address.
+        $response = $this->send('ai tasks', fn (PendingRequest $http) => $http->timeout(60)->post("websites/{$websiteId}/ai-tasks", [
+            'kinds' => array_keys(self::ANSWER_PATHS),
+        ]));
 
         /** @var list<array{kind: string, id: int, system: string, user: string, schema: array<string, mixed>}> $tasks */
         $tasks = array_values((array) $response->json('tasks', []));
@@ -117,7 +129,7 @@ class ServerApi
     /** @param array<string, mixed> $answer */
     public function postAiAnswer(string $kind, int $id, array $answer, string $driver): void
     {
-        $path = $kind === 'autofill' ? "websites/{$id}/autofill-answer" : "pages/{$id}/type-check-answer";
+        $path = str_replace('{id}', (string) $id, self::ANSWER_PATHS[$kind] ?? throw new StationApiException("Unknown AI task kind {$kind}"));
 
         $this->send("{$kind} answer", fn (PendingRequest $http) => $http->timeout(60)->post($path, ['answer' => $answer, 'driver' => $driver]));
     }

@@ -250,10 +250,9 @@ class SectionBrowse
                 ->where('fonts.is_system', false)
                 ->orWhereNotIn('font_page.page_id', $withRealFont)), 'font_page.font_id');
 
-        $order = array_flip(array_keys(Font::SOURCE_LABELS));
-        $fonts = Font::query()->whereIn('id', $counts->keys())->get()
-            ->sortBy([fn (Font $a, Font $b) => ($order[$a->source] ?? 99) <=> ($order[$b->source] ?? 99), ['name', 'asc']]);
+        // Grouped by category, like the /pages Font menu (spec 012).
+        $fonts = Font::inFilterOrder(Font::query()->whereIn('id', $counts->keys())->get());
 
-        return $this->present($fonts, $counts, fn ($font) => ['group' => $font instanceof Font ? (Font::SOURCE_LABELS[$font->source] ?? 'Other') : null]);
+        return $this->present($fonts, $counts, fn ($font) => ['group' => $font instanceof Font ? $font->categoryLabel() : null]);
     }
 }

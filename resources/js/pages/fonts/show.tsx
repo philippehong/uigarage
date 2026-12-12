@@ -10,7 +10,8 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Types     - props
- * 2. FontShow  - header, samples, the sites grid, pagination
+ * 2. FontShow  - header (with category, spec 012), samples, similar
+ *                fonts, the sites grid, pagination
  * 3. Specimen  - live text styles from a style guide, when there is one
  * ---------------------------------------------------------
  *
@@ -21,6 +22,8 @@
 import { Head, Link } from '@inertiajs/react';
 import { ExternalLink, Info } from 'lucide-react';
 import Crumbs from '@/components/public/crumbs';
+import FontChip from '@/components/public/font-chip';
+import type { FontChipData } from '@/components/public/font-chip';
 import { PageCardGrid } from '@/components/public/page-card';
 import Pagination from '@/components/public/pagination';
 import Seo from '@/components/public/seo';
@@ -40,6 +43,12 @@ export type FontPageData = {
     sourceUrl: string | null;
     specimen: FontSpecimen | null;
     pagesHref: string;
+    // Spec 012. Null until the font has a category.
+    category?: {
+        label: string;
+        subcategory: string | null;
+        href: string;
+    } | null;
 };
 
 export type FontSpecimen = {
@@ -58,6 +67,8 @@ export type FontSpecimen = {
 
 type Props = {
     font: FontPageData;
+    // Fonts in the same subcategory, then category (spec 012, US4).
+    similar?: FontChipData[];
     sites: BrowseSites;
     seo: SeoData;
 };
@@ -67,7 +78,7 @@ type Props = {
 // ──────────────────────────────────────────────
 // The server answers 404 for a font no public site uses, so the list is
 // never empty here.
-export default function FontShow({ font, sites, seo }: Props) {
+export default function FontShow({ font, similar = [], sites, seo }: Props) {
     // The same shape the style guide uses, so both load fonts alike.
     const guideFont = {
         name: font.name,
@@ -102,6 +113,20 @@ export default function FontShow({ font, sites, seo }: Props) {
                             : `${sites.total} websites in the library use this font.`}{' '}
                         Source: {font.source}.
                     </p>
+                    {font.category ? (
+                        <p className="text-body text-ink-muted">
+                            Category:{' '}
+                            <Link
+                                href={font.category.href}
+                                className="rounded-pill text-ink underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+                            >
+                                {font.category.label}
+                            </Link>
+                            {font.category.subcategory
+                                ? `, ${font.category.subcategory}`
+                                : null}
+                        </p>
+                    ) : null}
                     <div className="flex flex-wrap items-center gap-3">
                         <Link
                             href={font.pagesHref}
@@ -134,6 +159,23 @@ export default function FontShow({ font, sites, seo }: Props) {
                         specimen={font.specimen}
                         fallback={isFallbackFont(guideFont)}
                     />
+                ) : null}
+                {similar.length > 0 ? (
+                    <section
+                        className="grid gap-4"
+                        aria-labelledby="font-similar"
+                    >
+                        <h2 id="font-similar" className="text-h3">
+                            Similar fonts
+                        </h2>
+                        <ul className="flex flex-wrap gap-2">
+                            {similar.map((other) => (
+                                <li key={other.slug}>
+                                    <FontChip font={other} />
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                 ) : null}
                 <section className="grid gap-4" aria-labelledby="font-sites">
                     <h2 id="font-sites" className="text-h2">

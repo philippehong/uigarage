@@ -13,7 +13,7 @@
  * 1. all()          - every entry, in a stable order
  * 2. lists()        - home, /pages, /sites and page type lists
  * 3. websites()     - each published website, its pages, its style guide
- * 4. fonts()        - font pages used by enough websites
+ * 4. fonts()        - font pages used by enough websites, /fonts and its categories
  * 4b. landings()    - industry and style landing pages (spec 011)
  * 4c. sectionTypes() - /sections and each section type page (spec 011)
  * 5. entry()        - one URL with an optional last change date
@@ -154,6 +154,18 @@ class SitemapUrls
         $entries = [];
         foreach ($fonts as $font) {
             $entries[] = $this->entry(route('fonts.show', $font), $this->date($usage[$font->id] ?? null));
+        }
+
+        // The /fonts hub and its category pages (spec 012), under the same
+        // rule as their own noindex: enough public fonts in the list.
+        $library = app(FontLibrary::class);
+        if ($library->fonts()->count() >= FontController::INDEX_THRESHOLD) {
+            $entries[] = $this->entry(route('fonts.index'), null);
+        }
+        foreach ($library->categories() as $category) {
+            if ($category['count'] >= FontController::INDEX_THRESHOLD) {
+                $entries[] = $this->entry(route('fonts.category', ['category' => $category['slug']]), null);
+            }
         }
 
         return $entries;

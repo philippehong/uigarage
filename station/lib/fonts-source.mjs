@@ -132,6 +132,8 @@ export function describeFonts({ seen, stylesheets, fontFiles, siteHost }) {
                 source,
                 file_host: fileHost,
                 uncertain: Boolean(entry.uncertain),
+                // CSS generic fallback, for the server's category guess.
+                fallback: entry.fallback ?? null,
             };
         })
         .slice(0, 20);

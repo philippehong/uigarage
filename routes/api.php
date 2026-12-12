@@ -40,4 +40,5 @@ Route::prefix('station')->name('station.')->middleware('auth.station')->group(fu
     Route::post('websites/{website}/ai-tasks', [StationAiController::class, 'tasks'])->name('websites.ai-tasks');
     Route::post('websites/{website}/autofill-answer', [StationAiController::class, 'autofillAnswer'])->name('websites.autofill-answer');
     Route::post('pages/{page}/type-check-answer', [StationAiController::class, 'typeCheckAnswer'])->name('pages.type-check-answer');
+    Route::post('websites/{website}/font-categories-answer', [StationAiController::class, 'fontCategoriesAnswer'])->name('websites.font-categories-answer');
 });
