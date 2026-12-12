@@ -126,3 +126,11 @@ After fixing, add a new entry using the format below.
 - **Rule:** A page that keeps growing is an endless list: capture its first screenful of content, never chase it. Check a capture's height against the live page's first height when a master is much taller than expected.
 - **Files Affected:** `station/lib/page-height.mjs`, `station/capture.mjs`, `station/lib/page-height.test.mjs`
 - **Date:** 2026-12-12
+
+### A navbar with no nav tags hides the site's menu pages (Raycast)
+- **Problem:** raycast.com captured 10 pages but none of its menu pages (Store, Pro, AI, iOS, Windows, Teams).
+- **Root Cause:** Its navbar is plain `<div>`s, with no `<header>`, `<nav>` or `role="navigation"`. `collectNavLinks()` found nothing, so page choice fell back to name patterns, which only know pricing, blog and the like.
+- **Fix:** When no nav tags match, `collectNavLinks()` reads the visible links in the top 120px of the page (footer excluded). `SKIP_PATTERN` now also skips sign-in paths at any depth (`/users/sign_in`) and file downloads (`/download/mac`), which sit in the same bar.
+- **Rule:** In-page functions passed to `page.evaluate` must not use constants from the module: they run in the browser and fail with "is not defined" (jsdom tests do not catch it). Replay page choice on the live site after any discovery change.
+- **Files Affected:** `station/lib/measure.mjs`, `station/lib/urls.mjs`, and their tests
+- **Date:** 2026-12-12
