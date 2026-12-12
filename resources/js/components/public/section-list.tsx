@@ -8,11 +8,14 @@
  * members also get a Save icon per row (spec 009 US3). Rows
  * highlight on hover. The panel header has a "Full page" download.
  * Sticky beside the page on desktop, a bottom sheet on phones (spec 002).
+ * Arriving from a filtered list, matching rows say so and quote the words
+ * (2026-12-12 audit), and the panel sits lower, under the match strip.
 
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. SectionRows     - the rows, shared by both layouts
+ *    MatchedWords    - a matching row's quote, words marked
  * 2. SectionList     - desktop sticky panel
  * 3. SectionSheet    - phone pill that opens a bottom sheet
  * ---------------------------------------------------------
@@ -26,6 +29,7 @@ import { useState } from 'react';
 import CopyToAiButton from '@/components/public/copy-to-ai-button';
 import DownloadImageButton from '@/components/public/download-image-button';
 import FullPageDownloadButton from '@/components/public/full-page-download-button';
+import { markWords } from '@/components/public/page-card';
 import SavePopover from '@/components/public/save-popover';
 import SectionStyleButton from '@/components/public/section-style-card';
 import {
@@ -52,6 +56,10 @@ type Props = {
     // Save state; the row icon shows for Pro members only. Others see the
     // locked Save on the page header, so rows stay uncluttered.
     saves?: SavesState | null;
+    // Slug to quote of every section the list's filters matched.
+    matched?: Record<string, string | null> | null;
+    // The searched words, marked in the quotes.
+    search?: string | null;
 };
 
 // ──────────────────────────────────────────────
@@ -63,6 +71,8 @@ export function SectionRows({
     activeSlug,
     onPick,
     saves,
+    matched = null,
+    search = null,
 }: Props) {
     return (
         // A minmax(0,1fr) column keeps each row as wide as the
@@ -97,7 +107,20 @@ export function SectionRows({
                             <span className="block truncate text-label text-ink">
                                 {section.position}. {section.type.name}
                             </span>
-                            {section.title ? (
+                            {matched && section.slug in matched ? (
+                                <span className="block truncate text-small text-on-brand-soft">
+                                    {matched[section.slug] ? (
+                                        <MatchedWords
+                                            snippet={
+                                                matched[section.slug] ?? ''
+                                            }
+                                            search={search}
+                                        />
+                                    ) : (
+                                        'Matches your filters'
+                                    )}
+                                </span>
+                            ) : section.title ? (
                                 <span className="block truncate text-small text-ink-muted">
                                     {section.title}
                                 </span>
@@ -143,6 +166,36 @@ export function SectionRows({
     );
 }
 
+// The quote on one line, the searched words marked. Plain text parts,
+// so nothing from a captured site becomes markup.
+function MatchedWords({
+    snippet,
+    search,
+}: {
+    snippet: string;
+    search: string | null;
+}) {
+    return (
+        <>
+            <span className="sr-only">Says: </span>
+            {markWords(snippet, search).map((part, index) =>
+                part.marked ? (
+                    <mark
+                        key={index}
+                        className="rounded-xs bg-brand-soft px-0.5 font-semibold text-on-brand-soft"
+                    >
+                        {part.text}
+                    </mark>
+                ) : (
+                    <span key={index} className="text-ink-muted">
+                        {part.text}
+                    </span>
+                ),
+            )}
+        </>
+    );
+}
+
 // ──────────────────────────────────────────────
 // 2. SectionList
 // ──────────────────────────────────────────────
@@ -150,7 +203,12 @@ export default function SectionList(props: Props) {
     return (
         <nav
             aria-label="Sections on this page"
-            className="sticky top-24 hidden max-h-[calc(100vh-7rem)] overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-surface p-3 lg:block"
+            className={cn(
+                'sticky hidden overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-surface p-3 lg:block',
+                props.matched
+                    ? 'top-40 max-h-[calc(100vh-11rem)]'
+                    : 'top-24 max-h-[calc(100vh-7rem)]',
+            )}
         >
             <div className="flex items-center justify-between gap-2 pb-1 pl-2">
                 <h2 className="text-label text-ink-muted">

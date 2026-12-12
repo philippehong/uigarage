@@ -5,13 +5,17 @@
  * the website and the page type. The whole card is one link to the page
  * view (spec 002, US1). On a website's own page every card is the same
  * site, so the "path" variant shows the URL path ("/pricing") instead.
- * After a word search the card quotes the section that matched, and its
- * link opens the page on that section.
+ * With a section filter the card's link opens the page on the section
+ * that matched. A word search also quotes that section, with the words
+ * marked, and every filtered card says why it is there ("Says it in 3
+ * sections", "In the page title only").
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. PageCard      - the card
  *    MatchQuote    - the words a search found, under the card
+ *    markWords()   - the snippet split into plain and marked parts
+ *    matchReason() - "Says it in 3 sections" and the like
  * 2. PageCardGrid  - the responsive grid around cards
  * 3. SkeletonGrid  - loading state in the real layout
  * ---------------------------------------------------------
@@ -34,11 +38,16 @@ export default function PageCard({
     page,
     priority = false,
     variant = 'site',
+    search = null,
 }: {
     page: PageCardData;
     priority?: boolean;
     variant?: 'site' | 'path';
+    // The word search, to mark its words in the quote.
+    search?: string | null;
 }) {
+    const reason = page.match ? matchReason(page.match, Boolean(search)) : null;
+
     const subtitle = page.industry
         ? `${page.type?.name ?? 'Page'} in ${page.industry}`
         : (page.type?.name ?? 'Page');
@@ -92,8 +101,13 @@ export default function PageCard({
                         </span>
                     </figcaption>
                 )}
-                {page.match ? (
-                    <MatchQuote snippet={page.match.snippet} />
+                {page.match?.snippet ? (
+                    <MatchQuote snippet={page.match.snippet} search={search} />
+                ) : null}
+                {reason ? (
+                    <span className="block px-1 pt-1.5 text-caption text-ink-subtle">
+                        {reason}
+                    </span>
                 ) : null}
             </figure>
         </Link>
@@ -101,14 +115,83 @@ export default function PageCard({
 }
 
 // The words a search matched, two lines at most. Plain text: React
-// escapes it, so nothing from a captured site can become markup.
-export function MatchQuote({ snippet }: { snippet: string }) {
+// escapes every part, so nothing from a captured site can become markup.
+// Only our own <mark> is added around the searched words.
+export function MatchQuote({
+    snippet,
+    search = null,
+}: {
+    snippet: string;
+    search?: string | null;
+}) {
     return (
         <p className="line-clamp-2 px-1 pt-2 text-small text-ink-muted">
             <span className="sr-only">Says: </span>
-            {snippet}
+            {markWords(snippet, search).map((part, index) =>
+                part.marked ? (
+                    <mark
+                        key={index}
+                        className="rounded-xs bg-brand-soft px-0.5 font-semibold text-on-brand-soft"
+                    >
+                        {part.text}
+                    </mark>
+                ) : (
+                    part.text
+                ),
+            )}
         </p>
     );
+}
+
+// Splits the snippet around every searched word, case blind, the way the
+// server matched it (a word may sit inside a longer one: "price" in
+// "pricing"). Words are split like the server does: letters and digits.
+export function markWords(
+    snippet: string,
+    search: string | null | undefined,
+): { text: string; marked: boolean }[] {
+    const words = (search ?? '')
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((word) => word.length > 0);
+
+    if (words.length === 0) {
+        return [{ text: snippet, marked: false }];
+    }
+
+    // Escaped, so a word can never act as a pattern. Longest first, so
+    // "pricing" wins over "pric" when both were typed.
+    const pattern = new RegExp(
+        `(${words
+            .sort((a, b) => b.length - a.length)
+            .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+            .join('|')})`,
+        'giu',
+    );
+
+    return snippet
+        .split(pattern)
+        .filter((text) => text.length > 0)
+        .map((text) => ({
+            text,
+            marked: words.includes(text.toLowerCase()),
+        }));
+}
+
+// Why this card is in the list. A word search found it in some sections
+// or only in its title; other section filters only ever match sections.
+export function matchReason(
+    match: NonNullable<PageCardData['match']>,
+    isWordSearch: boolean,
+): string | null {
+    if (match.reason === 'title') {
+        return 'In the page title only';
+    }
+
+    const sections =
+        match.count === 1 ? '1 section' : `${match.count} sections`;
+
+    return isWordSearch ? `Says it in ${sections}` : `Matches ${sections}`;
 }
 
 // ──────────────────────────────────────────────

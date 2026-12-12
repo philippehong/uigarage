@@ -31,6 +31,7 @@ import { clearHref } from '@/lib/browse-url';
 import type {
     BrowseFilters,
     BrowsePages,
+    BrowseSort,
     Device,
     Seo as SeoData,
 } from '@/types/public';
@@ -45,6 +46,8 @@ type Props = {
     // Set by the global search dialog (spec 005).
     search?: string | null;
     device?: Device | null;
+    // Newest (default) or A to Z.
+    sort?: BrowseSort | null;
 };
 
 // ──────────────────────────────────────────────
@@ -56,12 +59,19 @@ export default function PagesIndex({
     seo,
     search = null,
     device = null,
+    sort = 'newest',
 }: Props) {
     // One page type is a landing page ("Pricing pages"); several are a
     // filtered view of all pages.
     const type =
         filters.active.type.length === 1 ? filters.active.type[0] : null;
-    const heading = type ? `${type.name} pages` : 'Pages';
+    // A word search names itself in the heading, so the page says what
+    // it is showing before the person reads the bar.
+    const heading = search
+        ? `Pages that say "${search}"`
+        : type
+          ? `${type.name} pages`
+          : 'Pages';
     const lede = type
         ? `Real ${type.name.toLowerCase()} pages, captured from live websites with every section outlined.`
         : 'Real website pages, captured from live sites with every section outlined and tagged.';
@@ -82,12 +92,13 @@ export default function PagesIndex({
                     total={pages.total}
                     search={search}
                     device={device}
+                    sort={sort}
                 />
                 <ErrorBoundary message="The results did not load. Try again.">
                     <Results
                         pages={pages}
                         filters={filters}
-                        filtered={Boolean(search)}
+                        search={search}
                         device={device}
                     />
                 </ErrorBoundary>
@@ -105,18 +116,18 @@ export default function PagesIndex({
 function Results({
     pages,
     filters,
-    filtered,
+    search,
     device,
 }: {
     pages: BrowsePages;
     filters: BrowseFilters;
-    // True when a word search narrows the list too.
-    filtered: boolean;
+    // The word search, which narrows the list too and is marked in quotes.
+    search: string | null;
     device: Device | null;
 }) {
     const navigating = useNavigating();
     const hasFilters =
-        filtered ||
+        Boolean(search) ||
         Object.values(filters.active).some(
             (values) => (values ?? []).length > 0,
         );
@@ -148,7 +159,12 @@ function Results({
     return (
         <PageCardGrid>
             {pages.items.map((page, index) => (
-                <PageCard key={page.id} page={page} priority={index === 0} />
+                <PageCard
+                    key={page.id}
+                    page={page}
+                    priority={index === 0}
+                    search={search}
+                />
             ))}
         </PageCardGrid>
     );

@@ -10,7 +10,8 @@
  * is a real landing page; two or more go in the query. /sites always
  * keeps the type in the query. Both lists keep the search text: on
  * /sites it searches websites, on /pages the words in screenshots
- * (spec 005). /pages also keeps the device the global search picked.
+ * (spec 005). /pages also keeps the device the global search picked
+ * and the sort order (A to Z, 2026-12-12).
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -18,6 +19,7 @@
  * 2. buildHref()  - state to URL, in a fixed order
  * 3. toggleHref() - add or remove one value
  * 4. clearHref()  - the list with no filters
+ *    clearCategoryHref() - one category emptied, the rest kept
  * 5. swatchStyle() - inline colour for a colour filter swatch
  * ---------------------------------------------------------
  *
@@ -27,6 +29,7 @@
 
 import type {
     ActiveFilters,
+    BrowseSort,
     BrowseTarget,
     Device,
     FilterKey,
@@ -52,14 +55,20 @@ export const FILTER_ORDER: FilterName[] = [
 export type LinkState = Partial<Record<FilterName, string[]>> & {
     q?: string | null;
     device?: Device | null;
+    sort?: BrowseSort | null;
 };
 
 export function stateOf(
     active: ActiveFilters,
     q?: string | null,
     device?: Device | null,
+    sort?: BrowseSort | null,
 ): LinkState {
-    const state: LinkState = { q: q ?? null, device: device ?? null };
+    const state: LinkState = {
+        q: q ?? null,
+        device: device ?? null,
+        sort: sort ?? null,
+    };
 
     for (const name of FILTER_ORDER) {
         state[name] = (active[name] ?? []).map((item) => item.slug);
@@ -101,6 +110,11 @@ export function buildHref(target: BrowseTarget, state: LinkState): string {
         parts.push(`device=${state.device}`);
     }
 
+    // Newest is the default, so only A to Z is written.
+    if (target === 'pages' && state.sort === 'az') {
+        parts.push('sort=az');
+    }
+
     return parts.length > 0 ? `${base}?${parts.join('&')}` : base;
 }
 
@@ -116,8 +130,9 @@ export function toggleHref(
     slug: string,
     q?: string | null,
     device?: Device | null,
+    sort?: BrowseSort | null,
 ): string {
-    const state = stateOf(active, q, device);
+    const state = stateOf(active, q, device, sort);
     const values = state[name] ?? [];
 
     state[name] = values.includes(slug)
@@ -137,8 +152,28 @@ export function clearHref(
     target: BrowseTarget = 'pages',
     q?: string | null,
     device?: Device | null,
+    sort?: BrowseSort | null,
 ): string {
-    return buildHref(target, { q: q ?? null, device: device ?? null });
+    return buildHref(target, {
+        q: q ?? null,
+        device: device ?? null,
+        sort: sort ?? null,
+    });
+}
+
+// The Clear button inside one filter menu: only that category goes.
+export function clearCategoryHref(
+    target: BrowseTarget,
+    active: ActiveFilters,
+    name: FilterName,
+    q?: string | null,
+    device?: Device | null,
+    sort?: BrowseSort | null,
+): string {
+    return buildHref(target, {
+        ...stateOf(active, q, device, sort),
+        [name]: [],
+    });
 }
 
 // ──────────────────────────────────────────────

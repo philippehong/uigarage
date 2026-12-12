@@ -15,6 +15,10 @@
  * 5. DeviceTabs     - icon + label, only when the page has 2+ devices
  * 6. SiblingNav     - previous and next page of the same website
  * 7. livePath()     - "github.com/pricing" for the live link
+ * Arriving from a filtered list (?q, ?section, ?color, ?keyword), the
+ * MatchStrip sits above the device row and the matching sections keep
+ * their outline, label and quote (2026-12-12 audit). ?device opens the
+ * device the list showed.
  * The aside also holds SocialPreview (spec 006 US6). The header and the
  * section rows hold Save (spec 009 US3) when the saves flag is on.
  * ---------------------------------------------------------
@@ -38,6 +42,7 @@ import { useEffect, useState } from 'react';
 import ErrorBoundary from '@/components/error-boundary';
 import Crumbs from '@/components/public/crumbs';
 import PageCanvas from '@/components/public/page-canvas';
+import MatchStrip, { useMatchSteps } from '@/components/public/match-strip';
 import SavePopover from '@/components/public/save-popover';
 import SectionList, { SectionSheet } from '@/components/public/section-list';
 import Seo from '@/components/public/seo';
@@ -49,6 +54,7 @@ import { cn } from '@/lib/utils';
 import type {
     DeviceKey,
     PageDetail,
+    PageMatches,
     PageSibling,
     SavesState,
     Seo as SeoData,
@@ -64,6 +70,10 @@ type Props = {
     style_guide_href?: string | null;
     /** Save state (spec 009). Null or missing when the saves flag is off. */
     saves?: SavesState | null;
+    /** The list's section filters, when the page was opened from one. */
+    matches?: PageMatches | null;
+    /** The device the list showed, opened first when the page has it. */
+    device?: DeviceKey | null;
 };
 
 // ──────────────────────────────────────────────
@@ -110,13 +120,44 @@ export default function PageView({
     seo,
     style_guide_href,
     saves = null,
+    matches = null,
+    device: listDevice = null,
 }: Props) {
+    // The list's device wins when this page was captured on it, so the
+    // screenshot matches the card the person clicked.
     const [device, setDevice] = useState<DeviceKey>(
-        page.devices[0]?.device ?? 'desktop',
+        listDevice && page.devices.some((item) => item.device === listDevice)
+            ? listDevice
+            : (page.devices[0]?.device ?? 'desktop'),
     );
     const current = page.devices.find((item) => item.device === device);
     const onDevice = page.sections.filter((section) => section.boxes[device]);
     const activeSlug = useAnchor(onDevice.map((section) => section.slug));
+
+    // ── Matches from the list ──
+    // Only the matching sections on this device, in page order, so "next"
+    // walks down the screenshot. The quote rides along per slug.
+    const matchedSnippets = new Map(
+        (matches?.sections ?? []).map((item) => [item.slug, item.snippet]),
+    );
+    const matchedSlugs = onDevice
+        .map((section) => section.slug)
+        .filter((slug) => matchedSnippets.has(slug));
+    const matched = matches
+        ? Object.fromEntries(
+              matchedSlugs.map((slug) => [
+                  slug,
+                  matchedSnippets.get(slug) ?? null,
+              ]),
+          )
+        : null;
+    // Only a word search marks words; other filters have no words to mark.
+    const search =
+        matches && matches.label.startsWith('Says: ')
+            ? matches.label.slice('Says: '.length)
+            : null;
+    const steps = useMatchSteps(matchedSlugs);
+    const currentSlug = matchedSlugs[steps.current] ?? null;
     const fullPage = current
         ? { device: current, label: page.label }
         : undefined;
@@ -131,6 +172,15 @@ export default function PageView({
                     style_guide_href={style_guide_href}
                     saves={saves}
                 />
+                {matches ? (
+                    <MatchStrip
+                        matches={matches}
+                        slugs={matchedSlugs}
+                        current={steps.current}
+                        onStep={steps.step}
+                        plainUrl={page.url}
+                    />
+                ) : null}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-3">
                         <DeviceTabs
@@ -145,6 +195,8 @@ export default function PageView({
                                 activeSlug={activeSlug}
                                 fullPage={fullPage}
                                 saves={saves}
+                                matched={matched}
+                                search={search}
                             />
                         ) : null}
                     </div>
@@ -158,6 +210,9 @@ export default function PageView({
                                 sections={onDevice}
                                 activeSlug={activeSlug}
                                 pageLabel={page.label}
+                                matched={matched}
+                                currentSlug={currentSlug}
+                                search={search}
                             />
                         ) : (
                             <p className="rounded-lg border border-line bg-surface p-8 text-body">
@@ -177,6 +232,8 @@ export default function PageView({
                                 activeSlug={activeSlug}
                                 fullPage={fullPage}
                                 saves={saves}
+                                matched={matched}
+                                search={search}
                             />
                         ) : (
                             <p className="rounded-lg border border-line bg-surface p-4 text-small text-ink-muted">

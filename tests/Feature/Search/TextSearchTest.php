@@ -10,8 +10,9 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. search_text   - built from copy, layout tree and station text
- * 2. Finding pages - every word in one section, page title and meta,
- *                    hidden sections never, filters still apply
+ * 2. Finding pages - every word in one section, the page title, never
+ *                    the meta or the website, hidden sections never,
+ *                    filters still apply
  * 3. Card match    - link to the section anchor, a snippet, preview
  * 4. Backfill      - sections:index-text
  * 5. Station       - structured_data.text is stored, over 5,000 refused
@@ -112,18 +113,31 @@ class TextSearchTest extends TestCase
                 ->where('pages.items.0.id', $match->id));
     }
 
-    public function test_the_page_title_saved_name_and_meta_description_are_searched(): void
+    public function test_the_page_title_and_saved_name_are_searched_but_not_the_meta(): void
     {
         // Arrange
-        $byMeta = $this->publishedPage(['meta_description' => 'Accept payments online in minutes.']);
+        $byTitle = $this->publishedPage(['title' => 'Payments for platforms']);
         $byOriginal = $this->publishedPage(['original_title' => 'Checkout for marketplaces']);
-        $this->publishedPage();
+        // The meta description is invisible on the page, so a match there
+        // could never be shown to the person (2026-12-12 audit).
+        $this->publishedPage(['meta_description' => 'Accept payments online in minutes.']);
 
         // Act + Assert
         $this->get('/pages?q=payments')
-            ->assertInertia(fn (Assert $page) => $page->where('pages.total', 1)->where('pages.items.0.id', $byMeta->id));
+            ->assertInertia(fn (Assert $page) => $page->where('pages.total', 1)->where('pages.items.0.id', $byTitle->id));
         $this->get('/pages?q=marketplaces')
             ->assertInertia(fn (Assert $page) => $page->where('pages.total', 1)->where('pages.items.0.id', $byOriginal->id));
+    }
+
+    public function test_the_website_description_does_not_bring_along_its_pages(): void
+    {
+        // Arrange: a site whose description says "pricing", with a page
+        // that never says it.
+        $website = Website::factory()->published()->create(['description' => 'Online pricing for every business']);
+        $this->publishedSection($this->publishedPage(website: $website), ['title' => null, 'description' => null, 'structured_data' => ['text' => 'Welcome']]);
+
+        // Act + Assert
+        $this->get('/pages?q=pricing')->assertInertia(fn (Assert $page) => $page->where('pages.total', 0));
     }
 
     public function test_hidden_and_unpublished_sections_are_never_found(): void
@@ -169,7 +183,9 @@ class TextSearchTest extends TestCase
             ->assertInertia(fn (Assert $inertia) => $inertia
                 ->where('pages.items.0.match.section', 'pricing')
                 ->where('pages.items.0.match.snippet', 'Usage based billing for teams')
-                ->where('pages.items.0.url', fn (string $url) => str_ends_with($url, '#pricing')));
+                ->where('pages.items.0.match.count', 2)
+                ->where('pages.items.0.match.reason', 'sections')
+                ->where('pages.items.0.url', fn (string $url) => str_ends_with($url, '?q=billing#pricing')));
 
         $this->getJson('/search/preview?q=billing')
             ->assertJsonPath('items.0.match.section', 'pricing');

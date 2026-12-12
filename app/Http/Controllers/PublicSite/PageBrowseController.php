@@ -4,13 +4,14 @@
  * PageBrowseController
  *
  * The page browse list at /pages and /pages/{page-type} (spec 002, US1).
- * Only publicly visible pages, 24 per page, newest first, with the top
- * filter bar.
+ * Only publicly visible pages, 24 per page, newest first or A to Z
+ * (?sort=az), with the top filter bar.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. __invoke() - filter, paginate, render
- * 2. seo()      - title, description, canonical, noindex, breadcrumbs
+ * 1. __invoke() - filter, sort, paginate, render
+ * 2. sorted()   - Newest (default) or A to Z
+ * 3. seo()      - title, description, canonical, noindex, breadcrumbs
  * ---------------------------------------------------------
  *
  * @see App\Services\PublicSite\BrowseFilters
@@ -25,8 +26,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\PageCardPresenter;
 use App\Models\Page;
 use App\Models\PageType;
+use App\Models\Website;
 use App\Services\PublicSite\BrowseFilters;
-use App\Services\PublicSite\SectionTextSearch;
+use App\Services\PublicSite\MatchingSections;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
@@ -46,22 +49,23 @@ class PageBrowseController extends Controller
         // ignored, so the cards fall back to their default device.
         $device = Device::tryFrom(is_string($request->query('device')) ? $request->query('device') : '');
 
+        $sort = $request->query('sort') === 'az' ? 'az' : 'newest';
+
         /** @var LengthAwarePaginator<int, Page> $paginator */
-        $paginator = $filters->apply($filters->baseQuery())
+        $paginator = $this->sorted($filters->apply($filters->baseQuery()), $sort)
             ->with(['website.industry', 'pageType'])
-            ->orderByDesc('pages.published_at')
-            ->orderByDesc('pages.id')
             ->paginate((int) config('uigarage.public.per_page'))
             ->withQueryString();
 
-        // With ?q=, each card opens on the first section that says it.
-        $matches = $filters->search !== null
-            ? SectionTextSearch::firstMatches($paginator->getCollection()->modelKeys(), $filters->search)
-            : [];
+        // With a section filter (words, section type, color, keyword), each
+        // card opens on the first section that matched and the page view
+        // marks every one.
+        $matches = MatchingSections::forPages($paginator->getCollection()->modelKeys(), $filters);
+        $linkQuery = MatchingSections::applies($filters) || $device ? MatchingSections::linkQuery($filters, $device) : '';
 
         return Inertia::render('pages/index', [
             'pages' => [
-                'items' => $paginator->getCollection()->map(fn (Page $page) => PageCardPresenter::present($page, $device, $matches[$page->id] ?? null))->values()->all(),
+                'items' => $paginator->getCollection()->map(fn (Page $page) => PageCardPresenter::present($page, $device, $matches[$page->id] ?? null, $linkQuery))->values()->all(),
                 'total' => $paginator->total(),
                 'currentPage' => $paginator->currentPage(),
                 'lastPage' => $paginator->lastPage(),
@@ -75,12 +79,34 @@ class PageBrowseController extends Controller
             ],
             'search' => $filters->search,
             'device' => $device?->value,
+            'sort' => $sort,
             'seo' => $this->seo($pageType, $filters, $paginator),
         ]);
     }
 
     // ──────────────────────────────────────────────
-    // 2. seo()
+    // 2. sorted()
+    // ──────────────────────────────────────────────
+    // A to Z goes by website name, then page title, so a site's pages stay
+    // together. The id breaks ties, so pagination never repeats a card.
+    /**
+     * @param  Builder<Page>  $query
+     * @return Builder<Page>
+     */
+    private function sorted(Builder $query, string $sort): Builder
+    {
+        if ($sort === 'az') {
+            return $query
+                ->orderBy(Website::query()->select('name')->whereColumn('websites.id', 'pages.website_id'))
+                ->orderBy('pages.title')
+                ->orderBy('pages.id');
+        }
+
+        return $query->orderByDesc('pages.published_at')->orderByDesc('pages.id');
+    }
+
+    // ──────────────────────────────────────────────
+    // 3. seo()
     // ──────────────────────────────────────────────
     // Thin lists and any filtered view are noindex, so search engines
     // only see lists worth landing on. Page 2+ keeps its page number in
