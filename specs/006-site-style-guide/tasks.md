@@ -78,7 +78,7 @@
 
 - [x] T037 [US5] `FontController` (`/fonts/{font}`, 404 rules, noindex under 3, 24 per page) + `pages/fonts/show.tsx`; tests
 - [x] T038 [US5] Guide links: font names → `/fonts/{slug}`, colours → `/sites?color={bucket}`; Vitest
-- [ ] T039 [US5] (Open: the app has no sitemap yet. Add font pages when the sitemap is built.) Sitemap lists indexable font pages; test
+- [x] T039 [US5] `/sitemap.xml` (SitemapUrls + SitemapController, cached 1 h) lists home, lists over the index threshold, websites, public pages, style guides when the flag is public, and font pages used by 3+ websites; `/robots.txt` is now a route naming it; test `tests/Feature/PublicSite/SitemapTest.php`
 
 ## Phase 8: Polish (each PR)
 
