@@ -13,12 +13,14 @@
  * 2. TopBar       - logo, nav, search trigger, Pro badge or Pricing, account link
  * ---------------------------------------------------------
  *
+ * Uses: AppLogoIcon for the logo mark in the top bar
  * Used by: app.tsx for home, pages/* and sites/*
  */
 
 import { Link, usePage } from '@inertiajs/react';
 import { Bookmark } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import AppLogoIcon from '@/components/app-logo-icon';
 import { useFlag } from '@/lib/feature-flags';
 import GlobalSearchProvider, {
     SearchTrigger,
@@ -117,8 +119,11 @@ function TopBar() {
                 <Link
                     href="/"
                     aria-label="UI Garage home"
-                    className="rounded-pill text-h3 text-ink"
+                    className="flex items-center gap-1.5 rounded-pill text-h3 text-ink"
                 >
+                    {/* The mark sits left of the wordmark and scales with
+                        the type, so the pair stays balanced on phones. */}
+                    <AppLogoIcon className="size-[1.25em] shrink-0" />
                     UIGarage
                 </Link>
                 <nav
