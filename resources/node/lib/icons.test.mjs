@@ -7,6 +7,7 @@
  * 1. iconCandidates()     - link tags, apple touch icon, SVG, manifest URL
  * 2. manifestCandidates() - sizes and relative paths
  * 3. rankCandidates()     - biggest first, ICO last, no duplicates
+ * 4. readUpTo()           - keeps the top of a big page
  * ---------------------------------------------------------
  */
 
@@ -15,6 +16,7 @@ import {
     iconCandidates,
     manifestCandidates,
     rankCandidates,
+    readUpTo,
 } from './icons.mjs';
 
 // ──────────────────────────────────────────────
@@ -115,5 +117,34 @@ describe('rankCandidates', () => {
             'https://a.test/32.png',
             'https://a.test/favicon.ico',
         ]);
+    });
+});
+
+// ──────────────────────────────────────────────
+// 4. readUpTo()
+// ──────────────────────────────────────────────
+describe('readUpTo', () => {
+    const streamOf = (...parts) =>
+        new ReadableStream({
+            start(controller) {
+                parts.forEach((part) =>
+                    controller.enqueue(new TextEncoder().encode(part)),
+                );
+                controller.close();
+            },
+        });
+
+    it('keeps the head of a page bigger than the cap', async () => {
+        const head = '<head><link rel="icon" href="/i.png"></head>';
+        const buffer = await readUpTo(streamOf(head, 'x'.repeat(100)), 50);
+
+        expect(buffer.length).toBe(50);
+        expect(buffer.toString()).toContain('rel="icon"');
+    });
+
+    it('returns a small page whole', async () => {
+        const buffer = await readUpTo(streamOf('<head>', '</head>'), 1000);
+
+        expect(buffer.toString()).toBe('<head></head>');
     });
 });
