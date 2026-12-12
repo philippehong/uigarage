@@ -42,14 +42,14 @@ Recommended defaults (Claude, 2026-12-12). Each is easy to change before code st
 - Q: What happens to collections of people who had Pro? → A: Nothing to migrate. Billing was still behind the staff-only `pro-billing` flag, so there are no paying members yet. The "locked collection" state from spec 009 is removed.
 - Q: New Stripe prices? → A: Yes. Philippe creates two new prices in Stripe ($8 monthly, $39 yearly) and sets `STRIPE_PRICE_PRO_MONTHLY` and `STRIPE_PRICE_PRO_YEARLY`. Display amounts in `config/billing.php` change to 8 and 39.
 - Q: Do we name competitors on the pricing page? → A: No names. One line: "Most design libraries charge $100+ a year for MCP. UI Garage Pro is $39."
-- Q: Which landing pages do we add for SEO? → A: Clean URLs for one filter at a time, as decided on 2026-12-10: page type (exists), industry, style and font (exists). Combinations stay query strings with noindex. Section type landing pages ("Best pricing table examples") are NOT added, because sections are anchors on pages (decided 2026-12-10). See open question 1.
+- Q: Which landing pages do we add for SEO? → A: Clean URLs for one filter at a time, as decided on 2026-12-10: page type (exists), industry, style, font (exists), and section type (US7, Philippe 2026-12-12). Combinations stay query strings with noindex.
 - Q: How do we push people to Cromojo and Raw Studio? → A: One quiet card on page views and style guides ("Is your page converting? Test it with Cromojo" and "Want a page like this? Raw Studio designs it"), a "Made by Raw Studio" line in the footer, and UTM tags on every link so Cromojo shows which pages send visitors.
 - Q: Do we track this? → A: Yes. The Cromojo tracking script goes on UI Garage's public pages, so we measure traffic, Copy prompt clicks and outbound clicks in our own product.
 
-### Open questions for Philippe
+Answered by Philippe (2026-12-12):
 
-1. Section type landing pages ("Best hero section examples" listing heroes from many sites, each linking to its page anchor) would be strong for search. They bring back a light version of the section hub you removed on 2026-12-10. Add them as US7, or keep them out?
-2. Should guests see a "Sign up to save" prompt after 3 Copy prompt clicks, or never?
+- Q: Section type landing pages ("Best hero section examples")? → A: Yes, for every section type (US7).
+- Q: Nudge guests to sign up after a few Copy prompt clicks? → A: No nudge. An account is needed only to save. Guests who press Save get "Sign in to save".
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -152,6 +152,26 @@ UI Garage visitors discover Philippe's other products at the right moment, and w
 2. **Given** any link to Cromojo or Raw Studio, **When** it is clicked, **Then** it carries `utm_source=uigarage&utm_medium=referral&utm_campaign={card|footer}&utm_content={page type}`.
 3. **Given** the public layout, **When** it renders in production, **Then** the Cromojo tracking script loads (site id from `.env`, off when empty, off for staff).
 
+---
+
+### User Story 7 - Section type examples pages (Priority: P1)
+
+Someone searching "pricing table examples" lands on a UI Garage page listing pricing tables from many sites.
+
+**Why this priority**: Section names are what designers and AI answers search for. Philippe asked for one page per section type (2026-12-12).
+
+**Independent Test**: `/sections/pricing-table` lists pricing table crops from published pages, each linking to `/sites/{website}/{page}#{section}`. It has a unique title ("Pricing table examples from real websites"), an intro, JSON-LD and a sitemap entry.
+
+**Acceptance Scenarios**:
+
+1. **Given** a section type with 3+ published sections, **When** someone opens `/sections/{type}`, **Then** they see a grid of section images (one device at a time, desktop first), each card naming the site and linking to the page anchor.
+2. **Given** a section type with 1 or 2 published sections, **When** it opens, **Then** it renders with `noindex, follow`. With 0, it answers 404.
+3. **Given** a section card, **When** someone presses Copy prompt on it, **Then** it works as on the page view.
+4. **Given** `/sections`, **When** it opens, **Then** it lists every section type with a count and one preview image, grouped by parent type.
+5. **Given** industry or style filters as query strings, **When** applied, **Then** results narrow and the page is noindex with a canonical to the plain URL.
+
+This is a browse page only. Sections still have no page of their own: the card always opens the page view at the anchor (decision 2026-12-10 stands).
+
 ### Edge Cases
 
 - Guest presses Copy prompt on a section without structured data (old captures): the prompt still copies with the image and title; no error.
@@ -213,6 +233,12 @@ UI Garage visitors discover Philippe's other products at the right moment, and w
 - **FR-026**: The public footer MUST carry "Made by Raw Studio" and a Cromojo link, both with UTM tags.
 - **FR-027**: The Cromojo tracking script MUST load on public pages when `CROMOJO_SITE_ID` is set, never for staff, never in tests.
 
+**Section type pages (US7)**
+
+- **FR-030**: The system MUST add `/sections` (all types, grouped, with counts) and `/sections/{sectionType:slug}` (grid of published sections, 24 per page, desktop first with a device switch), reusing the existing card and Copy prompt components.
+- **FR-031**: Section type pages MUST be indexable at 3+ published sections, noindex at 1 or 2, 404 at 0, and MUST appear in the sitemap and llms.txt.
+- **FR-032**: Each card MUST link to the page view anchor; no per-section URL is added.
+
 **All stories**
 
 - **FR-028**: Every changed page follows DESIGN.md, in light and dark, at 320 to 1440 px. The cross-promo card gets a mockup first, using Philippe's design skills (Hallmark, then the Emil Kowalski skills, then review-animations).
@@ -239,4 +265,4 @@ No new tables. Changes are to who may use existing features, plus new routes tha
 - Philippe creates the two new Stripe prices and an IndexNow key, and sets `CROMOJO_SITE_ID`, before launch.
 - Cromojo's tracking script and its outbound click tracking already exist.
 - The existing TLDR descriptions (PR #28) and page meta (PR #45) are good enough to build summaries, alt text and llms.txt from.
-- One PR per user story, in this order: US1, US2, US4, US5, US6, US3. The skill comes last because it needs real MCP use to write well.
+- One PR per user story, in this order: US1, US2, US4, US7, US5, US6, US3. US7 comes before US5 so llms.txt can list the section type pages. The skill comes last because it needs real MCP use to write well.

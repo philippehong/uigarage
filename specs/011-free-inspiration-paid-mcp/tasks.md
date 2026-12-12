@@ -26,6 +26,10 @@ One PR per phase, merged before the next starts. Every task ships with its test.
 - [ ] T017 Sitemap: landing pages, image entries, lastmod, cache cleared on publish. Test.
 - [ ] T018 `PingIndexNowJob` on publish/unpublish (timeout 15, retry 2, `failed()` logs). Test with Http::fake.
 
+## Phase 3b: US7 section type pages (PR 3b, `feature/section-type-pages`)
+- [ ] T029 `SectionTypeController` + `pages/sections/index.tsx` and `show.tsx` (grid, device switch, Copy prompt, 24 per page). Test: 404 at 0, noindex under 3, links to anchors.
+- [ ] T030 Sitemap + JSON-LD for section type pages. Test.
+
 ## Phase 4: US5 AI answers (PR 4, `feature/ai-search-visibility`)
 - [ ] T019 `/llms.txt` (built from data, cached). Test.
 - [ ] T020 Markdown twin `/sites/{website}/{page}.md` + `Link` canonical header. Test: content type, 404 unpublished.
