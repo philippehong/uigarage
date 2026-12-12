@@ -42,6 +42,6 @@ One PR per phase, merged before the next starts. Every task ships with its test.
 - [ ] T025 Cromojo script in public layout (`CROMOJO_SITE_ID`, off for staff and tests). Test.
 
 ## Phase 6: US3 skill (PR 6, `feature/agent-skill`)
-- [ ] T026 `resources/skills/uigarage-design-research/` SKILL.md + tools reference.
-- [ ] T027 `GET /mcp-setup/skill` zip for Pro; download button on MCP setup. Test: Pro 200, free 403, tool names match server.
-- [ ] T028 Try it in Claude Code against local MCP; note results in the PR.
+- [x] T026 `resources/skills/uigarage-design-research/` SKILL.md + tools reference.
+- [x] T027 `GET /mcp-setup/skill` zip for Pro; download button on MCP setup. Test: Pro 200, free 403, tool names match server.
+- [ ] T028 Try it in Claude Code against local MCP; note results in the PR. (needs a real OAuth sign-in: Philippe tries it on his Mac)

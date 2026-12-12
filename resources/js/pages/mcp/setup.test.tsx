@@ -54,6 +54,11 @@ describe('McpSetup', () => {
             screen.getAllByText('https://uigarage.net/mcp').length,
         ).toBeGreaterThan(0);
         expect(screen.queryByText('MCP comes with Pro')).toBeNull();
+        expect(
+            screen
+                .getByRole('link', { name: 'Download skill' })
+                .getAttribute('href'),
+        ).toBe('/mcp-setup/skill');
     });
 
     it('asks a free member to start Pro', () => {
@@ -71,6 +76,11 @@ describe('McpSetup', () => {
                 .getByRole('link', { name: 'Start Pro' })
                 .getAttribute('href'),
         ).toBe('/pricing');
+        // The skill is Pro only, like the tools.
+        expect(
+            screen.queryByRole('link', { name: 'Download skill' }),
+        ).toBeNull();
+        expect(screen.getByText('Comes with Pro')).toBeTruthy();
     });
 
     // ──────────────────────────────────────────────
