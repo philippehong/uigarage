@@ -1,7 +1,7 @@
 /**
  * FilterBar
  *
- * The browse filter bar for /pages and /sites, as approved in the Hub
+ * The browse filter bar for /pages, /sites and /sections, as approved in the Hub
  * design (2026-12-10, rebuilt after the 2026-12-12 audit): one bar with
  * the device switch, the "Says" pill of a word search, one pill per
  * category (Section type first) and "Search all filters" on the right.
@@ -24,6 +24,7 @@
  * 6. pillLabel()    - "Color", "Color: Blue", "Color: Blue +2"
  * 7. groupOptions() - industries under their parent, fonts under their source
  * 8. StatusLine     - count, removable tags, Clear all, sort
+ * 9. nounFor()      - site, page or section
  * ---------------------------------------------------------
  *
  * Dependencies: ui/popover (Radix), filter-sheet, global-search provider,
@@ -83,9 +84,9 @@ type FilterBarProps = {
     total: number;
     target?: BrowseTarget;
     // The search text, kept in every filter link. On /sites it searches
-    // websites, on /pages the words in screenshots (spec 005).
+    // websites, on /pages and /sections the words in screenshots (spec 005).
     search?: string | null;
-    // The device the cards show, kept on /pages.
+    // The device the cards show, kept on /pages and /sections.
     device?: Device | null;
     // The /pages order. /sites has no sort, so it passes nothing.
     sort?: BrowseSort | null;
@@ -215,12 +216,13 @@ export default function FilterBar({
         });
     }
 
+    // /pages and /sections show screenshots, so they have a device and
+    // a word search. /sites searches websites by name instead.
+    const showsScreens = target !== 'sites';
     const hasPicks =
         FILTER_ORDER.some((name) => (active[name] ?? []).length > 0) ||
-        (target === 'pages' && Boolean(search));
-    // Only /pages shows screenshots, so only it has a device and words.
-    const onPages = target === 'pages';
-    const wordSearch = onPages ? search : null;
+        (showsScreens && Boolean(search));
+    const wordSearch = showsScreens ? search : null;
 
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -229,7 +231,7 @@ export default function FilterBar({
                 <FilterSheet
                     categories={categories}
                     total={total}
-                    noun={target === 'sites' ? 'site' : 'page'}
+                    noun={nounFor(target)}
                     clearHref={
                         hasPicks
                             ? clearHref(
@@ -249,9 +251,10 @@ export default function FilterBar({
                 className="hidden items-center gap-2 rounded-[28px] border border-line bg-surface p-2 shadow-rest md:flex"
             >
                 <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto whitespace-nowrap">
-                    {onPages ? (
+                    {showsScreens ? (
                         <>
                             <DeviceSwitch
+                                target={target}
                                 filters={filters}
                                 search={search}
                                 device={device}
@@ -323,11 +326,13 @@ const DEVICES: { key: Device; label: string; icon: LucideIcon }[] = [
 ];
 
 function DeviceSwitch({
+    target,
     filters,
     search,
     device,
     sort,
 }: {
+    target: BrowseTarget;
     filters: BrowseFilters;
     search: string | null;
     device: Device | null;
@@ -348,7 +353,7 @@ function DeviceSwitch({
                     <Link
                         key={item.key}
                         href={buildHref(
-                            'pages',
+                            target,
                             stateOf(
                                 filters.active,
                                 search,
@@ -613,8 +618,8 @@ function StatusLine({
             label: item.name,
         })),
     );
-    const noun = target === 'sites' ? 'site' : 'page';
-    const wordTag = target === 'pages' && search ? search : null;
+    const noun = nounFor(target);
+    const wordTag = target !== 'sites' && search ? search : null;
     const keepSearch = target === 'sites' ? search : null;
 
     return (
@@ -727,4 +732,16 @@ function SortLinks({
             ))}
         </nav>
     );
+}
+
+// ──────────────────────────────────────────────
+// 9. nounFor()
+// ──────────────────────────────────────────────
+// What the result count counts: "12 sites", "40 pages", "96 sections".
+function nounFor(target: BrowseTarget): string {
+    return target === 'sites'
+        ? 'site'
+        : target === 'sections'
+          ? 'section'
+          : 'page';
 }

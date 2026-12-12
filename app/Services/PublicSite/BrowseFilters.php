@@ -147,11 +147,14 @@ class BrowseFilters
     // ──────────────────────────────────────────────
     // 1b. pin()
     // ──────────────────────────────────────────────
-    // An industry or style taken from the path (/industries/fintech,
-    // /styles/minimal, spec 011) counts as picked but not as a query
+    // An industry, style or section type taken from the path
+    // (/industries/fintech, /styles/minimal, /sections/hero, spec 011) counts as picked but not as a query
     // filter, so the landing page itself stays indexable.
-    public function pin(Industry|Style $term): self
+    public function pin(Industry|Style|SectionType $term): self
     {
+        if ($term instanceof SectionType && ! $this->sectionTypes->contains($term)) {
+            $this->sectionTypes->prepend($term);
+        }
         if ($term instanceof Industry && ! $this->industries->contains($term)) {
             $this->industries->prepend($term);
         }
@@ -188,24 +191,29 @@ class BrowseFilters
     // websites are tagged with the precise child. A page has a style when
     // its website or one of its visible sections is tagged with it. Colors
     // only exist on sections. The search is applySearch(). `$except` leaves one category out,
-    // for that category's own counts.
+    // for that category's own counts. The Sections list (SectionBrowse)
+    // passes a list: it applies the section-level categories and the
+    // search to the sections themselves, so they are left out here.
     /**
      * @param  Builder<Page>  $query
+     * @param  string|list<string>|null  $except
      * @return Builder<Page>
      */
-    public function apply(Builder $query, ?string $except = null): Builder
+    public function apply(Builder $query, string|array|null $except = null): Builder
     {
-        if ($this->types->isNotEmpty() && $except !== 'type') {
+        $skip = is_array($except) ? $except : [$except];
+
+        if ($this->types->isNotEmpty() && ! in_array('type', $skip, true)) {
             $query->whereIn('pages.page_type_id', $this->types->modelKeys());
         }
 
-        if ($this->industries->isNotEmpty() && $except !== 'industry') {
+        if ($this->industries->isNotEmpty() && ! in_array('industry', $skip, true)) {
             $ids = Industry::query()->whereIn('parent_id', $this->industries->modelKeys())->pluck('id')
                 ->merge($this->industries->modelKeys())->unique()->values()->all();
             $query->whereHas('website', fn (Builder $website) => $website->whereIn('industry_id', $ids));
         }
 
-        if ($this->styles->isNotEmpty() && $except !== 'style') {
+        if ($this->styles->isNotEmpty() && ! in_array('style', $skip, true)) {
             $styleIds = $this->styles->modelKeys();
             $query->where(fn (Builder $either) => $either
                 ->whereHas('website.styles', fn (Builder $style) => $style->whereIn('styles.id', $styleIds))
@@ -213,37 +221,37 @@ class BrowseFilters
                     ->whereHas('styles', fn (Builder $style) => $style->whereIn('styles.id', $styleIds))));
         }
 
-        if ($this->colors->isNotEmpty() && $except !== 'color') {
+        if ($this->colors->isNotEmpty() && ! in_array('color', $skip, true)) {
             $colorIds = $this->colors->modelKeys();
             $query->whereHas('sections', fn (Builder $section) => $section->publiclyVisible()
                 ->whereHas('colorBuckets', fn (Builder $bucket) => $bucket->whereIn('color_buckets.id', $colorIds)));
         }
 
         // Fonts are stored per page by the capture (spec 006).
-        if ($this->fonts->isNotEmpty() && $except !== 'font') {
+        if ($this->fonts->isNotEmpty() && ! in_array('font', $skip, true)) {
             $fontIds = $this->fonts->modelKeys();
             $query->whereHas('fonts', fn (Builder $font) => $font->whereIn('fonts.id', $fontIds));
         }
 
-        if ($this->websites->isNotEmpty() && $except !== 'site') {
+        if ($this->websites->isNotEmpty() && ! in_array('site', $skip, true)) {
             $query->whereIn('pages.website_id', $this->websites->modelKeys());
         }
 
         // Section types and keywords live on sections, so a page matches
         // when one of its visible sections has them.
-        if ($this->sectionTypes->isNotEmpty() && $except !== 'section') {
+        if ($this->sectionTypes->isNotEmpty() && ! in_array('section', $skip, true)) {
             $typeIds = $this->sectionTypes->modelKeys();
             $query->whereHas('sections', fn (Builder $section) => $section->publiclyVisible()
                 ->whereIn('sections.section_type_id', $typeIds));
         }
 
-        if ($this->keywords->isNotEmpty() && $except !== 'keyword') {
+        if ($this->keywords->isNotEmpty() && ! in_array('keyword', $skip, true)) {
             $keywordIds = $this->keywords->modelKeys();
             $query->whereHas('sections', fn (Builder $section) => $section->publiclyVisible()
                 ->whereHas('keywords', fn (Builder $keyword) => $keyword->whereIn('keywords.id', $keywordIds)));
         }
 
-        if ($this->search !== null) {
+        if ($this->search !== null && ! in_array('search', $skip, true)) {
             $this->applySearch($query, $this->search);
         }
 

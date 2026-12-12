@@ -1,20 +1,19 @@
 /**
- * Section type pages tests (spec 011, US7)
+ * Sections list tests (spec 011, US7, rebuilt 2026-12-12 to match the
+ * Pages and Sites lists)
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Fixtures        - seo, a type summary, a section example
- * 2. SectionsIndex   - groups, counts, links
- * 3. SectionTypeShow - device switch, cards, Copy prompt
+ * 1. Fixtures       - seo, filters, a section example
+ * 2. SectionsIndex  - filter bar, device links, cards, empty state
  * ---------------------------------------------------------
  */
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SectionsIndex from '@/pages/sections/index';
-import SectionTypeShow from '@/pages/sections/show';
-import type { SectionExample } from '@/pages/sections/show';
-import type { Seo } from '@/types/public';
+import type { SectionExample } from '@/pages/sections/index';
+import type { BrowseFilters, Seo } from '@/types/public';
 
 vi.mock('@/components/public/seo', () => ({ default: () => null }));
 
@@ -88,51 +87,44 @@ const page = {
     nextUrl: null,
 };
 
+const filters: BrowseFilters = {
+    active: {
+        type: [],
+        industry: [],
+        style: [],
+        color: [],
+        font: [],
+        site: [],
+        section: [{ slug: 'pricing-table', name: 'Pricing table' }],
+        keyword: [],
+    },
+    options: {
+        industries: [],
+        styles: [],
+        colors: [],
+        fonts: [],
+        sections: [
+            {
+                slug: 'pricing-table',
+                name: 'Pricing table',
+                group: 'Commerce',
+                count: 3,
+            },
+            { slug: 'hero', name: 'Hero', group: 'Intro', count: 5 },
+        ],
+    },
+    types: [],
+};
+
 // ──────────────────────────────────────────────
 // 2. SectionsIndex
 // ──────────────────────────────────────────────
 describe('SectionsIndex', () => {
-    it('lists each group with its types and counts', () => {
+    it('uses the shared filter bar and links devices on the type path', () => {
         render(
             <SectionsIndex
-                seo={{ ...seo, breadcrumbs: [{ label: 'Home', href: '/' }] }}
-                groups={[
-                    {
-                        name: 'Commerce',
-                        types: [
-                            {
-                                name: 'Pricing table',
-                                slug: 'pricing-table',
-                                href: '/sections/pricing-table',
-                                count: 3,
-                                image: null,
-                            },
-                        ],
-                    },
-                ]}
-            />,
-        );
-
-        expect(screen.getByRole('heading', { name: 'Commerce' })).toBeTruthy();
-        expect(
-            screen
-                .getByRole('link', { name: /Pricing table\s*3 examples/ })
-                .getAttribute('href'),
-        ).toBe('/sections/pricing-table');
-    });
-});
-
-// ──────────────────────────────────────────────
-// 3. SectionTypeShow
-// ──────────────────────────────────────────────
-describe('SectionTypeShow', () => {
-    it('shows the device switch and a card that links into its page', () => {
-        render(
-            <SectionTypeShow
-                type={{ name: 'Pricing table', slug: 'pricing-table' }}
-                device="desktop"
-                devices={['desktop', 'tablet', 'mobile']}
                 sections={{ ...page, items: [example] }}
+                filters={filters}
                 seo={seo}
             />,
         );
@@ -140,14 +132,27 @@ describe('SectionTypeShow', () => {
         expect(
             screen.getByRole('heading', { level: 1, name: seo.heading }),
         ).toBeTruthy();
-        expect(
-            screen
-                .getByRole('link', { name: 'Desktop' })
-                .getAttribute('aria-current'),
-        ).toBe('page');
+        expect(screen.getByRole('toolbar', { name: 'Filters' })).toBeTruthy();
+        expect(screen.getByText('1 section')).toBeTruthy();
         expect(
             screen.getByRole('link', { name: 'Mobile' }).getAttribute('href'),
         ).toBe('/sections/pricing-table?device=mobile');
+        expect(
+            screen
+                .getByRole('link', { name: 'Remove Pricing table' })
+                .getAttribute('href'),
+        ).toBe('/sections');
+    });
+
+    it('shows cards that link into their page with Copy prompt', () => {
+        render(
+            <SectionsIndex
+                sections={{ ...page, items: [example] }}
+                filters={filters}
+                seo={seo}
+            />,
+        );
+
         expect(
             screen
                 .getByRole('img', { name: 'Plans section from Stripe' })
@@ -161,19 +166,23 @@ describe('SectionTypeShow', () => {
         ).toBeTruthy();
     });
 
-    it('says so when a device has no captures', () => {
+    it('offers to clear filters when nothing matches', () => {
         render(
-            <SectionTypeShow
-                type={{ name: 'Pricing table', slug: 'pricing-table' }}
-                device="mobile"
-                devices={['desktop', 'tablet', 'mobile']}
+            <SectionsIndex
                 sections={{ ...page, total: 0, items: [] }}
+                filters={filters}
                 seo={seo}
+                device="mobile"
             />,
         );
 
         expect(
-            screen.getByText(/No mobile captures of this section yet/),
+            screen.getByText('No sections match these filters.'),
         ).toBeTruthy();
+        expect(
+            screen
+                .getByRole('link', { name: 'Show all sections' })
+                .getAttribute('href'),
+        ).toBe('/sections?device=mobile');
     });
 });

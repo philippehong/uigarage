@@ -3,22 +3,24 @@
 /**
  * SectionTypeController
  *
- * Section type pages for search (spec 011, US7): /sections lists every
- * section type with public examples, grouped, and /sections/{type} shows
- * real examples of one type ("pricing table examples"), 24 per page, with
- * a device switch and Copy prompt on every card.
+ * The Sections list (spec 011, US7, rebuilt 2026-12-12 to match Pages and
+ * Sites): /sections lists every public section as a card, with the same
+ * filter bar, device switch, word search and pagination as /pages.
+ * /sections/{type} is the same list with one section type picked from
+ * the path ("pricing table examples"), a real landing page for search.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. index()     - groups of types with a count and a preview image
- * 2. show()      - one type's sections, newest first, one device
+ * 1. index()     - every section type
+ *    show()      - one type, pinned from the path
+ *    render()    - filter, paginate, render
+ *    hasPublicSection() - the 404 check
  * 3. card()      - one section as a card
  * 4. seo()       - title, intro, canonical, noindex, breadcrumbs
- * 5. visible()   - public sections on public pages
  * ---------------------------------------------------------
  *
- * @see resources/js/pages/sections/index.tsx
- * @see resources/js/pages/sections/show.tsx
+ * @see App\Services\PublicSite\SectionBrowse  - the section filters and counts
+ * @see resources/js/pages/sections/index.tsx  - the page
  * @see App\Http\Presenters\SectionCopyPayload - the Copy prompt data
  */
 
@@ -31,9 +33,9 @@ use App\Http\Presenters\PublicImage;
 use App\Http\Presenters\SectionCopyPayload;
 use App\Models\Section;
 use App\Models\SectionType;
-use App\Models\SectionTypeGroup;
+use App\Services\PublicSite\BrowseFilters;
+use App\Services\PublicSite\SectionBrowse;
 use App\Support\AltText;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
@@ -42,95 +44,69 @@ use Inertia\Response;
 class SectionTypeController extends Controller
 {
     // ──────────────────────────────────────────────
-    // 1. index()
+    // 1. index() and show()
     // ──────────────────────────────────────────────
-    // A type with no public section is left out, and so is a group left
-    // empty. The preview is the newest desktop crop of the type.
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $counts = $this->visible()
-            ->selectRaw('sections.section_type_id, COUNT(*) as total, MAX(sections.id) as newest_id')
-            ->groupBy('sections.section_type_id')
-            ->get()
-            ->keyBy('section_type_id');
-
-        $previews = Section::query()->whereIn('id', $counts->pluck('newest_id'))->get()->keyBy('section_type_id');
-
-        $groups = SectionTypeGroup::query()
-            ->with(['types' => fn ($types) => $types->orderBy('position')])
-            ->orderBy('position')
-            ->get()
-            ->map(fn (SectionTypeGroup $group) => [
-                'name' => $group->name,
-                'types' => $group->types
-                    ->filter(fn (SectionType $type) => $counts->has($type->id))
-                    ->map(fn (SectionType $type) => [
-                        'name' => $type->name,
-                        'slug' => $type->slug,
-                        'href' => route('sections.show', ['sectionType' => $type->slug]),
-                        'count' => (int) $counts[$type->id]->getAttribute('total'),
-                        'image' => $this->preview($previews->get($type->id)),
-                    ])
-                    ->values()
-                    ->all(),
-            ])
-            ->filter(fn (array $group) => $group['types'] !== [])
-            ->values()
-            ->all();
-
-        return Inertia::render('sections/index', [
-            'groups' => $groups,
-            'seo' => [
-                'title' => 'Website section examples by type',
-                'description' => 'Real website sections from live sites, sorted by type: heroes, pricing tables, footers and more. Free to browse, download and copy as a prompt.',
-                'canonical' => route('sections.index'),
-                'noindex' => $groups === [],
-                'image' => null,
-                'breadcrumbs' => [
-                    ['label' => 'Home', 'href' => route('home')],
-                    ['label' => 'Sections', 'href' => null],
-                ],
-            ],
-        ]);
+        return $this->render($request, null);
     }
 
-    // ──────────────────────────────────────────────
-    // 2. show()
-    // ──────────────────────────────────────────────
-    // Desktop first. ?device=mobile shows phone crops, which only the
-    // sections captured on that device have. A type with no public
-    // section is a 404, never a thin empty page.
+    // A type with no public section at all is a 404, never a thin empty
+    // landing page. Filters that leave nothing show the empty state.
     public function show(Request $request, SectionType $sectionType): Response
     {
-        $device = Device::tryFrom(is_string($request->query('device')) ? $request->query('device') : '') ?? Device::Desktop;
+        abort_unless($this->hasPublicSection($sectionType), 404);
 
-        $paginator = $this->visible()
-            ->where('sections.section_type_id', $sectionType->id)
-            ->whereNotNull("sections.boxes->{$device->value}")
-            ->select('sections.*')
+        return $this->render($request, $sectionType);
+    }
+
+    // Desktop first. ?device=tablet|mobile shows those crops instead, so
+    // only sections captured on that device are listed.
+    private function render(Request $request, ?SectionType $pathType): Response
+    {
+        $device = Device::tryFrom(is_string($request->query('device')) ? $request->query('device') : '');
+        $filters = BrowseFilters::fromQuery($request);
+        if ($pathType) {
+            $filters->pin($pathType);
+        }
+        $browse = new SectionBrowse($filters, $device ?? Device::Desktop);
+
+        /** @var LengthAwarePaginator<int, Section> $paginator */
+        $paginator = $browse->query()
             ->with(['page.website', 'page.pageType', 'sectionType'])
             ->orderByDesc('sections.published_at')
             ->orderByDesc('sections.id')
             ->paginate((int) config('uigarage.public.per_page'))
             ->withQueryString();
 
-        $total = $this->visible()->where('sections.section_type_id', $sectionType->id)->count();
-        abort_if($total === 0, 404);
-
-        return Inertia::render('sections/show', [
-            'type' => ['name' => $sectionType->name, 'slug' => $sectionType->slug],
-            'device' => $device->value,
-            'devices' => array_map(fn (Device $d) => $d->value, Device::cases()),
+        return Inertia::render('sections/index', [
             'sections' => [
-                'items' => $paginator->getCollection()->map(fn (Section $section) => $this->card($section, $device))->values()->all(),
+                'items' => $paginator->getCollection()->map(fn (Section $section) => $this->card($section, $browse->device))->values()->all(),
                 'total' => $paginator->total(),
                 'currentPage' => $paginator->currentPage(),
                 'lastPage' => $paginator->lastPage(),
                 'prevUrl' => $paginator->previousPageUrl(),
                 'nextUrl' => $paginator->nextPageUrl(),
             ],
-            'seo' => $this->seo($sectionType, $device, $total, $paginator),
+            'filters' => [
+                'active' => $filters->active(),
+                'options' => $browse->options(),
+                'types' => $browse->typeOptions(),
+            ],
+            'search' => $filters->search,
+            'device' => $device?->value,
+            'seo' => $this->seo($filters, $pathType, $device, $paginator),
         ]);
+    }
+
+    // Any device counts, so a type captured only on phones still has a page.
+    private function hasPublicSection(SectionType $type): bool
+    {
+        return Section::query()
+            ->publiclyVisible()
+            ->where('section_type_id', $type->id)
+            ->whereHas('page', fn ($pages) => $pages->publiclyVisible())
+            ->exists();
     }
 
     // ──────────────────────────────────────────────
@@ -160,55 +136,41 @@ class SectionTypeController extends Controller
     // ──────────────────────────────────────────────
     // 4. seo()
     // ──────────────────────────────────────────────
-    // Indexable from 3 sections (landing_index_threshold). The device
-    // switch is a view of the same list, so it is noindex and canonical
-    // points to the desktop list.
+    // Same rules as /pages: any query filter, a device view or a thin
+    // list is noindex. A type page is indexable from 3 sections
+    // (landing_index_threshold), the full list from index_threshold.
     /**
      * @param  LengthAwarePaginator<int, Section>  $paginator
      * @return array<string, mixed>
      */
-    private function seo(SectionType $type, Device $device, int $total, LengthAwarePaginator $paginator): array
+    private function seo(BrowseFilters $filters, ?SectionType $type, ?Device $device, LengthAwarePaginator $paginator): array
     {
-        $base = route('sections.show', ['sectionType' => $type->slug]);
-        $title = "{$type->name} examples from real websites";
-        $description = "{$total} real {$type->name} sections from live websites. See how top sites design it, then download it or copy it as a prompt for Claude, ChatGPT or Cursor.";
+        $base = $type ? route('sections.show', ['sectionType' => $type->slug]) : route('sections.index');
+        $threshold = (int) config($type ? 'uigarage.public.landing_index_threshold' : 'uigarage.public.index_threshold');
+        $total = $paginator->total();
+
+        $title = $type ? "{$type->name} examples from real websites" : 'Website section examples from real sites';
+        $description = $type
+            ? "{$total} real {$type->name} sections from live websites. See how top sites design it, then download it or copy it as a prompt for Claude, ChatGPT or Cursor."
+            : 'Real website sections from live sites: heroes, pricing tables, footers and more. Filter by type, industry, style and color, then copy any section as a prompt.';
+
+        $crumbs = [
+            ['label' => 'Home', 'href' => route('home')],
+            ['label' => 'Sections', 'href' => $type ? route('sections.index') : null],
+        ];
+        if ($type) {
+            $crumbs[] = ['label' => $type->name, 'href' => null];
+        }
 
         return [
             'title' => $title,
             'description' => $description,
             'canonical' => $paginator->currentPage() > 1 ? "{$base}?page={$paginator->currentPage()}" : $base,
-            'noindex' => $device !== Device::Desktop || $total < (int) config('uigarage.public.landing_index_threshold'),
+            'noindex' => $filters->isFiltered() || ($device !== null && $device !== Device::Desktop) || $total < $threshold,
             'image' => null,
-            'heading' => $title,
-            'lede' => $description,
-            'breadcrumbs' => [
-                ['label' => 'Home', 'href' => route('home')],
-                ['label' => 'Sections', 'href' => route('sections.index')],
-                ['label' => $type->name, 'href' => null],
-            ],
+            'heading' => $type ? $title : null,
+            'lede' => $type ? $description : null,
+            'breadcrumbs' => $crumbs,
         ];
-    }
-
-    // ──────────────────────────────────────────────
-    // 5. visible()
-    // ──────────────────────────────────────────────
-    // A section is public when it is visible and its page is public.
-    /** @return Builder<Section> */
-    private function visible(): Builder
-    {
-        return Section::query()
-            ->publiclyVisible()
-            ->whereHas('page', fn (Builder $pages) => $pages->publiclyVisible());
-    }
-
-    /** @return array{src: string, width: int, height: int}|null */
-    private function preview(?Section $section): ?array
-    {
-        if ($section === null) {
-            return null;
-        }
-        $device = $section->devices()[0] ?? null;
-
-        return $device ? PublicImage::section($section, $device, 'thumb') : null;
     }
 }
