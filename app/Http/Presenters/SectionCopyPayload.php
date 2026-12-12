@@ -3,9 +3,11 @@
 /**
  * SectionCopyPayload
  *
- * The JSON a visitor copies with "Copy to AI" next to the section image
- * (spec 002, FR-010). Versioned, public data only: no storage paths, no
- * master paths, no internal ids, no review data.
+ * The section data behind "Copy prompt" (spec 002, FR-010). The browser
+ * turns it into a plain-text prompt (resources/js/lib/section-prompt.ts);
+ * people no longer copy this JSON itself (2026-12-12). Versioned, public
+ * data only: no storage paths, no master paths, no internal ids, no
+ * review data.
  *
  * Table of Contents:
  * ---------------------------------------------------------
@@ -14,7 +16,7 @@
  * ---------------------------------------------------------
  *
  * @see specs/002-page-first-browsing/contracts/copy-to-ai-payload.md
- * @see resources/js/lib/copy-to-ai.ts - puts it on the clipboard
+ * @see resources/js/lib/section-prompt.ts - turns it into the prompt
  */
 
 namespace App\Http\Presenters;

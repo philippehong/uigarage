@@ -13,8 +13,10 @@
  * ---------------------------------------------------------
  * 1. extractSection({ selectors, opts })
  *    a. Find the parts   - one or more sibling elements (merged intros)
- *    b. Helpers          - hex colours, px, boxes, visibility, styles
- *    c. Leaf builders    - text (with "lines"), button, media, illustration
+ *    b. Helpers          - hex colours (any CSS colour), px, boxes,
+ *                          visibility, styles, shadows, visible text
+ *    c. Leaf builders    - text (with "lines" and inline chips), button,
+ *                          icon link, media, illustration
  *    d. walk()           - keeps containers with layout or a surface
  *    e. Result           - { size, origin, background, tree, stats }
  * ---------------------------------------------------------
@@ -76,16 +78,14 @@ export function extractSection({ selectors, opts = {} }) {
     R.height = R.bottom - R.top;
 
     const px = (value) => Math.round(Number.parseFloat(value) || 0);
-    // rgb()/rgba() to #rrggbb, or #rrggbbaa when see-through; null when
-    // fully transparent, so "no colour" never counts as a token.
-    const hex = (color) => {
-        const match = String(color).match(
-            /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?\)/,
-        );
-        if (!match) return color === 'transparent' ? null : color;
-        const alpha = match[4] === undefined ? 1 : Number.parseFloat(match[4]);
+    // Any CSS colour to #rrggbb, or #rrggbbaa when see-through; null when
+    // fully transparent, so "no colour" never counts as a token. Modern
+    // sites use oklch()/oklab()/color(), which an AI tool reading the JSON
+    // may not understand, so those are painted on a 1px canvas and read
+    // back as plain sRGB. The canvas is made once per call.
+    const toHex = (r, g, b, alpha) => {
         if (alpha === 0) return null;
-        const solid = `#${[match[1], match[2], match[3]]
+        const solid = `#${[r, g, b]
             .map((n) => Math.round(Number(n)).toString(16).padStart(2, '0'))
             .join('')}`;
         return alpha < 1
@@ -93,6 +93,59 @@ export function extractSection({ selectors, opts = {} }) {
                   .toString(16)
                   .padStart(2, '0')}`
             : solid;
+    };
+    let paint = null;
+    const hex = (color) => {
+        const text = String(color ?? '').trim();
+        if (!text || text === 'transparent' || text === 'none') return null;
+        const match = text.match(
+            /^rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?\)$/,
+        );
+        if (match) {
+            const alpha =
+                match[4] === undefined ? 1 : Number.parseFloat(match[4]);
+            return toHex(match[1], match[2], match[3], alpha);
+        }
+        try {
+            if (!paint) {
+                const canvas = document.createElement('canvas');
+                canvas.width = 1;
+                canvas.height = 1;
+                paint = canvas.getContext('2d', { willReadFrequently: true });
+            }
+            paint.clearRect(0, 0, 1, 1);
+            paint.fillStyle = '#000000';
+            paint.fillStyle = text;
+            paint.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+            return toHex(r, g, b, Math.round((a / 255) * 100) / 100);
+        } catch {
+            return text;
+        }
+    };
+    // Shadow layers that draw nothing (transparent or all zero) are
+    // dropped, and each kept layer's colour becomes hex. Cutting the raw
+    // string left half a colour in the JSON, which no tool can read.
+    const shadowOf = (value) => {
+        if (!value || value === 'none') return undefined;
+        const layers = value
+            .split(/,(?![^(]*\))/)
+            .map((layer) => layer.trim())
+            .map((layer) => {
+                const colour = layer.match(
+                    /(?:rgba?|oklch|oklab|lab|lch|hsla?|color)\([^)]*\)|#[0-9a-f]{3,8}/i,
+                );
+                const converted = colour ? hex(colour[0]) : '#000000';
+                if (converted === null) return null;
+                const sizes = (colour ? layer.replace(colour[0], '') : layer)
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                // "0px 0px 0px 0px" draws nothing whatever its colour.
+                if (!/[1-9]/.test(sizes)) return null;
+                return `${sizes} ${converted}`.trim();
+            })
+            .filter(Boolean);
+        return layers.length ? layers.join(', ') : undefined;
     };
     const box = (r) => ({
         x: Math.round(r.left - R.left),
@@ -114,6 +167,98 @@ export function extractSection({ selectors, opts = {} }) {
     const family = (fonts) => fonts.split(',')[0].replace(/["']/g, '').trim();
     const BLOCK = /^(block|flex|grid|list-item|table|flow-root)$/;
     const MEDIA = ['IMG', 'SVG', 'VIDEO', 'CANVAS'];
+
+    // Text only a screen reader gets (Tailwind's sr-only: a 1px absolute
+    // box). It names an icon link, but nobody sees it on the page.
+    const screenReaderOnly = (element, cs) => {
+        const r = element.getBoundingClientRect();
+        return (
+            cs.position === 'absolute' &&
+            r.width <= 1 &&
+            r.height <= 1 &&
+            Boolean(element.textContent.trim())
+        );
+    };
+    // The words a visitor can see. innerText still counts text faded to
+    // opacity 0 (the next step of an animation) and screen-reader text,
+    // which made headlines read "10:00 PM 10:00 PM Booked ...". `skip`
+    // holds elements whose words are kept apart (inline chips).
+    const visibleText = (element, skip = new Set()) => {
+        const words = [];
+        const visit = (node) => {
+            if (node.nodeType === 3) {
+                words.push(node.textContent);
+                return;
+            }
+            if (node.nodeType !== 1 || skip.has(node)) return;
+            const cs = getComputedStyle(node);
+            if (hidden(cs) || screenReaderOnly(node, cs)) return;
+            if (
+                cs.display.startsWith('block') ||
+                cs.display === 'flex' ||
+                cs.display === 'grid'
+            )
+                words.push(' ');
+            node.childNodes.forEach(visit);
+            if (node.tagName === 'BR') words.push(' ');
+        };
+        visit(element);
+        return clean(words.join(' ').replace(/\s+/g, ' '));
+    };
+    // The last visible word before a chip, so a rebuild knows where in
+    // the headline it goes ("after 'Where'"). Null when it opens the line.
+    const wordBefore = (heading, chip, chips) => {
+        const words = [];
+        let found = false;
+        const visit = (node) => {
+            if (found) return;
+            if (node === chip) {
+                found = true;
+                return;
+            }
+            if (node.nodeType === 3) {
+                words.push(node.textContent);
+                return;
+            }
+            if (node.nodeType !== 1 || chips.includes(node)) return;
+            const cs = getComputedStyle(node);
+            if (hidden(cs) || screenReaderOnly(node, cs)) return;
+            node.childNodes.forEach(visit);
+        };
+        visit(heading);
+        return (
+            words.join(' ').trim().split(/\s+/).filter(Boolean).at(-1) ?? null
+        );
+    };
+    // A "chip" inside a headline: a photo, clock or badge set inline with
+    // the words. Sites mark them aria-hidden, or give them their own
+    // inline box with a fill or a picture. Their words are not part of
+    // the headline, so they are listed apart with their box.
+    const chipsOf = (heading) => {
+        const chips = [];
+        for (const child of heading.querySelectorAll('*')) {
+            if (chips.some((chip) => chip.element.contains(child))) continue;
+            const cs = getComputedStyle(child);
+            if (hidden(cs)) continue;
+            const r = child.getBoundingClientRect();
+            if (r.width < 4 || r.height < 4) continue;
+            const inline = cs.display.startsWith('inline');
+            const marked = child.getAttribute('aria-hidden') === 'true';
+            const filled =
+                Boolean(hex(cs.backgroundColor)) ||
+                cs.backgroundImage !== 'none';
+            const pictured =
+                MEDIA.includes(child.tagName.toUpperCase()) ||
+                Boolean(child.querySelector('img,svg,video,canvas,picture'));
+            if (
+                (marked && (inline || filled || pictured)) ||
+                (inline && (filled || pictured))
+            ) {
+                chips.push({ element: child, r, cs });
+            }
+        }
+        return chips;
+    };
 
     // The colour behind the section: its own, or the first ancestor's.
     const backgroundOf = (element) => {
@@ -161,7 +306,8 @@ export function extractSection({ selectors, opts = {} }) {
         }
         const radius = px(cs.borderTopLeftRadius);
         if (radius) s.radius = radius;
-        if (cs.boxShadow !== 'none') s.shadow = cs.boxShadow.slice(0, 120);
+        const shadow = shadowOf(cs.boxShadow);
+        if (shadow) s.shadow = shadow;
         return s;
     };
     const padding = (cs) => {
@@ -213,12 +359,15 @@ export function extractSection({ selectors, opts = {} }) {
             : undefined;
 
     // Inline runs in another colour than the block (a two-tone headline).
-    const runsOf = (element, base) => {
+    const runsOf = (element, base, skip = []) => {
         const runs = [];
         for (const child of element.querySelectorAll('*')) {
+            if (skip.some((chip) => chip === child || chip.contains(child)))
+                continue;
             const cs = getComputedStyle(child);
+            if (hidden(cs) || screenReaderOnly(child, cs)) continue;
             const color = hex(cs.color);
-            const text = clean(child.innerText || '');
+            const text = visibleText(child);
             if (
                 text &&
                 color &&
@@ -262,20 +411,66 @@ export function extractSection({ selectors, opts = {} }) {
             typeof style.lineHeight === 'number' && style.lineHeight > 0
                 ? Math.max(1, Math.round(r.height / style.lineHeight))
                 : undefined;
+        // Headlines with a photo or widget set between the words keep the
+        // words alone in `text`, and each chip in `inline`.
+        const chips = level ? chipsOf(element) : [];
+        const chipElements = chips.map((chip) => chip.element);
+        const inline = chips.map(
+            ({ element: chip, r: chipBox, cs: chipStyle }) => {
+                const surf = surface(chipStyle);
+                const media =
+                    chip.querySelector('img,video,canvas,picture') ||
+                    ['IMG', 'VIDEO', 'CANVAS'].includes(chip.tagName)
+                        ? 'photo'
+                        : chip.querySelector('svg') ||
+                            chip.tagName.toUpperCase() === 'SVG'
+                          ? 'graphic'
+                          : undefined;
+                return {
+                    box: box(chipBox),
+                    text: visibleText(chip) || undefined,
+                    after: wordBefore(element, chip, chipElements),
+                    media,
+                    ...surf,
+                };
+            },
+        );
         return {
             type: level ? 'heading' : element.closest('a') ? 'link' : 'text',
             ...(level ? { level } : {}),
-            text: clean(element.innerText),
+            text: visibleText(element, new Set(chipElements)),
             lines,
             box: box(r),
             style,
-            runs: runsOf(element, style.color),
+            runs: runsOf(element, style.color, chipElements),
+            ...(inline.length ? { inline } : {}),
         };
+    };
+
+    // A link or button with only an icon. Its name comes from aria-label,
+    // title or screen-reader text, so it is not mistaken for visible text.
+    const iconLinkLeaf = (element, cs, r, label) => ({
+        type: 'icon-link',
+        label,
+        href: element.getAttribute('href') || undefined,
+        box: box(r),
+        ...surface(cs),
+    });
+    const iconLabel = (element) => {
+        if (!['A', 'BUTTON'].includes(element.tagName)) return null;
+        if (visibleText(element)) return null;
+        if (!element.querySelector('svg,img,span,i')) return null;
+        const label =
+            element.getAttribute('aria-label') ||
+            element.getAttribute('title') ||
+            clean(element.textContent || '') ||
+            element.querySelector('img')?.getAttribute('alt');
+        return label ? clean(label) : null;
     };
 
     const buttonLeaf = (element, cs, r) => ({
         type: 'button',
-        text: clean(element.innerText),
+        text: visibleText(element),
         href: element.getAttribute('href') || undefined,
         box: box(r),
         style: {
@@ -373,6 +568,15 @@ export function extractSection({ selectors, opts = {} }) {
                     : element;
             return [mediaLeaf(target, cs, r)];
         }
+        // Icon links are small; a big link with only a picture is a card.
+        const label =
+            sized && r.width <= 64 && r.height <= 64
+                ? iconLabel(element)
+                : null;
+        if (label) {
+            count++;
+            return [iconLinkLeaf(element, cs, r, label)];
+        }
         if (
             sized &&
             isButtonLike(element, cs) &&
@@ -404,7 +608,7 @@ export function extractSection({ selectors, opts = {} }) {
                 (BLOCK.test(getComputedStyle(child).display) ||
                     MEDIA.includes(child.tagName.toUpperCase())),
         );
-        const text = clean(element.innerText || '');
+        const text = visibleText(element);
         // A heading is one element even when its lines are block spans.
         const isHeading =
             /^H[1-6]$/.test(element.tagName) &&

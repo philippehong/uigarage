@@ -5,7 +5,7 @@
  *
  * Turns a publicly visible page into the page view payload (spec 002,
  * US2 and US3): the page tiles per device, every visible section with its
- * box, image and the Copy to AI payload, the page's categories and its
+ * box, image and the Copy prompt payload, the page's categories and its
  * previous and next page. Only public
  * image URLs go out.
  *
@@ -17,7 +17,7 @@
  * 3. section()   - one visible section, Style card (spec 006 US4), clean downloads for Pro
  * 4. facets()    - titled category groups: page type, industry, style, colors
  * 5. siblings()  - previous and next page of the same website
- * 5b. copyPayload() - Copy to AI payload, structured data only for Pro
+ * 5b. copyPayload() - Copy prompt payload, structured data only for Pro
  * 6. social()    - the Social preview card: OG image copy, title, text (spec 006 US6)
  * ---------------------------------------------------------
  *
@@ -243,7 +243,7 @@ class PageDetailPresenter
     // ──────────────────────────────────────────────
     // 5b. copyPayload()
     // ──────────────────────────────────────────────
-    // Copy to AI is Pro only (Philippe, 2026-12-12). Free viewers still get
+    // Copy prompt is Pro only (Philippe, 2026-12-12). Free viewers still get
     // the payload, because Download names its file from `source`, but
     // without the measured layout, tokens and copy (structured_data),
     // which is what Pro pays for. Their button shows the paywall.

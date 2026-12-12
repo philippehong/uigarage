@@ -21,7 +21,7 @@ const { download, toastError } = vi.hoisted(() => ({
     toastError: vi.fn(),
 }));
 
-vi.mock('@/lib/copy-to-ai', () => ({ downloadSectionImage: download }));
+vi.mock('@/lib/section-copy', () => ({ downloadSectionImage: download }));
 vi.mock('sonner', () => ({ toast: { error: toastError } }));
 
 const payload = { source: '/sites/acme/home#hero' } as unknown as CopyPayload;

@@ -51,3 +51,11 @@ After fixing, add a new entry using the format below.
 - **Fix:** Call `navigator.clipboard.write` at once with a `ClipboardItem` whose PNG value is a Promise (`{'image/png': toPng(src), 'text/plain': jsonBlob}`). Fall back to downloading the image and the JSON when `ClipboardItem` is missing or the write fails. Converting the image to PNG reads it into a canvas, so images on a CDN need CORS headers.
 - **Files Affected:** `resources/js/lib/copy-to-ai.ts`, `resources/js/components/public/copy-to-ai-button.tsx`
 - **Date:** 2026-12-10
+
+### Copy prompt: one clipboard item with an image and text loses half
+- **Problem:** "Copy to AI" put a PNG and the section JSON in one `ClipboardItem`. People did not know what to do with the JSON, and chat apps keep only one type from a paste (the image or the text).
+- **Root Cause:** A paste target picks one MIME type from the clipboard item. Raw JSON with no request also leaves the user to write the prompt.
+- **Fix:** Renamed to "Copy prompt". The click copies plain text built by `buildSectionPrompt()` (request first, then words, style values, a layout outline). The toast's "Copy image" action copies the PNG in a second write, still inside a click so Safari allows it.
+- **Rule:** Copy one kind of thing per clipboard write. Anything copied "for an AI" must open with the request in words.
+- **Files Affected:** `resources/js/lib/section-prompt.ts`, `resources/js/lib/section-copy.ts`, `resources/js/components/public/copy-prompt-button.tsx`
+- **Date:** 2026-12-12

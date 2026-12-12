@@ -4,7 +4,7 @@
  * PageViewTest
  *
  * The page view at /sites/{website}/{page} (spec 002, US2 and US3):
- * visibility, the props shape, hidden sections, the Copy to AI payload
+ * visibility, the props shape, hidden sections, the Copy prompt payload
  * and that no master path ever reaches a public response.
  *
  * Table of Contents:
@@ -141,7 +141,7 @@ class PageViewTest extends TestCase
         $section->styles()->attach(Style::factory()->create(['name' => 'Minimal']));
         $section->keywords()->attach(Keyword::factory()->create(['name' => 'toggle']));
 
-        // Act - as Pro, since Copy to AI is Pro only (structured data included)
+        // Act - as Pro, since Copy prompt is Pro only (structured data included)
         $response = $this->actingAs(User::factory()->editor()->create())
             ->get($this->urlOf($page))->assertOk();
 
@@ -166,7 +166,7 @@ class PageViewTest extends TestCase
 
     public function test_free_viewers_get_no_structured_data_and_no_clean_image(): void
     {
-        // Arrange - Copy to AI is Pro only (2026-12-12)
+        // Arrange - Copy prompt is Pro only (2026-12-12)
         $page = $this->publishedPage();
         $this->publishedSection($page, ['structured_data' => ['layout' => 'zebra-grid-only-for-pro']]);
 

@@ -16,7 +16,7 @@
  * Used by: components/public/full-page-download-button.tsx
  */
 
-import { browserEnv } from '@/lib/copy-to-ai';
+import { browserEnv } from '@/lib/section-copy';
 import type { PageDevice } from '@/types/public';
 
 // ──────────────────────────────────────────────
@@ -78,7 +78,7 @@ export function fullPageFileName(label: string, device: string): string {
 // ──────────────────────────────────────────────
 // 4. downloadFullPage()
 // ──────────────────────────────────────────────
-// Tiles are fetched with CORS, the same way Copy to AI reads images, so
+// Tiles are fetched with CORS, the same way "Copy image" reads images, so
 // the canvas is not "tainted" and can be exported.
 export async function downloadFullPage(
     device: PageDevice,

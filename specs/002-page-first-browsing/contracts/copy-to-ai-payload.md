@@ -1,5 +1,7 @@
 # Copy to AI payload contract (version 1)
 
+> **2026-12-12:** the button is now "Copy prompt". This JSON is no longer copied as is: `resources/js/lib/section-prompt.ts` turns it into a plain-text prompt, and the image is copied in a second step from the toast. The payload shape below is unchanged.
+
 Copied as `text/plain` next to the PNG image, and downloaded as `{website}-{page}-{section}.json` in the fallback.
 
 ```json

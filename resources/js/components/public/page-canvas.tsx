@@ -15,15 +15,15 @@
  * 1. outlineStyle() - box to percentage position
  * 1b. outlineCorners() - round the corners that meet the frame's corners
  * 2. PageCanvas     - tiles and outlines
- * 3. Outline        - one section: label, Download, Style, Copy to AI,
+ * 3. Outline        - one section: label, Download, Style, Copy prompt,
  *                     highlight, match mark and quote
  * ---------------------------------------------------------
  *
- * Dependencies: components/public/copy-to-ai-button, section-style-card
+ * Dependencies: components/public/copy-prompt-button, section-style-card
  * Data source: PageDetail.devices and PageDetail.sections
  */
 
-import CopyToAiButton from '@/components/public/copy-to-ai-button';
+import CopyPromptButton from '@/components/public/copy-prompt-button';
 import SectionStyleButton from '@/components/public/section-style-card';
 import DownloadImageButton from '@/components/public/download-image-button';
 import { MatchQuote } from '@/components/public/page-card';
@@ -155,7 +155,7 @@ export default function PageCanvas({
 // 3. Outline
 // ──────────────────────────────────────────────
 // The id is the section slug, so /sites/acme/home#hero lands here. The
-// design shows clean: the border, label and Copy to AI fade in only on
+// design shows clean: the border, label and Copy prompt fade in only on
 // hover or keyboard focus, or while the section is the #anchor target
 // (spec 004). Only opacity animates (DESIGN.md Motion), 150ms ease-out.
 // A matching section shows its outline and label all the time, not only
@@ -181,7 +181,7 @@ function Outline({
     const image = section.images[device.device];
     const payload = section.copy[device.device];
     // Pro downloads and copies the clean HD file (spec 009, US5).
-    // Free viewers get none, so Copy to AI shows the paywall.
+    // Free viewers get none, so Copy prompt shows the paywall.
     const downloadUrl = section.downloads?.[device.device];
     const name = section.title ?? section.type.name;
     const corners = outlineCorners(box, device);
@@ -245,8 +245,9 @@ function Outline({
                             label={name}
                         />
                     ) : null}
-                    <CopyToAiButton
+                    <CopyPromptButton
                         imageUrl={downloadUrl ?? null}
+                        screenshotUrl={image.src}
                         payload={payload}
                         label={name}
                     />

@@ -1,23 +1,27 @@
 /**
- * copy-to-ai
+ * section-copy
  *
- * Puts one section on the clipboard as a PNG image plus its JSON, ready
- * to paste into Claude, ChatGPT or another AI tool (spec 002, US3). When
- * the browser cannot copy an image, it downloads both files instead and
- * says why. It never fails silently.
+ * Puts one section on the clipboard in two steps, the "Copy prompt"
+ * flow: first the prompt text (lib/section-prompt), then, from the
+ * toast's "Copy image" button, the section image as PNG. They are two
+ * writes because chat apps keep only one kind of thing from a paste:
+ * one item holding both an image and text lost one of them (2026-12-12).
+ * When the browser cannot copy, the file is downloaded instead and the
+ * caller says why. It never fails silently.
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Types            - result and the browser pieces it needs
- * 2. copySectionToAi() - clipboard first, download as the fallback
- * 2b. downloadSectionImage() - just the image, PNG or the AVIF as served
- * 3. fileBaseName()   - "acme-pricing-pricing-table"
- * 4. browserEnv()     - the real browser pieces
- * 5. toPng()          - footer-marked AVIF to PNG through a canvas
+ * 1. Types               - result and the browser pieces it needs
+ * 2. copyPromptText()    - the prompt, or a .md download as the fallback
+ * 3. copySectionImage()  - the PNG, or a download as the fallback
+ * 3b. downloadSectionImage() - just the image, PNG or the AVIF as served
+ * 4. fileBaseName()      - "acme-pricing-pricing-table"
+ * 5. browserEnv()        - the real browser pieces
+ * 6. toPng()             - footer-marked AVIF to PNG through a canvas
  * ---------------------------------------------------------
  *
- * Contract: specs/002-page-first-browsing/contracts/copy-to-ai-payload.md
- * Used by: components/public/copy-to-ai-button.tsx
+ * Used by: components/public/copy-prompt-button.tsx,
+ *          components/public/download-image-button.tsx
  */
 
 import type { CopyPayload } from '@/types/public';
@@ -35,51 +39,81 @@ export type CopyEnv = {
     makeItem:
         | ((items: Record<string, Promise<Blob> | Blob>) => ClipboardItem)
         | null;
+    // Plain text copy, which works in browsers without ClipboardItem.
+    writeText: ((text: string) => Promise<void>) | null;
     toPng: (url: string) => Promise<Blob>;
     download: (blob: Blob, filename: string) => void;
 };
 
 // ──────────────────────────────────────────────
-// 2. copySectionToAi()
+// 2. copyPromptText()
+// ──────────────────────────────────────────────
+// Text only, so every chat box pastes it. A blocked clipboard downloads
+// the prompt as a Markdown file the person can open or drop in.
+export async function copyPromptText(
+    prompt: string,
+    payload: CopyPayload,
+    env: CopyEnv = browserEnv(),
+): Promise<CopyResult> {
+    if (env.writeText) {
+        try {
+            await env.writeText(prompt);
+
+            return { status: 'copied' };
+        } catch {
+            env.download(
+                promptBlob(prompt),
+                `${fileBaseName(payload)}-prompt.md`,
+            );
+
+            return { status: 'downloaded', reason: 'blocked' };
+        }
+    }
+
+    env.download(promptBlob(prompt), `${fileBaseName(payload)}-prompt.md`);
+
+    return { status: 'downloaded', reason: 'unsupported' };
+}
+
+function promptBlob(prompt: string): Blob {
+    return new Blob([prompt], { type: 'text/markdown' });
+}
+
+// ──────────────────────────────────────────────
+// 3. copySectionImage()
 // ──────────────────────────────────────────────
 // The PNG is handed to ClipboardItem as a Promise, not awaited first:
 // Safari drops the click's permission if write() waits on a fetch.
-export async function copySectionToAi(
+export async function copySectionImage(
     imageUrl: string,
     payload: CopyPayload,
     env: CopyEnv = browserEnv(),
 ): Promise<CopyResult> {
-    const json = JSON.stringify(payload, null, 2);
-    const jsonBlob = new Blob([json], { type: 'text/plain' });
     const png = env.toPng(imageUrl);
     // Avoid an unhandled rejection when the clipboard path never reads it.
     png.catch(() => undefined);
 
     if (env.write && env.makeItem) {
         try {
-            await env.write([
-                env.makeItem({ 'image/png': png, 'text/plain': jsonBlob }),
-            ]);
+            await env.write([env.makeItem({ 'image/png': png })]);
 
             return { status: 'copied' };
         } catch {
-            await downloadBoth(png, imageUrl, json, payload, env);
+            await downloadImage(png, imageUrl, payload, env);
 
             return { status: 'downloaded', reason: 'blocked' };
         }
     }
 
-    await downloadBoth(png, imageUrl, json, payload, env);
+    await downloadImage(png, imageUrl, payload, env);
 
     return { status: 'downloaded', reason: 'unsupported' };
 }
 
-// The image is the PNG when it could be made, else the footer-marked AVIF
-// as served. The JSON always downloads.
-async function downloadBoth(
+// The PNG when it could be made, else the footer-marked AVIF as served.
+async function downloadImage(
     png: Promise<Blob>,
     imageUrl: string,
-    json: string,
     payload: CopyPayload,
     env: CopyEnv,
 ): Promise<void> {
@@ -91,18 +125,12 @@ async function downloadBoth(
         const response = await fetch(imageUrl);
         env.download(await response.blob(), `${base}.avif`);
     }
-
-    env.download(
-        new Blob([json], { type: 'application/json' }),
-        `${base}.json`,
-    );
 }
 
 // ──────────────────────────────────────────────
-// 2b. downloadSectionImage()
+// 3b. downloadSectionImage()
 // ──────────────────────────────────────────────
-// The Download button. Same file name and PNG as Copy to AI, without the
-// JSON. If the PNG cannot be made (canvas blocked by CORS), the AVIF is
+// The Download button. Same file name and PNG as "Copy image". If the PNG cannot be made (canvas blocked by CORS), the AVIF is
 // saved as served, so the person always gets a file.
 export async function downloadSectionImage(
     imageUrl: string,
@@ -123,7 +151,7 @@ export async function downloadSectionImage(
 }
 
 // ──────────────────────────────────────────────
-// 3. fileBaseName()
+// 4. fileBaseName()
 // ──────────────────────────────────────────────
 // Built from the public source URL (/sites/acme/pricing#pricing-table),
 // so the name matches the page a person copied it from.
@@ -140,7 +168,7 @@ export function fileBaseName(payload: CopyPayload): string {
 }
 
 // ──────────────────────────────────────────────
-// 4. browserEnv()
+// 5. browserEnv()
 // ──────────────────────────────────────────────
 export function browserEnv(): CopyEnv {
     const clipboard =
@@ -153,6 +181,10 @@ export function browserEnv(): CopyEnv {
                 ? (items) => clipboard.write(items)
                 : null,
         makeItem: hasItem ? (items) => new ClipboardItem(items) : null,
+        writeText:
+            clipboard && typeof clipboard.writeText === 'function'
+                ? (text) => clipboard.writeText(text)
+                : null,
         toPng,
         download: (blob, filename) => {
             const href = URL.createObjectURL(blob);
@@ -167,7 +199,7 @@ export function browserEnv(): CopyEnv {
 }
 
 // ──────────────────────────────────────────────
-// 5. toPng()
+// 6. toPng()
 // ──────────────────────────────────────────────
 // PNG is the one image type every current browser can put on the
 // clipboard, so the public AVIF is redrawn on a canvas. The image host

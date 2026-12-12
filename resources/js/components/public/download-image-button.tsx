@@ -10,14 +10,14 @@
  * 1. DownloadImageButton - busy state, toast on failure
  * ---------------------------------------------------------
  *
- * Dependencies: lib/copy-to-ai (downloadSectionImage), sonner, lucide-react
+ * Dependencies: lib/section-copy (downloadSectionImage), sonner, lucide-react
  * Data source: PageSection.images and PageSection.copy
  */
 
 import { Download, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { downloadSectionImage } from '@/lib/copy-to-ai';
+import { downloadSectionImage } from '@/lib/section-copy';
 import { cn } from '@/lib/utils';
 import type { CopyPayload } from '@/types/public';
 

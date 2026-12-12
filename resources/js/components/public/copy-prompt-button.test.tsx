@@ -1,17 +1,22 @@
 /**
- * CopyToAiButton tests
+ * CopyPromptButton tests
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. Fixtures - a minimal Copy to AI payload
+ * 1. Fixtures - a minimal copy payload
  * 2. Labels   - full pill with text, compact icon-only circle
  * 3. Paywall  - no clean image (free viewer) shows the Pro lock
+ * 4. Messages - toast text says where to paste
  * ---------------------------------------------------------
  */
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import CopyToAiButton from '@/components/public/copy-to-ai-button';
+import CopyPromptButton, {
+    imageMessage,
+    PASTE_HINT,
+    promptMessage,
+} from '@/components/public/copy-prompt-button';
 import type { CopyPayload } from '@/types/public';
 
 // ──────────────────────────────────────────────
@@ -40,10 +45,10 @@ const payload: CopyPayload = {
 // ──────────────────────────────────────────────
 // 2. Labels
 // ──────────────────────────────────────────────
-describe('CopyToAiButton', () => {
+describe('CopyPromptButton', () => {
     it('shows its text by default', () => {
         render(
-            <CopyToAiButton
+            <CopyPromptButton
                 imageUrl="/a.avif"
                 payload={payload}
                 label="Hero"
@@ -51,13 +56,14 @@ describe('CopyToAiButton', () => {
         );
 
         expect(
-            screen.getByRole('button', { name: 'Copy Hero to AI' }).textContent,
-        ).toBe('Copy to AI');
+            screen.getByRole('button', { name: 'Copy prompt for Hero' })
+                .textContent,
+        ).toBe('Copy prompt');
     });
 
     it('is icon-only when compact, but keeps its accessible name', () => {
         render(
-            <CopyToAiButton
+            <CopyPromptButton
                 imageUrl="/a.avif"
                 payload={payload}
                 label="Hero"
@@ -65,9 +71,11 @@ describe('CopyToAiButton', () => {
             />,
         );
 
-        const button = screen.getByRole('button', { name: 'Copy Hero to AI' });
+        const button = screen.getByRole('button', {
+            name: 'Copy prompt for Hero',
+        });
         expect(button.textContent).toBe('');
-        expect(button.getAttribute('title')).toBe('Copy to AI');
+        expect(button.getAttribute('title')).toBe('Copy prompt');
         expect(button.className).toContain('w-9');
     });
 });
@@ -75,19 +83,19 @@ describe('CopyToAiButton', () => {
 // ──────────────────────────────────────────────
 // 3. Paywall
 // ──────────────────────────────────────────────
-describe('CopyToAiButton without a clean image', () => {
+describe('CopyPromptButton without a clean image', () => {
     it('shows the Pro lock instead of copying', () => {
         render(
-            <CopyToAiButton imageUrl={null} payload={payload} label="Hero" />,
+            <CopyPromptButton imageUrl={null} payload={payload} label="Hero" />,
         );
 
-        const button = screen.getByRole('button', { name: /Copy to AI/ });
+        const button = screen.getByRole('button', { name: /Copy prompt/ });
         expect(button.textContent).toContain('(Pro)');
     });
 
     it('keeps a readable name when compact', () => {
         render(
-            <CopyToAiButton
+            <CopyPromptButton
                 imageUrl={null}
                 payload={payload}
                 label="Hero"
@@ -96,7 +104,26 @@ describe('CopyToAiButton without a clean image', () => {
         );
 
         expect(
-            screen.getByRole('button', { name: /Copy Hero to AI/ }),
+            screen.getByRole('button', { name: /Copy prompt for Hero/ }),
         ).toBeTruthy();
+    });
+});
+
+// ──────────────────────────────────────────────
+// 4. Messages
+// ──────────────────────────────────────────────
+describe('toast messages', () => {
+    it('names where to paste the prompt', () => {
+        expect(promptMessage({ status: 'copied' })).toBe('Prompt copied');
+        expect(PASTE_HINT).toContain('Claude, ChatGPT, Cursor or v0');
+    });
+
+    it('says when a file was downloaded instead', () => {
+        expect(
+            promptMessage({ status: 'downloaded', reason: 'blocked' }),
+        ).toContain('downloaded the prompt');
+        expect(
+            imageMessage({ status: 'downloaded', reason: 'unsupported' }),
+        ).toContain('downloaded the image');
     });
 });

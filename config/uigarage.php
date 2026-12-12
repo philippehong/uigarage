@@ -58,7 +58,7 @@ return [
     // 3. Publishing
     // ──────────────────────────────────────────────
     // Public crops are cut from the private master at publish time. Images
-    // shown on the site carry no mark. Images people take away (Copy to AI,
+    // shown on the site carry no mark. Images people take away (Copy prompt,
     // download: the "large" size) get a footer bar below the picture.
     'publishing' => [
         'masters_disk' => 'masters',

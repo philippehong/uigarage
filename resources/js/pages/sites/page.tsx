@@ -3,7 +3,7 @@
  *
  * One captured page at /sites/{website}/{page}: header with tags, device
  * tabs, the full page with outlined sections, and the section list with
- * Copy to AI (spec 002, US2 and US3). A #section-slug in the URL opens
+ * Copy prompt (spec 002, US2 and US3). A #section-slug in the URL opens
  * the page scrolled to that section and highlights it.
  *
  * Table of Contents:

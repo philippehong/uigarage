@@ -171,10 +171,45 @@ describe('pickCopy', () => {
         expect(copy.subhead).toBe(
             'A complete payments platform for businesses of every size.',
         );
-        expect(copy.body).toHaveLength(1);
+        // The subhead is not repeated in the body.
+        expect(copy.body).toHaveLength(0);
         expect(copy.ctas).toEqual([
             { text: 'Start now', href: '/start', filled: true },
             { text: 'Contact sales', href: '/start', filled: false },
+        ]);
+    });
+
+    // The Cal.com hero (2026-12-12): a "NEW" pill above the headline, a
+    // white button on a white section, icon-only links under the CTAs.
+    it('keeps badges, white-on-white buttons and icon links apart', () => {
+        const badge = {
+            ...button('NEW Agentic scheduling', '#ffffff'),
+            box: { x: 500, y: 40, w: 280, h: 32 },
+        };
+        const section = root([
+            badge,
+            heading('Where people find the time to meet', 100, 1, 80),
+            button('Sign up with Google', '#242424'),
+            button('Sign up with Microsoft', '#ffffff'),
+            {
+                type: 'icon-link',
+                label: 'Continue with Claude',
+                href: 'https://claude.ai',
+                box: { x: 570, y: 500, w: 36, h: 36 },
+            },
+        ]);
+        const copy = pickCopy(section, '#ffffff');
+
+        expect(copy.badge).toEqual({
+            text: 'NEW Agentic scheduling',
+            href: '/start',
+        });
+        expect(copy.ctas).toEqual([
+            { text: 'Sign up with Google', href: '/start', filled: true },
+            { text: 'Sign up with Microsoft', href: '/start', filled: false },
+        ]);
+        expect(copy.iconLinks).toEqual([
+            { label: 'Continue with Claude', href: 'https://claude.ai' },
         ]);
     });
 
