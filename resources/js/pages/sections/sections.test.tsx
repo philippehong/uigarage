@@ -5,7 +5,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Fixtures       - seo, filters, a section example
- * 2. SectionsIndex  - filter bar, device links, cards, empty state
+ * 2. SectionsIndex  - filter bar, device links, cards, preview, empty state
  * ---------------------------------------------------------
  */
 
@@ -164,6 +164,47 @@ describe('SectionsIndex', () => {
                 name: 'Copy prompt for Plans section from Stripe',
             }),
         ).toBeTruthy();
+    });
+
+    it('shows the page screenshot from the section down when it has tiles', () => {
+        render(
+            <SectionsIndex
+                sections={{
+                    ...page,
+                    items: [
+                        {
+                            ...example,
+                            preview: {
+                                width: 1440,
+                                height: 900,
+                                tiles: [
+                                    {
+                                        src: '/t0.avif',
+                                        top: -2700,
+                                        height: 3000,
+                                    },
+                                    { src: '/t1.avif', top: 300, height: 1000 },
+                                ],
+                            },
+                        },
+                    ],
+                }}
+                filters={filters}
+                seo={seo}
+            />,
+        );
+
+        const preview = screen.getByRole('img', {
+            name: 'Plans section from Stripe',
+        });
+        const tiles = preview.querySelectorAll('img');
+
+        expect(preview.closest('a')?.getAttribute('href')).toBe(
+            '/sites/stripe/pricing#plans',
+        );
+        expect(tiles).toHaveLength(2);
+        expect(tiles[0].style.top).toBe('-300%');
+        expect(tiles[1].style.top).toBe('33.3333%');
     });
 
     it('offers to clear filters when nothing matches', () => {

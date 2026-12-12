@@ -12,6 +12,7 @@
  * ---------------------------------------------------------
  * 1. index()   - every public section, filter props, section-level filters
  * 2. show()    - cards, anchors, copy data, 404, noindex, device switch
+ * 2b. preview  - a window onto the page from the section's top
  * 3. Sitemap   - section type pages from 3 sections
  * ---------------------------------------------------------
  */
@@ -178,6 +179,45 @@ class SectionTypePagesTest extends TestCase
         $this->publishedSection($draft, ['section_type_id' => $pricing->id]);
 
         $this->get('/sections/pricing-table')->assertNotFound();
+    }
+
+    // ──────────────────────────────────────────────
+    // 2b. preview
+    // ──────────────────────────────────────────────
+    // The fake page is 1440 x 4000 in two tiles (0-3000, 3000-4000), so a
+    // desktop window is 900 high (16:10).
+    public function test_the_card_preview_is_a_window_onto_the_page_from_the_section_top(): void
+    {
+        $nav = $this->type('Navbar', 'navbar');
+        $page = $this->publishedPage();
+        $this->publishedSection($page, [
+            'section_type_id' => $nav->id,
+            'boxes' => ['desktop' => ['x' => 0, 'y' => 2700, 'width' => 1440, 'height' => 80]],
+        ]);
+
+        $this->get('/sections/navbar')
+            ->assertInertia(fn (Assert $inertia) => $inertia
+                ->where('sections.items.0.preview.width', 1440)
+                ->where('sections.items.0.preview.height', 900)
+                ->has('sections.items.0.preview.tiles', 2)
+                ->where('sections.items.0.preview.tiles.0.top', -2700)
+                ->where('sections.items.0.preview.tiles.1.top', 300)
+                ->where('sections.items.0.preview.tiles.1.height', 1000));
+    }
+
+    // A section near the bottom moves the window up to the page's end.
+    public function test_the_window_never_runs_past_the_end_of_the_page(): void
+    {
+        $footer = $this->type('Footer', 'footer');
+        $this->publishedSection($this->publishedPage(), [
+            'section_type_id' => $footer->id,
+            'boxes' => ['desktop' => ['x' => 0, 'y' => 3800, 'width' => 1440, 'height' => 200]],
+        ]);
+
+        $this->get('/sections/footer')
+            ->assertInertia(fn (Assert $inertia) => $inertia
+                ->has('sections.items.0.preview.tiles', 1)
+                ->where('sections.items.0.preview.tiles.0.top', -100));
     }
 
     // ──────────────────────────────────────────────
