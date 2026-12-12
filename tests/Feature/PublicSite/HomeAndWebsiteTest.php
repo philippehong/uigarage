@@ -198,9 +198,10 @@ class HomeAndWebsiteTest extends TestCase
     // ──────────────────────────────────────────────
     // 3. Removed URLs
     // ──────────────────────────────────────────────
-    // Philippe's decision (2026-12-10): sections have no URL of their
-    // own. The site has not launched, so there are no redirects.
-    public function test_section_hub_and_section_pages_are_gone(): void
+    // Philippe's decision (2026-12-10): a section has no URL of its own.
+    // Spec 011 brought back /sections and /sections/{type} as lists of
+    // examples, so only the per-section URL stays gone.
+    public function test_single_section_pages_are_gone(): void
     {
         // Arrange
         SectionType::factory()->create(['slug' => 'pricing-table']);
@@ -208,8 +209,6 @@ class HomeAndWebsiteTest extends TestCase
         $section = $this->publishedSection($page, ['slug' => 'hero']);
 
         // Act + Assert
-        $this->get('/sections')->assertNotFound();
-        $this->get('/sections/pricing-table')->assertNotFound();
         $this->get("/sites/{$page->website->slug}/{$page->slug}/{$section->slug}")->assertNotFound();
     }
 
