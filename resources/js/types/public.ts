@@ -287,6 +287,19 @@ export type SavesState = {
     saved: Record<string, number[]>;
 };
 
+/** Style guide teaser for the page view's action box (App\Support\StyleGuidePreview). */
+export type StyleGuidePreview = {
+    href: string;
+    /** Up to 5 hex colours, one per role first. */
+    colors: string[];
+    color_count: number;
+    /** Up to 2 font names, heading font first. */
+    fonts: string[];
+    font_count: number;
+    /** Pro only: the DESIGN.md download, fetched and copied. */
+    design_md: string | null;
+};
+
 export type SaveTarget = { type: 'page' | 'section'; id: number };
 
 export type SavedCollectionCard = {

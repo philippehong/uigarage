@@ -112,6 +112,30 @@ class StyleGuidePageTest extends TestCase
             ->where('style_guide_href', route('sites.style-guide', ['website' => $this->website->slug])));
     }
 
+    public function test_the_page_view_gets_a_style_guide_teaser_with_design_md_for_pro_only(): void
+    {
+        $page = $this->website->pages()->first();
+        $pageUrl = "/sites/{$this->website->slug}/{$page->slug}";
+
+        // Flag off: no teaser, like the link.
+        $this->get($pageUrl)->assertInertia(fn (Assert $view) => $view->where('style_guide', null));
+
+        // A free member sees swatches and fonts, but no DESIGN.md link.
+        $member = User::factory()->create();
+        $this->openToEveryone($member);
+        $this->actingAs($member)->get($pageUrl)->assertInertia(fn (Assert $view) => $view
+            ->where('style_guide.href', route('sites.style-guide', ['website' => $this->website->slug]))
+            ->where('style_guide.design_md', null)
+            ->has('style_guide.colors')
+            ->where('style_guide.colors', fn ($colors) => count($colors) >= 1 && count($colors) <= 5)
+            ->where('style_guide.fonts', fn ($fonts) => count($fonts) <= 2)
+        );
+
+        // Staff count as Pro and get the DESIGN.md download to copy.
+        $this->actingAs(User::factory()->admin()->create())->get($pageUrl)->assertInertia(fn (Assert $view) => $view
+            ->where('style_guide.design_md', route('sites.style-guide.download', ['website' => $this->website->slug, 'format' => 'design-md'])));
+    }
+
     // ──────────────────────────────────────────────
     // 3. Free vs Pro tests
     // ──────────────────────────────────────────────

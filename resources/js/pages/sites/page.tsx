@@ -19,8 +19,11 @@
  * MatchStrip sits above the device row and the matching sections keep
  * their outline, label and quote (2026-12-12 audit). ?device opens the
  * device the list showed.
- * The aside also holds SocialPreview (spec 006 US6). The header and the
- * section rows hold Save (spec 009 US3) when the saves flag is on.
+ * The aside opens with PageActions (2026-12-12): a style guide teaser,
+ * Copy DESIGN.md, Download PNG and Save. On phones the aside comes
+ * before the screenshot, so the box is not buried under a long page.
+ * SocialPreview (spec 006 US6) sits beside the title on desktop and
+ * under the screenshot on phones. Section rows keep their own Save.
  * ---------------------------------------------------------
  *
  * Dependencies: components/public/*
@@ -43,7 +46,7 @@ import ErrorBoundary from '@/components/error-boundary';
 import Crumbs from '@/components/public/crumbs';
 import PageCanvas from '@/components/public/page-canvas';
 import MatchStrip, { useMatchSteps } from '@/components/public/match-strip';
-import SavePopover from '@/components/public/save-popover';
+import PageActions from '@/components/public/page-actions';
 import SectionList, { SectionSheet } from '@/components/public/section-list';
 import Seo from '@/components/public/seo';
 import SiteIcon from '@/components/public/site-icon';
@@ -58,6 +61,7 @@ import type {
     PageSibling,
     SavesState,
     Seo as SeoData,
+    StyleGuidePreview,
 } from '@/types/public';
 
 // ──────────────────────────────────────────────
@@ -68,6 +72,8 @@ type Props = {
     seo: SeoData;
     /** Set when the site has a built style guide (spec 006). */
     style_guide_href?: string | null;
+    /** Swatches, fonts and DESIGN.md for the action box. Null without a guide. */
+    style_guide?: StyleGuidePreview | null;
     /** Save state (spec 009). Null or missing when the saves flag is off. */
     saves?: SavesState | null;
     /** The list's section filters, when the page was opened from one. */
@@ -119,6 +125,7 @@ export default function PageView({
     page,
     seo,
     style_guide_href,
+    style_guide = null,
     saves = null,
     matches = null,
     device: listDevice = null,
@@ -131,6 +138,8 @@ export default function PageView({
             : (page.devices[0]?.device ?? 'desktop'),
     );
     const current = page.devices.find((item) => item.device === device);
+    // Same check as the header link: a stale prop never shows the guide.
+    const guidesOn = useFlag('style-guides');
     const onDevice = page.sections.filter((section) => section.boxes[device]);
     const activeSlug = useAnchor(onDevice.map((section) => section.slug));
 
@@ -170,7 +179,6 @@ export default function PageView({
                     page={page}
                     seo={seo}
                     style_guide_href={style_guide_href}
-                    saves={saves}
                 />
                 {matches ? (
                     <MatchStrip
@@ -221,10 +229,19 @@ export default function PageView({
                             </p>
                         )}
                     </ErrorBoundary>
-                    <aside className="grid min-w-0 content-start gap-6">
+                    {/* order-first: on phones the box comes before the
+                        screenshot. The sticky section list is desktop only. */}
+                    <aside className="order-first grid min-w-0 content-start gap-6 lg:order-none">
                         {/* Above the sticky section list, so it scrolls away
                             instead of sliding under the list. */}
-                        <SocialPreview social={page.social} />
+                        <PageActions
+                            pageId={page.id}
+                            pageLabel={page.label}
+                            websiteName={page.website.name}
+                            styleGuide={guidesOn ? style_guide : null}
+                            device={current}
+                            saves={saves}
+                        />
                         {onDevice.length > 0 ? (
                             <SectionList
                                 sections={onDevice}
@@ -242,6 +259,7 @@ export default function PageView({
                         )}
                     </aside>
                 </div>
+                <SocialPreview social={page.social} className="lg:hidden" />
             </div>
         </>
     );
@@ -250,101 +268,101 @@ export default function PageView({
 // ──────────────────────────────────────────────
 // 4. Header
 // ──────────────────────────────────────────────
-function Header({ page, seo, style_guide_href, saves }: Props) {
+function Header({
+    page,
+    seo,
+    style_guide_href,
+}: Pick<Props, 'page' | 'seo' | 'style_guide_href'>) {
     // The server already leaves the link out when the flag is off; the
     // flag check here keeps a stale prop from showing it.
     const showStyleGuide = useFlag('style-guides') && Boolean(style_guide_href);
 
     return (
-        <div className="grid gap-3">
-            <Crumbs items={seo.breadcrumbs} />
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        // Two columns on desktop: the title block, and the social preview
+        // in the space beside it, lined up with the aside below.
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="grid content-start gap-3">
+                <Crumbs items={seo.breadcrumbs} />
                 <h1 className="min-w-0 text-h1">{page.title}</h1>
-                {saves ? (
-                    <SavePopover
-                        saves={saves}
-                        target={{ type: 'page', id: page.id }}
-                        label={page.label}
-                    />
+                {/* Two-sentence TLDR, also the meta description (SEO). */}
+                {page.description ? (
+                    <p className="max-w-prose text-body-l text-ink-muted">
+                        {page.description}
+                    </p>
+                ) : null}
+                <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted">
+                    <Link
+                        href={page.website.url}
+                        className="inline-flex items-center gap-2 rounded-pill text-ink underline-offset-4 hover:underline"
+                    >
+                        <SiteIcon
+                            name={page.website.name}
+                            icon={page.website.icon}
+                        />
+                        {page.website.name}
+                    </Link>
+                    <a
+                        href={page.liveUrl}
+                        rel="nofollow noopener"
+                        target="_blank"
+                        className="inline-flex min-w-0 items-center gap-1.5 rounded-pill underline-offset-4 hover:text-ink hover:underline"
+                    >
+                        {/* The live address ("github.com/pricing") tells pages of one
+                        site apart better than any title the site wrote. */}
+                        <span className="truncate">
+                            {livePath(page.website.domain, page.path)}
+                        </span>
+                        <ExternalLink aria-hidden="true" className="size-4" />
+                        <span className="sr-only">
+                            Visit live page (opens in a new tab)
+                        </span>
+                    </a>
+                    {showStyleGuide && style_guide_href ? (
+                        <Link
+                            href={style_guide_href}
+                            className="inline-flex items-center gap-1.5 rounded-pill text-ink underline-offset-4 hover:underline"
+                        >
+                            <Palette aria-hidden="true" className="size-4" />
+                            Style guide
+                        </Link>
+                    ) : null}
+                </p>
+                {page.facets.length > 0 ? (
+                    <dl className="flex flex-wrap gap-x-8 gap-y-3">
+                        {page.facets.map((facet) => (
+                            <div key={facet.label} className="grid gap-1.5">
+                                <dt className="text-caption text-ink-muted">
+                                    {facet.label}
+                                </dt>
+                                <dd>
+                                    <ul className="flex flex-wrap gap-2">
+                                        {facet.items.map((item) => (
+                                            <li key={item.href}>
+                                                <Link
+                                                    href={item.href}
+                                                    className="inline-flex h-8 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-ink transition-colors duration-150 hover:bg-surface-muted"
+                                                >
+                                                    {item.swatch ? (
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="size-3 rounded-pill border border-line"
+                                                            style={swatchStyle(
+                                                                item.swatch,
+                                                            )}
+                                                        />
+                                                    ) : null}
+                                                    {item.label}
+                                                </Link>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
                 ) : null}
             </div>
-            {/* Two-sentence TLDR, also the meta description (SEO). */}
-            {page.description ? (
-                <p className="max-w-prose text-body-l text-ink-muted">
-                    {page.description}
-                </p>
-            ) : null}
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted">
-                <Link
-                    href={page.website.url}
-                    className="inline-flex items-center gap-2 rounded-pill text-ink underline-offset-4 hover:underline"
-                >
-                    <SiteIcon
-                        name={page.website.name}
-                        icon={page.website.icon}
-                    />
-                    {page.website.name}
-                </Link>
-                <a
-                    href={page.liveUrl}
-                    rel="nofollow noopener"
-                    target="_blank"
-                    className="inline-flex min-w-0 items-center gap-1.5 rounded-pill underline-offset-4 hover:text-ink hover:underline"
-                >
-                    {/* The live address ("github.com/pricing") tells pages of one
-                        site apart better than any title the site wrote. */}
-                    <span className="truncate">
-                        {livePath(page.website.domain, page.path)}
-                    </span>
-                    <ExternalLink aria-hidden="true" className="size-4" />
-                    <span className="sr-only">
-                        Visit live page (opens in a new tab)
-                    </span>
-                </a>
-                {showStyleGuide && style_guide_href ? (
-                    <Link
-                        href={style_guide_href}
-                        className="inline-flex items-center gap-1.5 rounded-pill text-ink underline-offset-4 hover:underline"
-                    >
-                        <Palette aria-hidden="true" className="size-4" />
-                        Style guide
-                    </Link>
-                ) : null}
-            </p>
-            {page.facets.length > 0 ? (
-                <dl className="flex flex-wrap gap-x-8 gap-y-3">
-                    {page.facets.map((facet) => (
-                        <div key={facet.label} className="grid gap-1.5">
-                            <dt className="text-caption text-ink-muted">
-                                {facet.label}
-                            </dt>
-                            <dd>
-                                <ul className="flex flex-wrap gap-2">
-                                    {facet.items.map((item) => (
-                                        <li key={item.href}>
-                                            <Link
-                                                href={item.href}
-                                                className="inline-flex h-8 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-ink transition-colors duration-150 hover:bg-surface-muted"
-                                            >
-                                                {item.swatch ? (
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="size-3 rounded-pill border border-line"
-                                                        style={swatchStyle(
-                                                            item.swatch,
-                                                        )}
-                                                    />
-                                                ) : null}
-                                                {item.label}
-                                            </Link>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-            ) : null}
+            <SocialPreview social={page.social} className="hidden lg:grid" />
         </div>
     );
 }
