@@ -31,15 +31,15 @@ const NEXT_STEPS = [
     },
     {
         icon: FileCode2,
-        title: 'Download a style guide',
-        text: 'DESIGN.md, Tailwind, CSS or tokens from any site.',
-        href: '/sites',
+        title: 'Install the agent skill',
+        text: 'It tells your agent when to look up real examples on UI Garage.',
+        href: '/mcp-setup#skill',
     },
     {
         icon: Bookmark,
-        title: 'Save what you like',
-        text: 'Press Save on any page or section to keep it in a collection.',
-        href: '/saved',
+        title: 'Try a first prompt',
+        text: 'Ask your agent: "Find 3 SaaS pricing sections on UI Garage, then build mine."',
+        href: '/pages',
     },
 ];
 

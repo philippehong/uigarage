@@ -39,8 +39,8 @@ class PricingController extends Controller
             'prices' => ProPlans::forDisplay(),
             'viewer' => BillingStatus::plan($user instanceof User ? $user : null) ?? 'guest',
             'seo' => [
-                'title' => 'Pricing',
-                'description' => 'Browse UI Garage free. Pro adds MCP for Claude and other agents, style guide downloads, saves and clean HD images.',
+                'title' => 'Pricing: free for people, $39 a year for your AI agent',
+                'description' => 'Everything on UI Garage is free: browsing, Copy prompt, style guides, downloads and saves. Pro connects your AI agent over MCP for $8 a month or $39 a year.',
                 'canonical' => route('pricing'),
                 'noindex' => false,
                 'image' => null,

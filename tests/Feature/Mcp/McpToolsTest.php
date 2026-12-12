@@ -104,6 +104,7 @@ class McpToolsTest extends TestCase
         foreach ([SearchPagesTool::class, GetPageTool::class, GetSectionTool::class, GetStyleGuideTool::class] as $tool) {
             UiGarageServer::actingAs($member)->tool($tool, ['site' => 'stripe', 'page' => 'pricing', 'section' => 'hero'])
                 ->assertSee('MCP needs UI Garage Pro')
+                ->assertSee('$39 a year')
                 ->assertDontSee('Simple pricing');
         }
     }

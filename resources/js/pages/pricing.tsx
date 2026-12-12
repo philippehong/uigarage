@@ -1,8 +1,10 @@
 /**
  * Pricing page
  *
- * /pricing (spec 009, US1): Free vs Pro, a Monthly / Yearly switch
- * (yearly first), what Pro unlocks, and a short FAQ. The Pro button
+ * /pricing (spec 009, US1; spec 011): Free vs Pro, a Monthly / Yearly
+ * switch (yearly first), the price comparison line, what Pro adds, and an
+ * MCP FAQ. Everything on the site is free; Pro is MCP and the agent
+ * skill only, and price is the selling point. The Pro button
  * depends on the viewer: visitors sign up, free members go to Stripe
  * Checkout, Pro members and staff manage billing instead.
  *
@@ -46,44 +48,52 @@ type Props = {
 };
 
 const FREE_FEATURES: { label: string; included: boolean }[] = [
-    { label: 'Browse and search every site and page', included: true },
-    { label: 'Style guides to read on the site', included: true },
-    { label: 'Downloads with a UI Garage footer', included: true },
-    { label: 'Saves and collections', included: false },
-    { label: 'Style guide downloads', included: false },
-    { label: 'MCP for Claude and other agents', included: false },
+    { label: 'Browse and search every site, page and section', included: true },
+    { label: 'Copy prompt for Claude, ChatGPT, Cursor and v0', included: true },
+    { label: 'Style guides with DESIGN.md, Tailwind and CSS', included: true },
+    { label: 'HD downloads', included: true },
+    { label: 'Saves and collections (free account)', included: true },
+    { label: 'MCP for your AI agent', included: false },
 ];
 
 const PRO_FEATURES = [
-    'MCP for Claude, Cursor and other agents',
-    'DESIGN.md, Tailwind, CSS and tokens downloads',
-    'Unlimited saves and collections',
-    'Clean HD downloads, no footer',
+    'Everything in Free',
+    'MCP for Claude, Claude Code, Cursor and Codex',
+    'The UI Garage design research skill for agents',
+    'Clean HD images and section data, straight to your agent',
 ];
+
+// The price is the selling point (spec 011): say it plainly, no names.
+export const COMPARISON =
+    'Most design libraries charge $100+ a year for MCP. UI Garage Pro is $39.';
 
 const PERKS = [
     {
-        title: 'Your agent gets the library',
-        text: 'Connect once. Claude gets screenshots, section data and style guides when it builds UI.',
+        title: 'Your agent looks before it builds',
+        text: 'Connect once. Your agent searches real pages and sections before it writes UI.',
     },
     {
-        title: 'Take the style with you',
-        text: "Download a site's DESIGN.md, Tailwind theme, CSS or tokens, or copy one section's styles.",
+        title: 'Real data, not guesses',
+        text: 'Every section comes with its screenshot, words, layout, colours and fonts, measured on the live site.',
     },
     {
-        title: 'Save what you like',
-        text: 'Keep pages and sections in collections for a project or a client.',
+        title: 'One skill, any agent',
+        text: 'The UI Garage skill tells Claude Code, Cursor or Codex when and how to look things up.',
     },
 ];
 
 const FAQ = [
     {
-        question: 'Is there a free trial?',
-        answer: 'No. Browsing, search and style guides on the site stay free, so you can see what you get before you pay.',
+        question: 'What is free?',
+        answer: 'Everything on the site: browsing, Copy prompt, style guides and their downloads, HD downloads and saves. Pro is only for connecting your AI agent.',
+    },
+    {
+        question: 'What is MCP?',
+        answer: 'A standard way for AI apps to use outside tools. With it, your agent can search UI Garage and read pages, sections and style guides on its own.',
     },
     {
         question: 'Can I cancel any time?',
-        answer: 'Yes. You keep Pro until the end of the period you paid for. Your collections stay, and come back if you start Pro again.',
+        answer: 'Yes. You keep Pro until the end of the period you paid for.',
     },
     {
         question: 'Which agents work with MCP?',
@@ -108,11 +118,11 @@ export default function Pricing({ prices, viewer, seo }: Props) {
 
             <header className="mx-auto grid max-w-2xl justify-items-center gap-4 pt-8 text-center">
                 <h1 className="text-display-l text-balance text-ink">
-                    Browse free. Build with Pro.
+                    Everything is free. Your agent is $39 a year.
                 </h1>
                 <p className="text-body-l text-balance text-ink-muted">
-                    Pro gives your agent UI Garage, and gives you style guides,
-                    saves and clean HD images.
+                    Browse, copy and download as much as you like. Pro plugs UI
+                    Garage into Claude, Cursor or Codex over MCP.
                 </p>
                 <div className="mt-2">
                     <PlanSwitch
@@ -141,7 +151,7 @@ export default function Pricing({ prices, viewer, seo }: Props) {
                             ) : null}
                         </div>
                         <p className="text-body text-ink-muted">
-                            For looking around.
+                            For people. No card, no limits on browsing.
                         </p>
                     </div>
                     <p className="text-display-l text-ink">$0</p>
@@ -173,7 +183,7 @@ export default function Pricing({ prices, viewer, seo }: Props) {
                             ) : null}
                         </div>
                         <p className="text-body text-ink-muted">
-                            For designing and building with real UI.
+                            For your AI agent.
                         </p>
                     </div>
                     <div className="grid gap-1">
@@ -201,8 +211,11 @@ export default function Pricing({ prices, viewer, seo }: Props) {
                 </section>
             </div>
 
-            <p className="mt-6 text-center text-small text-ink-subtle">
-                Payments by Stripe. No free trial: the free plan is the trial.
+            <p className="mx-auto mt-6 max-w-xl text-center text-body text-ink">
+                {COMPARISON}
+            </p>
+            <p className="mt-2 text-center text-small text-ink-subtle">
+                Payments by Stripe. Cancel any time.
             </p>
 
             <section

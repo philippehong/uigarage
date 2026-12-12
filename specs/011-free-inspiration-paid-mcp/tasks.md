@@ -14,10 +14,10 @@ One PR per phase, merged before the next starts. Every task ships with its test.
 - [x] T009 DESIGN.md section 9 and lessons updated. Lint, types, tests, PR, merge, Mac update.
 
 ## Phase 2: US2 new Pro (PR 2, `feature/mcp-only-pro`)
-- [ ] T010 `config/billing.php` amounts 8 and 39; `.env.example` note on new price ids.
-- [ ] T011 `pricing.tsx`: Free vs Pro (MCP + skill), yearly first with "$3.25 a month", comparison line, MCP FAQ. Mockup first. Vitest + SSR test.
-- [ ] T012 `ProGate` text with prices. Test.
-- [ ] T013 Welcome and billing pages reworded for MCP-only Pro. Test.
+- [x] T010 `config/billing.php` amounts 8 and 39; `.env.example` note on new price ids.
+- [x] T011 `pricing.tsx`: Free vs Pro (MCP + skill), yearly first with "$3.25 a month", comparison line, MCP FAQ. Mockup first. Vitest + SSR test.
+- [x] T012 `ProGate` text with prices. Test.
+- [x] T013 Welcome and billing pages reworded for MCP-only Pro. Test.
 
 ## Phase 3: US4 search (PR 3, `feature/seo-foundations`)
 - [ ] T014 `JsonLd` builder + `<JsonLd>` component on page, website, style guide, font, browse pages. Test: schema shape per page.
