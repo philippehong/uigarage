@@ -73,6 +73,7 @@ import { describeFonts } from './lib/fonts-source.mjs';
 import { extractSection } from './lib/structure.mjs';
 import { parseMeta } from '../resources/node/lib/meta.mjs';
 import { captureTiles, heightMoved } from './lib/tiles.mjs';
+import { TimeLimitError, withTimeLimit } from './lib/time-limit.mjs';
 import { isEndless, shotHeight } from './lib/page-height.mjs';
 import {
     cleanPageUrl,
@@ -109,6 +110,10 @@ const DEVICES = {
 const DENSITY = 2;
 const TILE_HEIGHT = 4000;
 const NAVIGATION_TIMEOUT = 45000;
+// One page, all three devices. A normal page takes under a minute and a
+// 40,000 px page about three. Past this the browser is restarted and only
+// this page fails (station/lib/time-limit.mjs).
+const PAGE_TIME_LIMIT = 6 * 60 * 1000;
 // h2: rules plus the lessons learned from review (input.lessons).
 const TAGGER = { driver: 'heuristic', model: null, prompt_version: 'h2' };
 // The compiled ad-block engine is cached here for a day (git-ignored).
@@ -806,7 +811,7 @@ async function main() {
 
     // Google Chrome when installed, so H.264 product videos can be drawn
     // (see lib/browser.mjs). browser_version records which one ran.
-    const { browser, channel } = await launchBrowser(chromium, log, DENSITY);
+    let { browser, channel } = await launchBrowser(chromium, log, DENSITY);
     const output = [];
     const blocker = await loadBlocker(CACHE_DIR).catch((error) => {
         log(`ad blocking off: ${error.message}`);
@@ -853,18 +858,31 @@ async function main() {
         for (const [index, url] of urls.entries()) {
             try {
                 output.push(
-                    await capturePage(
-                        browser,
-                        blocker,
-                        url,
-                        index,
-                        input,
-                        robotsRules,
-                        browserVersion,
-                        prefix,
+                    await withTimeLimit(
+                        capturePage(
+                            browser,
+                            blocker,
+                            url,
+                            index,
+                            input,
+                            robotsRules,
+                            browserVersion,
+                            prefix,
+                        ),
+                        PAGE_TIME_LIMIT,
                     ),
                 );
             } catch (error) {
+                // A stuck page leaves the browser waiting: a fresh one
+                // takes the next page, and only this page fails.
+                if (error instanceof TimeLimitError) {
+                    await browser.close().catch(() => {});
+                    ({ browser, channel } = await launchBrowser(
+                        chromium,
+                        log,
+                        DENSITY,
+                    ));
+                }
                 const failure =
                     error instanceof CaptureFailure
                         ? {
