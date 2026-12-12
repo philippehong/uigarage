@@ -226,6 +226,7 @@ describe('groupOptions', () => {
             {
                 key: 'a',
                 label: 'Payments',
+                text: 'Payments',
                 href: '#',
                 count: 1,
                 group: 'Finance',
@@ -234,6 +235,7 @@ describe('groupOptions', () => {
             {
                 key: 'b',
                 label: 'Banking',
+                text: 'Banking',
                 href: '#',
                 count: 1,
                 group: 'Finance',
@@ -242,6 +244,7 @@ describe('groupOptions', () => {
             {
                 key: 'c',
                 label: 'CRM',
+                text: 'CRM',
                 href: '#',
                 count: 1,
                 group: 'Software',
