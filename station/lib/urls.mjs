@@ -12,6 +12,8 @@
  * 4. localePrefix()      - "/au" when the home page redirected to a locale
  * 5. pickPagesToCapture()- known pages, then main-navigation pages (fallback: ranked links)
  * 6. pageTypeFromPath()  - page type slug guessed from the URL path
+ * 7. homeUrlFor()        - the page the station explores the site from
+ * 8. withTrailingSlash() - the same address with a final slash
  * ---------------------------------------------------------
  *
  * Used by: station/capture.mjs
@@ -223,4 +225,31 @@ export function pageTypeFromPath(url, prefix = '') {
     const rule = PAGE_TYPE_RULES.find(([pattern]) => pattern.test(clean));
 
     return rule ? rule[1] : null;
+}
+
+// ──────────────────────────────────────────────
+// 7. homeUrlFor()
+// ──────────────────────────────────────────────
+// Discovery reads the main menu, so it must start on the home page. The
+// first queued page is not it: Framer's /enterprise has a smaller menu
+// (8 links instead of 13), so /mcp, /agents and others were missed.
+export function homeUrlFor(knownUrls, domain) {
+    return (
+        knownUrls.find((url) => new URL(url).pathname === '/') ??
+        `https://${domain}/`
+    );
+}
+
+// ──────────────────────────────────────────────
+// 8. withTrailingSlash()
+// ──────────────────────────────────────────────
+// cleanPageUrl() drops the final slash. A few sites only serve the slashed
+// address (framer.com/blog/harness-2/), so the station retries a 404 with it.
+export function withTrailingSlash(url) {
+    const address = new URL(url);
+    if (!address.pathname.endsWith('/')) {
+        address.pathname = `${address.pathname}/`;
+    }
+
+    return address.toString();
 }
