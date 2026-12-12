@@ -77,6 +77,9 @@ class PageResultRequest extends FormRequest
             'fonts.*.source' => ['nullable', 'string', 'in:google,adobe,fontshare,bunny,self_hosted,system,unknown'],
             'fonts.*.file_host' => ['nullable', 'string', 'max:255'],
             'fonts.*.uncertain' => ['sometimes', 'boolean'],
+            // CSS generic family at the end of the stack (spec 012). Older
+            // stations do not send it; anything unexpected is dropped later.
+            'fonts.*.fallback' => ['nullable', 'string', 'max:40'],
 
             'sections' => ['required', 'array', 'min:1', 'max:60'],
             'sections.*.position' => ['required', 'integer', 'min:1', 'distinct'],
@@ -221,7 +224,7 @@ class PageResultRequest extends FormRequest
     // Builds the writer's input field by field from validated data, so the
     // writer works with a known shape and never sees unvalidated keys.
     /**
-     * @return array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}, fonts: list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool}>|null, meta: array{description: string|null, og_title: string|null, og_description: string|null, og_image: string|null, h1: string|null}|null}
+     * @return array{sections: list<array<string, mixed>>, title: string|null, page_type: string|null, is_truncated: bool, tagger: array{driver: string|null, model: string|null, prompt_version: string|null}, fonts: list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool, fallback?: string|null}>|null, meta: array{description: string|null, og_title: string|null, og_description: string|null, og_image: string|null, h1: string|null}|null}
      */
     public function result(): array
     {
@@ -245,6 +248,7 @@ class PageResultRequest extends FormRequest
                     'source' => isset($font['source']) ? (string) $font['source'] : null,
                     'file_host' => isset($font['file_host']) ? (string) $font['file_host'] : null,
                     'uncertain' => (bool) ($font['uncertain'] ?? false),
+                    'fallback' => isset($font['fallback']) ? (string) $font['fallback'] : null,
                 ];
             }
         }

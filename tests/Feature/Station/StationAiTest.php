@@ -12,6 +12,7 @@
  * 2. Tasks     - auto-fill and type check questions, checked pages skipped
  * 3. Answers   - applied with the usual guards, page marked checked
  * 4. Guards    - another station, server with its own AI, a new capture
+ * 5. Fonts     - font category question only for stations that know it (spec 012)
  * ---------------------------------------------------------
  */
 
@@ -21,6 +22,7 @@ use App\Enums\Device;
 use App\Enums\PageStatus;
 use App\Enums\WebsiteStatus;
 use App\Models\Capture;
+use App\Models\Font;
 use App\Models\Industry;
 use App\Models\Page;
 use App\Models\Section;
@@ -177,5 +179,49 @@ class StationAiTest extends TestCase
         // Assert
         $this->assertNull($page->refresh()->type_checked_at);
         $this->assertSame(PageStatus::InReview, $page->status);
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. Fonts
+    // ──────────────────────────────────────────────
+    public function test_font_categories_are_asked_only_of_a_station_that_knows_the_task(): void
+    {
+        // Arrange - a paid font the rules could only guess from its CSS
+        $sohne = Font::findOrMake('Söhne', 'self_hosted');
+        $sohne->update(['category' => 'sans-serif', 'category_source' => 'css']);
+        $this->page->fonts()->attach($sohne->id, ['role' => 'heading', 'weights' => '[]', 'uses' => 3]);
+        $url = "/api/station/websites/{$this->website->id}/ai-tasks";
+
+        // Act + Assert - an older station (no kinds) never gets it
+        $old = collect($this->postJson($url, [], $this->headers)->json('tasks'))->pluck('kind')->all();
+        $this->assertNotContains('font_categories', $old);
+
+        $tasks = collect($this->postJson($url, ['kinds' => ['autofill', 'type_check', 'font_categories']], $this->headers)->json('tasks'));
+        $font = $tasks->firstWhere('kind', 'font_categories');
+        $this->assertNotNull($font);
+        $this->assertStringContainsString('sohne', (string) $font['user']);
+    }
+
+    public function test_a_font_categories_answer_fills_weak_fonts_only(): void
+    {
+        // Arrange - Söhne has a CSS guess, Inter is settled by Google tags
+        $sohne = Font::findOrMake('Söhne', 'self_hosted');
+        $sohne->update(['category' => 'serif', 'category_source' => 'css']);
+        $inter = Font::findOrMake('Inter', 'google');
+        $inter->update(['category' => 'sans-serif', 'subcategory' => 'Neo grotesque', 'category_source' => 'google']);
+
+        // Act
+        $this->postJson("/api/station/websites/{$this->website->id}/font-categories-answer", [
+            'driver' => 'claude-cli',
+            'answer' => ['fonts' => [
+                ['slug' => 'sohne', 'category' => 'sans-serif', 'subcategory' => 'Grotesque'],
+                ['slug' => 'inter', 'category' => 'display', 'subcategory' => null],
+                ['slug' => 'sohne', 'category' => 'made-up', 'subcategory' => null],
+            ]],
+        ], $this->headers)->assertOk()->assertJson(['changed' => 1]);
+
+        // Assert
+        $this->assertSame(['sans-serif', 'Grotesque', 'ai'], [$sohne->refresh()->category, $sohne->subcategory, $sohne->category_source]);
+        $this->assertSame('sans-serif', $inter->refresh()->category);
     }
 }

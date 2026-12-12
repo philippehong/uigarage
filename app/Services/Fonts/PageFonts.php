@@ -10,7 +10,7 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. save()         - replace a page's fonts with a list
+ * 1. save()         - replace a page's fonts with a list, and categorise each font
  * 2. fromSections() - the same list worked out from stored layout trees
  * 3. roleOf()       - heading, body, button or code for one tree node
  * ---------------------------------------------------------
@@ -30,13 +30,17 @@ use Illuminate\Support\Facades\DB;
 
 class PageFonts
 {
+    public function __construct(private readonly FontCategorizer $categorizer) {}
+
     // ──────────────────────────────────────────────
     // 1. save()
     // ──────────────────────────────────────────────
     // Replace, never append, so a retake ends in the same state. Rows
     // for the same normalised font and role are added up ("Inter" and
     // "Inter var" are one font).
-    /** @param list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool}> $fonts */
+    // Each font also gets its category here (spec 012): Google's tags, its
+    // name, or the CSS fallback the station saw ("fallback": "serif").
+    /** @param list<array{family: string, role: string, weights?: list<int>, uses?: int, source?: string|null, file_host?: string|null, uncertain?: bool, fallback?: string|null}> $fonts */
     public function save(Page $page, array $fonts): void
     {
         $rows = [];
@@ -50,6 +54,7 @@ class PageFonts
             $role = in_array($entry['role'], Font::ROLES, true) ? $entry['role'] : 'other';
             $source = in_array($entry['source'] ?? null, Font::SOURCES, true) ? (string) $entry['source'] : 'unknown';
             $font = Font::findOrMake($name, $source);
+            $this->categorizer->categorize($font, $entry['fallback'] ?? null);
             $key = "{$font->id}|{$role}";
 
             $row = $rows[$key] ?? [

@@ -148,6 +148,14 @@ function TopBar() {
                     >
                         Sections
                     </Link>
+                    {/* Spec 012. Hidden on phones, where the bar has no
+                        room left; /fonts is still linked from font pages. */}
+                    <Link
+                        href="/fonts"
+                        className="hidden rounded-pill text-label text-ink-muted hover:text-ink sm:inline"
+                    >
+                        Fonts
+                    </Link>
                     {billingOn && !isProMember ? (
                         <Link
                             href="/pricing"

@@ -27,6 +27,7 @@ use App\Models\Page;
 use App\Models\PageType;
 use App\Models\Style;
 use App\Models\Website;
+use App\Services\Fonts\FontCategorizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesPublicPages;
@@ -282,28 +283,33 @@ class PageBrowseTest extends TestCase
                 ->where('filters.active.font.0.name', 'Inter'));
     }
 
-    public function test_font_options_group_by_source_and_hide_system_fonts_beside_real_ones(): void
+    public function test_font_options_group_by_category_and_hide_system_fonts_beside_real_ones(): void
     {
-        // Arrange - Arial next to Inter is noise; Arial alone is the design
+        // Arrange - Arial next to Inter is noise; Arial alone is the design.
+        // Categories come from the rules (spec 012): Google tags, the name.
         $inter = Font::findOrMake('Inter', 'google');
-        $geist = Font::findOrMake('Geist', 'self_hosted');
+        $lora = Font::findOrMake('Lora', 'google');
         $arial = Font::findOrMake('Arial');
+        foreach ([$inter, $lora, $arial] as $font) {
+            app(FontCategorizer::class)->categorize($font);
+        }
         $mixed = $this->publishedPage();
         $this->useFont($mixed, $inter);
         $this->useFont($mixed, $arial);
-        $selfHosted = $this->publishedPage();
-        $this->useFont($selfHosted, $geist);
+        $serif = $this->publishedPage();
+        $this->useFont($serif, $lora);
         $systemOnly = $this->publishedPage();
         $this->useFont($systemOnly, $arial);
 
-        // Act + Assert
+        // Act + Assert - Sans serif before Serif, A to Z inside
         $this->get('/pages')->assertInertia(fn (Assert $page) => $page
             ->has('filters.options.fonts', 3)
-            ->where('filters.options.fonts.0.name', 'Inter')
-            ->where('filters.options.fonts.0.group', 'Google Fonts')
-            ->where('filters.options.fonts.1.name', 'Geist')
-            ->where('filters.options.fonts.1.group', 'Self-hosted')
-            ->where('filters.options.fonts.2.name', 'Arial')
-            ->where('filters.options.fonts.2.count', 1));
+            ->where('filters.options.fonts.0.name', 'Arial')
+            ->where('filters.options.fonts.0.group', 'Sans serif')
+            ->where('filters.options.fonts.0.count', 1)
+            ->where('filters.options.fonts.1.name', 'Inter')
+            ->where('filters.options.fonts.1.group', 'Sans serif')
+            ->where('filters.options.fonts.2.name', 'Lora')
+            ->where('filters.options.fonts.2.group', 'Serif'));
     }
 }

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: In progress
+**Status**: US1 merged (PR #112). US2-US4 in review.
 
 **Input**: Philippe (2026-12-12): "I wonder if we have enough Styles to cover everything. For fonts, at some point it will be pretty hard to navigate as we will have a ton of fonts. I do like the idea of finding websites with the same font. But maybe we could also categorise those fonts (Serif, sans serif, slab, handwriting etc). That's easier to search for designers as well." He said "yes" to the proposal below, including dropping the colour-like styles.
 
@@ -73,7 +73,7 @@ On a font page, a designer sees fonts in the same subcategory used in the librar
 ## Requirements *(mandatory)*
 
 - **FR-001**: `styles.group` holds mood, era, technique or layout. The seeder and a migration set it.
-- **FR-002**: `fonts.category`, `fonts.subcategory` and `fonts.category_source` (editor, google, name, css, ai).
+- **FR-002**: `fonts.category`, `fonts.subcategory` and `fonts.category_source` (editor, google, name, ai, css, strongest first).
 - **FR-003**: Google tags are read from a committed file (`resources/data/google-font-categories.json`), refreshed with `fonts:refresh-google-tags`. No network call during a capture.
 - **FR-004**: The station sends the CSS generic fallback of each font (`fallback`). Older stations that do not send it still work.
 - **FR-005**: The AI step is offered to a station only when it says it understands it, so an older station never posts a font answer to the wrong address.

@@ -77,6 +77,8 @@ export default defineConfig({
             '**/*.md',
             'public/**',
             'composer.json',
+            // Written by `php artisan fonts:refresh-google-tags`.
+            'resources/data/**',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
         ],

@@ -531,8 +531,8 @@ class BrowseFilters
 
     // System fonts (Arial, -apple-system) say little about a design, so a
     // page counts for one only when it has no other font: that page really
-    // is set in a system font. The group is the font's source, so the menu
-    // reads "Google Fonts", "Self-hosted" and so on.
+    // is set in a system font. The group is the font's category, so the
+    // menu reads "Sans serif", "Serif" and so on.
     /** @return list<array<string, mixed>> */
     private function fontOptions(): array
     {
@@ -552,18 +552,13 @@ class BrowseFilters
             ->selectRaw('font_page.font_id as font_id, '.$this->countSql().' as total')
             ->pluck('total', 'font_id');
 
-        // Sorted by source, then name, so the menu shows each source once.
-        // Font menu groups follow Font::SOURCE_LABELS order (spec 006 US2).
-        $order = array_flip(array_keys(Font::SOURCE_LABELS));
-
-        return array_values(Font::query()
-            ->whereIn('id', $counts->keys())
-            ->get()
-            ->sortBy([fn (Font $a, Font $b) => ($order[$a->source] ?? 99) <=> ($order[$b->source] ?? 99), ['name', 'asc']])
+        // Grouped by category (Sans serif, Serif...), A to Z inside, so a
+        // long font list stays easy to scan (spec 012).
+        return array_values(Font::inFilterOrder(Font::query()->whereIn('id', $counts->keys())->get())
             ->map(fn (Font $font) => [
                 'slug' => $font->slug,
                 'name' => $font->name,
-                'group' => Font::SOURCE_LABELS[$font->source] ?? 'Other',
+                'group' => $font->categoryLabel(),
                 'count' => (int) $counts[$font->id],
             ])->all());
     }

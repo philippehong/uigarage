@@ -6,6 +6,7 @@
  * 1. sourceOfHost   - known services, unknown hosts
  * 2. googleFamilies - css2 and old API URLs
  * 3. describeFonts  - google, system, single service, self-hosted, icons
+ * 4. fallback       - the CSS generic family is passed on (spec 012)
  * ---------------------------------------------------------
  */
 
@@ -119,5 +120,21 @@ describe('describeFonts', () => {
                 siteHost: 'example.com',
             }),
         ).toEqual([]);
+    });
+});
+
+describe('describeFonts fallback', () => {
+    it('passes the CSS generic family on, or null when none was seen', () => {
+        const fonts = describeFonts({
+            seen: [
+                seen('Tiempos Headline', { fallback: 'serif' }),
+                seen('Graphik'),
+            ],
+            stylesheets: [],
+            fontFiles: ['https://example.com/fonts/a.woff2'],
+            siteHost: 'example.com',
+        });
+
+        expect(fonts.map((font) => font.fallback)).toEqual(['serif', null]);
     });
 });

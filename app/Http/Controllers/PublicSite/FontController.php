@@ -10,7 +10,8 @@
  *
  * Table of Contents:
  * ---------------------------------------------------------
- * 1. __invoke()  - 404 rules, the sites list, the page props
+ * 1. __invoke()  - 404 rules, the sites list, the page props, category and
+ *                  similar fonts (spec 012)
  * 2. specimen()  - text styles set in the font, from the newest guide
  * 3. seo()       - title, description, noindex under 3 sites
  * ---------------------------------------------------------
@@ -27,6 +28,7 @@ use App\Models\Font;
 use App\Models\Page;
 use App\Models\Website;
 use App\Models\WebsiteStyleGuide;
+use App\Services\PublicSite\FontLibrary;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
@@ -43,7 +45,7 @@ class FontController extends Controller
     // ──────────────────────────────────────────────
     // System fonts (Arial, -apple-system) say nothing about a design, and
     // a font only on sites still in review must not leak them: both 404.
-    public function __invoke(Font $font): Response
+    public function __invoke(Font $font, FontLibrary $library): Response
     {
         abort_if($font->is_system, 404);
 
@@ -76,7 +78,22 @@ class FontController extends Controller
                 'sourceUrl' => $font->source_url,
                 'specimen' => $this->specimen($font, $paginator->getCollection()->modelKeys()),
                 'pagesHref' => route('pages.index', ['font' => $font->slug]),
+                // Spec 012: "Sans serif / Neo grotesque", linking to the
+                // category page. Null until the font has a category.
+                'category' => $font->category === null ? null : [
+                    'label' => $font->categoryLabel(),
+                    'subcategory' => $font->subcategory,
+                    'href' => route('fonts.category', ['category' => $font->category]),
+                ],
             ],
+            'similar' => $library->similar($font)->map(fn (Font $other) => [
+                'name' => $other->name,
+                'slug' => $other->slug,
+                'href' => route('fonts.show', ['font' => $other->slug]),
+                'sites' => (int) $other->getAttribute('sites'),
+                'subcategory' => $other->subcategory,
+                'sourceKey' => $other->source,
+            ])->values()->all(),
             'sites' => [
                 'items' => $paginator->getCollection()->map(fn (Website $website) => SiteCardPresenter::present($website, $website->pages))->values()->all(),
                 'total' => $paginator->total(),
@@ -174,7 +191,7 @@ class FontController extends Controller
             'image' => null,
             'breadcrumbs' => [
                 ['label' => 'Home', 'href' => route('home')],
-                ['label' => 'Fonts', 'href' => null],
+                ['label' => 'Fonts', 'href' => route('fonts.index')],
                 ['label' => $font->name, 'href' => null],
             ],
         ];

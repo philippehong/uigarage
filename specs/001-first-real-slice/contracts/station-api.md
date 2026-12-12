@@ -128,3 +128,15 @@ Only empty fields are filled, unknown slugs are dropped. `200`: `{"filled": ["in
 ```
 
 Only `sure` answers change a type, never one an editor chose. Marks the page checked. `200`: `{"changed": 1}`
+
+### Font categories (spec 012)
+
+A station that sends `{"kinds": ["autofill", "type_check", "font_categories"]}` with `ai-tasks` may also get one `font_categories` question per website: the site's fonts that have no category or only a CSS-fallback guess. A station that sends no `kinds` never gets it, because older stations post unknown kinds to the type-check address.
+
+### POST /websites/{website}/font-categories-answer
+
+```json
+{"driver": "claude-cli", "answer": {"fonts": [{"slug": "sohne", "category": "sans-serif", "subcategory": "Grotesque"}]}}
+```
+
+Categories: `sans-serif`, `serif`, `slab-serif`, `monospace`, `script`, `display`. Only fonts still empty or with a CSS guess change; Google tags, name rules and editor choices are kept. `200`: `{"changed": 1}`

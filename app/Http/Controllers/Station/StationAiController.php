@@ -12,13 +12,15 @@
  *   POST /api/station/websites/{website}/ai-tasks         - the questions
  *   POST /api/station/websites/{website}/autofill-answer  - one answer
  *   POST /api/station/pages/{page}/type-check-answer      - one answer
+ *   POST /api/station/websites/{website}/font-categories-answer - one answer (spec 012)
  *
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. tasks()            - auto-fill rules now, then the AI questions left
  * 2. autofillAnswer()   - industry, styles and page types for the website
  * 3. typeCheckAnswer()  - section types for one page
- * 4. ensureLastStation() - only the station that captured the website
+ * 4. fontCategoriesAnswer() - categories for the website's unclear fonts
+ * 5. ensureLastStation() - only the station that captured the website
  * ---------------------------------------------------------
  *
  * @see App\Services\StationClient\StationWorker::runAiSteps() - the caller
@@ -29,11 +31,13 @@ namespace App\Http\Controllers\Station;
 
 use App\Enums\PageStatus;
 use App\Http\Middleware\AuthenticateStation;
+use App\Models\Font;
 use App\Models\Page;
 use App\Models\Station;
 use App\Models\Website;
 use App\Services\Autofill\CliModel;
 use App\Services\Autofill\WebsiteAutofill;
+use App\Services\Fonts\FontCategorizer;
 use App\Services\Learning\SectionTypeChecker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,7 +54,7 @@ class StationAiController extends StationController
     //              {"kind": "type_check", "id": 14, ...}]}
     // When the server has its own AI driver, its queued jobs do this work,
     // so the list is empty and nothing is asked twice.
-    public function tasks(Request $request, Website $website, CliModel $model, WebsiteAutofill $autofill, SectionTypeChecker $checker): JsonResponse
+    public function tasks(Request $request, Website $website, CliModel $model, WebsiteAutofill $autofill, SectionTypeChecker $checker, FontCategorizer $fonts): JsonResponse
     {
         $this->ensureLastStation($website, AuthenticateStation::station($request));
 
@@ -75,6 +79,20 @@ class StationAiController extends StationController
         foreach ($pages as $page) {
             if (($question = $checker->aiRequest($page)) !== null) {
                 $tasks[] = ['kind' => 'type_check', 'id' => $page->id, ...$question];
+            }
+        }
+
+        // Font categories only for a station that says it knows the task.
+        // An older station posts every answer it does not know to the
+        // type-check address, so it must never be sent one (spec 012).
+        $kinds = (array) $request->input('kinds', ['autofill', 'type_check']);
+        if (in_array('font_categories', $kinds, true)) {
+            $websiteFonts = Font::query()
+                ->whereHas('pages', fn ($pages) => $pages->where('website_id', $website->id))
+                ->orderBy('id')
+                ->get();
+            if (($question = $fonts->aiRequest($websiteFonts)) !== null) {
+                $tasks[] = ['kind' => 'font_categories', 'id' => $website->id, ...$question];
             }
         }
 
@@ -110,7 +128,23 @@ class StationAiController extends StationController
     }
 
     // ──────────────────────────────────────────────
-    // 4. ensureLastStation()
+    // 4. fontCategoriesAnswer()
+    // ──────────────────────────────────────────────
+    // Fonts are shared between websites, so the answer may only fill
+    // fonts that still have no category or a weak CSS guess.
+    public function fontCategoriesAnswer(Request $request, Website $website, FontCategorizer $fonts): JsonResponse
+    {
+        $this->ensureLastStation($website, AuthenticateStation::station($request));
+        $data = $request->validate([
+            'answer' => ['required', 'array'],
+            'driver' => ['required', 'string', 'in:'.implode(',', self::DRIVERS)],
+        ]);
+
+        return response()->json(['changed' => $fonts->applyAiAnswer($data['answer'])]);
+    }
+
+    // ──────────────────────────────────────────────
+    // 5. ensureLastStation()
     // ──────────────────────────────────────────────
     // The website is no longer "capturing" here (the station finished it),
     // so the claim check is looser: the station must be the one that took
