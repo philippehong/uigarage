@@ -1,7 +1,15 @@
 <?php
 
+/**
+ * Shares account state, release flags and admin navigation with Inertia.
+ * 1. version() and share() provide the common page props.
+ * 2. adminToolbar() links verified admins to the current Filament record.
+ */
 namespace App\Http\Middleware;
 
+use App\Enums\UserRole;
+use App\Filament\Resources\Pages\PageResource;
+use App\Filament\Resources\Websites\WebsiteResource;
 use App\Models\User;
 use App\Services\Billing\BillingStatus;
 use App\Support\ReleaseFlags;
@@ -54,8 +62,26 @@ class HandleInertiaRequests extends Middleware
             ],
             // Release flags that are on for this person. React only uses
             // them to hide links; routes enforce them on the server.
+            'adminToolbar' => fn () => $this->adminToolbar($request, $user),
             'active_flags' => ReleaseFlags::all($user),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    // Use the bound record so identical page slugs on different sites open the right editor.
+    /** @return array<string, mixed>|null */
+    private function adminToolbar(Request $request, ?User $user): ?array
+    {
+        if ($user?->role !== UserRole::Admin || ! $user->hasVerifiedEmail()) {
+            return null;
+        }
+
+        $edit = match ($request->route()?->getName()) {
+            'sites.page' => ['label' => 'Edit page', 'href' => PageResource::getUrl('review', ['record' => $request->route('page')], panel: 'admin')],
+            'sites.show', 'sites.style-guide' => ['label' => 'Edit site', 'href' => WebsiteResource::getUrl('edit', ['record' => $request->route('website')], panel: 'admin')],
+            default => null,
+        };
+
+        return ['dashboard' => route('filament.admin.pages.dashboard'), 'edit' => $edit];
     }
 }

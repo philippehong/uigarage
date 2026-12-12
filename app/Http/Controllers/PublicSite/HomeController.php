@@ -9,6 +9,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. __invoke() - newest site cards, totals, seo
+ * 2. heroScreenshots() - fill both rings from public page cards
  * ---------------------------------------------------------
  *
  * @see resources/js/pages/home.tsx - the page
@@ -17,7 +18,9 @@
 namespace App\Http\Controllers\PublicSite;
 
 use App\Http\Controllers\Controller;
+use App\Http\Presenters\PageCardPresenter;
 use App\Http\Presenters\SiteCardPresenter;
+use App\Models\HomepageSetting;
 use App\Models\Page;
 use App\Models\Website;
 use Inertia\Inertia;
@@ -43,8 +46,12 @@ class HomeController extends Controller
             ->limit(12)
             ->get();
 
+        $sites = $websites->map(fn (Website $website) => SiteCardPresenter::present($website, $website->pages))->all();
+
         return Inertia::render('home', [
-            'sites' => $websites->map(fn (Website $website) => SiteCardPresenter::present($website, $website->pages))->values()->all(),
+            'sites' => $sites,
+            'hero' => HomepageSetting::current()->makeHidden('id'),
+            'heroScreenshots' => $this->heroScreenshots(array_column(array_column($sites, 'image'), 'src')),
             'total' => Website::query()->published()->whereHas('pages', $visiblePages)->count(),
             'pageTotal' => Page::query()->publiclyVisible()->count(),
             'seo' => [
@@ -56,5 +63,29 @@ class HomeController extends Controller
                 'breadcrumbs' => [],
             ],
         ]);
+    }
+
+    // Start with the site covers, then stop reading as soon as both rings are full.
+    /**
+     * @param  array<int, string>  $covers
+     * @return array<int|string, mixed>
+     */
+    private function heroScreenshots(array $covers): array
+    {
+        $sources = array_fill_keys($covers, true);
+        $pages = Page::query()->publiclyVisible()->whereNotNull('images')
+            ->select(['id', 'images'])->lazyByIdDesc(32);
+
+        foreach ($pages as $page) {
+            $image = PageCardPresenter::card($page);
+            if ($image !== null) {
+                $sources[$image['src']] = true;
+            }
+            if (count($sources) >= 24) {
+                break;
+            }
+        }
+
+        return array_keys($sources);
     }
 }

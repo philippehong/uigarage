@@ -4,7 +4,7 @@
  * Table of Contents:
  * ---------------------------------------------------------
  * 1. Fixtures   - usePage and router mocks
- * 2. Top bar search - trigger shown off home, hidden on home
+ * 2. Top bar search - search works on home and inner pages
  * 3. Hotkeys    - Cmd K and "/" open the global search dialog
  * 4. Pro        - Pricing link or Pro badge once pro-billing is on
  * ---------------------------------------------------------
@@ -66,26 +66,33 @@ beforeEach(() => {
 // 2. Top bar search
 // ──────────────────────────────────────────────
 describe('top bar search', () => {
-    it('shows on inner pages, in the bar and the phone row', () => {
-        at('/pages');
+    it('shows dashboard and record shortcuts above the public navbar', () => {
+        at('/sites/example', { adminToolbar: {
+            dashboard: '/admin', edit: { label: 'Edit site', href: '/admin/websites/9/edit' },
+        } });
         render(<PublicLayout>content</PublicLayout>);
-
-        expect(
-            document.querySelectorAll('[data-search-trigger="nav"]'),
-        ).toHaveLength(2);
+        expect(screen.getByRole('link', { name: 'Admin dashboard' }).getAttribute('href')).toBe('/admin');
+        expect(screen.getByRole('link', { name: 'Edit site' }).getAttribute('href')).toBe('/admin/websites/9/edit');
     });
 
-    it('is hidden on home, which has its own big search', () => {
+    it('tracks scrolling away from and back to the top', () => {
         at('/');
         render(<PublicLayout>content</PublicLayout>);
-
-        expect(document.querySelector('[data-search-trigger]')).toBeNull();
+        const bar = screen.getByRole('banner');
+        expect(bar.dataset.scrolled).toBe('false');
+        window.scrollY = 30;
+        fireEvent.scroll(window);
+        expect(bar.dataset.scrolled).toBe('true');
+        window.scrollY = 0;
+        fireEvent.scroll(window);
+        expect(bar.dataset.scrolled).toBe('false');
     });
 
-    it('opens the search dialog', () => {
-        at('/pages');
+    it.each(['/', '/pages'])('offers navbar search on %s for desktop and mobile', (url) => {
+        at(url);
         render(<PublicLayout>content</PublicLayout>);
 
+        expect(document.querySelectorAll('[data-search-trigger="nav"]')).toHaveLength(2);
         fireEvent.click(
             document.querySelector('[data-search-trigger]') as HTMLElement,
         );
